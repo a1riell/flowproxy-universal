@@ -1,0 +1,112 @@
+{
+  "device": {
+    "serial": "192.168.1.28:5555",
+    "manufacturer": "ZTE",
+    "model": "B866V2",
+    "platform": "Amlogic S905X2 (franklin)",
+    "abi": "armeabi-v7a (32-bit userland on armv8l)",
+    "android_release": "9 (SDK 28)",
+    "kodi_version": "21.3",
+    "widevine_level": "L1 (oemcrypto_tz TrustZone)"
+  },
+  "telemetry": {
+    "mem_before_kb": {
+      "MemTotal": 2036504,
+      "MemAvailable": 787068,
+      "SwapFree": 250840,
+      "CmaTotal": 671744,
+      "CmaFree": 160948
+    },
+    "mem_after_kb": {
+      "MemTotal": 2036504,
+      "MemAvailable": 780640,
+      "SwapFree": 240024,
+      "CmaTotal": 671744,
+      "CmaFree": 213060
+    },
+    "duration_sec": 70.37
+  },
+  "summary": {
+    "total": 15,
+    "passed": 15,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "name": "Check 1 - Kodi 21.3 RPC activo en ZTE B866v2",
+      "passed": true,
+      "detail": "ping=True version=21.3"
+    },
+    {
+      "name": "Check 2 - FlowProxy v2.0.0 activo (:18080, perfil auto='balanced', b\u00f3veda 248 claves)",
+      "passed": true,
+      "detail": "version=2.0.0 tier=balanced ram_mib=1988 cma_mib=656 vault_keys=248 role=snapshot_reader"
+    },
+    {
+      "name": "Check 3 - Xuper Universal v2.0.1 activo simult\u00e1neamente (:18082)",
+      "passed": true,
+      "detail": "status=online version=2.0.1 port=18082"
+    },
+    {
+      "name": "Check 4 - Convivencia PVR dual en ZTE ('Flow IPTV' + 'Xuper TV')",
+      "passed": true,
+      "detail": "instance-settings-2.xml:Flow IPTV->http://127.0.0.1:18080/playlist.m3u(refresh=1); instance-settings-3.xml:Xuper TV->http://127.0.0.1:18082/playlist.m3u(refresh=0)"
+    },
+    {
+      "name": "Check 5 - /playlist.m3u (360 Flow + 51 Magma + Disney+, no-cache, ETag/304)",
+      "passed": true,
+      "detail": "HTTP 200 304=304 flow=360 magma=51 disney=27 cc=no-cache"
+    },
+    {
+      "name": "Check 6 - /epg.xml.gz oficial Flow en streaming (0 proveedores prohibidos)",
+      "passed": true,
+      "detail": "HTTP 200 gz_bytes=69932 xml_bytes=2391838"
+    },
+    {
+      "name": "Check 7 - Rutas live/clear/magma y /disney/status sanitizado",
+      "passed": true,
+      "detail": "flow_live=302 clear=200 magma=302 disney_state=READY"
+    },
+    {
+      "name": "Check 8 - Men\u00fa UI nativo Flow IPTV Universal en Kodi ZTE",
+      "passed": true,
+      "detail": "items=9"
+    },
+    {
+      "name": "Check 9 - Playback real Flow ClearKey DASH en ZTE B866v2",
+      "passed": true,
+      "detail": "sustained 12.0s (playerid=1 speed=1.0 time=0s, MemAvailable=707204kB, CmaFree=148308kB)"
+    },
+    {
+      "name": "Check 10 - Playback real [17] MAGMA HLS en ZTE B866v2",
+      "passed": true,
+      "detail": "sustained 12.0s (playerid=1 speed=1.0 time=28s, MemAvailable=723572kB, CmaFree=147368kB)"
+    },
+    {
+      "name": "Check 11 - Playback real [18] DISNEY+ Widevine (snapshot_reader) en ZTE B866v2",
+      "passed": true,
+      "detail": "sustained 12.0s (playerid=1 speed=1.0 time=0s, MemAvailable=592936kB, CmaFree=27168kB)"
+    },
+    {
+      "name": "Check 12 - Playback real Xuper Universal Live TV en ZTE B866v2",
+      "passed": true,
+      "detail": "sustained 12.0s (playerid=1 speed=1.0 time=24s, MemAvailable=709704kB, CmaFree=142960kB)"
+    },
+    {
+      "name": "Check 13 - Subsistema PVR asentado sin SIGABRT",
+      "passed": true,
+      "detail": "pvr_alltv_channels=1527"
+    },
+    {
+      "name": "Check 14 - Higiene kodi.log + protecci\u00f3n single-writer Disney+ + Widevine",
+      "passed": true,
+      "detail": "tracebacks=0 leaked_secrets=False no_refresh_token=True widevine_level=L1 (oemcrypto_tz TrustZone)"
+    },
+    {
+      "name": "Check 15 - Limpieza adb forward --remove-all",
+      "passed": true,
+      "detail": "forwards=''"
+    }
+  ],
+  "secrets_leaked": false
+}

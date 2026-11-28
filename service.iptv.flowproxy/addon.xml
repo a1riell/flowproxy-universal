@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="service.iptv.flowproxy" name="Flow IPTV Universal" version="2.0.0" provider-name="TVStack Universal">
+    <requires>
+        <import addon="xbmc.python" version="3.0.0"/>
+        <import addon="inputstream.adaptive" optional="true"/>
+        <import addon="pvr.iptvsimple" optional="true"/>
+    </requires>
+    <extension point="xbmc.python.pluginsource" library="default.py">
+        <provides>video</provides>
+    </extension>
+    <extension point="xbmc.service" library="service.py"/>
+    <extension point="xbmc.addon.metadata">
+        <summary lang="en">Universal multi-device local IPTV proxy for Flow, Magma and Disney+ Live</summary>
+        <summary lang="es">Proxy IPTV local universal multi-dispositivo para Flow, Magma y Disney+ en Vivo</summary>
+        <description lang="en">Autonomous, portable Live TV service and video add-on for Kodi 19-21 across Windows, Linux, macOS, Android TV and CoreELEC. Resolves Flow Telecom Argentina (DASH + external ClearKey vault), [17] MAGMA (HLS) and [18]/[19] Disney+ / ESPN Live (Widevine), serves official Flow XMLTV EPG in streaming chunks, provides 1-click native Live TV without requiring PVR, and coexists seamlessly alongside Xuper TV.</description>
+        <description lang="es">Servicio autónomo y add-on de video portable para Kodi 19-21 en Windows, Linux, macOS, Android TV y CoreELEC. Resuelve Flow Telecom Argentina (DASH + bóveda ClearKey externa), [17] MAGMA (HLS) y [18]/[19] Disney+ / ESPN en Vivo (Widevine), sirve guía EPG oficial de Flow en streaming de baja memoria, ofrece TV en Vivo directa a 1 clic sin exigir PVR y convive sin conflictos junto a Xuper TV.</description>
+        <platform>all</platform>
+        <assets>
+            <icon>icon.png</icon>
+        </assets>
+        <news lang="en">v2.0.0 Universal: Adaptive hardware profiles, conflict-free PVR multi-instance ("Flow IPTV"), dynamic port fallback, multi-OS atomic I/O (Python 3.8-3.14, Kodi 19-21), external vault/session wizard with Single-Writer vs Snapshot-Reader mode, native 1-click Live TV UI and diagnostics.</news>
+        <news lang="es">v2.0.0 Universal: Perfiles adaptativos de hardware, multi-instancia PVR sin conflictos ("Flow IPTV"), puerto dinámico con fallback, E/S atómica multi-SO (Python 3.8-3.14, Kodi 19-21), asistente de bóveda/sesión externa con modo Escritor Único vs Lector de Snapshot, TV en Vivo nativa a 1 clic y diagnóstico.</news>
+    </extension>
+</addon>

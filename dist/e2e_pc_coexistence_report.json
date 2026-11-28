@@ -1,0 +1,112 @@
+{
+  "scenario": "coexistence_pc",
+  "kodi_version": "21.3",
+  "flow_proxy_port": 18080,
+  "xuper_port": 18082,
+  "checks": [
+    {
+      "name": "Check 0 - Version de Kodi",
+      "passed": true,
+      "detail": "version='21.3' (esperado 21.3)"
+    },
+    {
+      "name": "Check 1 - Arranque limpio Kodi 21.3 (0 SIGABRT / 0 crashes)",
+      "passed": true,
+      "detail": "Kodi vivo, ping ok=True"
+    },
+    {
+      "name": "Check 2 - FlowProxy activo en :18080 (active_port.json + GET /status version==2.0.0)",
+      "passed": true,
+      "detail": "ready=True HTTP 200 version='2.0.0' status='ok' port=18080 (esperado version=2.0.0, puerto=18080, fuente=active_port.json)"
+    },
+    {
+      "name": "Check 3 - Xuper TV activo en :18082 (active_port.json + GET /status)",
+      "passed": true,
+      "detail": "ready=True HTTP 200 version='2.0.1' status='online' port=18082 (esperado 2.0.x en :18082)"
+    },
+    {
+      "name": "Check 4 - Convivencia PVR dual: instancias separadas Flow IPTV / Xuper TV (+ ajena)",
+      "passed": true,
+      "detail": "ajena_ok=True; flow_ok=True (m3uRefreshMode=1, esperado=1); xuper_ok=True; disney_valid=True (access_token_vigente=True); archivos_flow=/tmp/flowproxy_xuper_coexist_e2e/.kodi/userdata/addon_data/pvr.iptvsimple/instance-settings-2.xml archivos_xuper=/tmp/flowproxy_xuper_coexist_e2e/.kodi/userdata/addon_data/pvr.iptvsimple/instance-settings-3.xml"
+    },
+    {
+      "name": "Check 5 - FlowProxy /playlist.m3u (Cache-Control, ETag/304, 360 Flow + 51 MAGMA + Disney si vigente)",
+      "passed": true,
+      "detail": "HTTP 200 flow=360 (esperado 360) magma=51 (esperado 51) disney=25; etag_ok=True not_modified=304 cache_control='no-cache'"
+    },
+    {
+      "name": "Check 6 - FlowProxy /epg.xml.gz (gu\u00eda oficial Flow sin epgshare01)",
+      "passed": true,
+      "detail": "HTTP 200 gzip_ok=True forbidden=False"
+    },
+    {
+      "name": "Check 7 - FlowProxy /kodi/live/<slug>.mpd -> 302",
+      "passed": true,
+      "detail": "/kodi/live/america-tv.mpd -> HTTP 302 (esperado 302)"
+    },
+    {
+      "name": "Check 8 - FlowProxy /kodi/clear/<slug>.mpd -> 200 sin ContentProtection",
+      "passed": true,
+      "detail": "/kodi/clear/america-tv.mpd -> HTTP 200, ContentProtection presente=False"
+    },
+    {
+      "name": "Check 9 - FlowProxy /kodi/magma/<slug>.m3u8 -> 302",
+      "passed": true,
+      "detail": "/kodi/magma/magma-alf.m3u8 -> HTTP 302 (esperado 302)"
+    },
+    {
+      "name": "Check 10 - FlowProxy /api/channels",
+      "passed": true,
+      "detail": "HTTP 200, keys=['channels'], canales=436"
+    },
+    {
+      "name": "Check 11 - FlowProxy /disney/status (0 secrets)",
+      "passed": true,
+      "detail": "HTTP 200, state='READY', secret_keys=['auth_state', 'catalog', 'enabled', 'expires_in_seconds', 'last_explore_sync', 'linear_channels', 'live_events', 'max_resolution', 'state', 'status', 'token_generation', 'version'], leaked=False"
+    },
+    {
+      "name": "Check 12 - UI nativa Kodi: Files.GetDirectory('plugin://service.iptv.flowproxy/')",
+      "passed": true,
+      "detail": "items=9 (minimo 5)"
+    },
+    {
+      "name": "Check 13 - Reproduccion real Flow (Player.Open -> player activo -> Player.Stop)",
+      "passed": true,
+      "detail": "play=plugin://service.iptv.flowproxy/?action=play&source=flow&id=america-tv ok=True detenido=True detail=reproducci\u00f3n activa sostenida 5.0s (playerid=1 speed=1.0 time=0s)"
+    },
+    {
+      "name": "Check 14 - Reproduccion real MAGMA [17] (Player.Open -> Player.Stop)",
+      "passed": true,
+      "detail": "play=plugin://service.iptv.flowproxy/?action=play&source=magma&id=magma-alf ok=True detail=reproducci\u00f3n activa sostenida 5.0s (playerid=1 speed=1.0 time=7188s)"
+    },
+    {
+      "name": "Check 15 - Reproduccion real canal Live/VOD de plugin.video.xuper (Player.Open -> Player.Stop)",
+      "passed": true,
+      "detail": "play=plugin://plugin.video.xuper/?action=live_play&code=cyx_3A19F5EB17EBF0617&name=GEN ok=True detail=reproducci\u00f3n activa sostenida 5.0s (playerid=1 speed=1.0 time=4s)"
+    },
+    {
+      "name": "Check 16 - Reproduccion Disney+ [18]/[19] (solo si access_token vigente)",
+      "passed": true,
+      "detail": "play=plugin://service.iptv.flowproxy/?action=play&source=disney&id=disney-linear-32e79264-0454-4a53-a732-4c7ed7b5ff1f ok=True detail=reproducci\u00f3n activa sostenida 5.0s (playerid=1 speed=1.0 time=0s)"
+    },
+    {
+      "name": "Check 17 - Escaneo estricto kodi.log (0 tracebacks Python en ambos addons, 0 errores fatales PVR, 0 secrets filtrados)",
+      "passed": true,
+      "detail": "tracebacks=0 fatal_pvr=0 leaked_secrets=False errors=0"
+    },
+    {
+      "name": "Check 18 - Colision de puerto: FlowProxy salta a :18110 sin tocar :18082",
+      "passed": true,
+      "detail": "flow_ready=True port=18110 fallback_esperado=18110 source=active_port.json | xuper_ready=True xuper_port=18082 xuper_status_http=200 source=active_port.json"
+    }
+  ],
+  "summary": {
+    "total": 19,
+    "passed": 19,
+    "failed": 0
+  },
+  "started_at": "2026-11-28T23:27:05",
+  "ended_at": "2026-11-28T23:27:05",
+  "duration_sec": 33.91,
+  "secrets_leaked": false
+}

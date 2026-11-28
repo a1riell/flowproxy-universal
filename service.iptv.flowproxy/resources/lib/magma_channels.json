@@ -1,0 +1,359 @@
+{
+  "magma-malcom-in-the-middle": {
+    "lava_id": "641",
+    "canonical_name": "Malcom in the middle",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/malcolm.png",
+    "enabled": true
+  },
+  "magma-bob-esponja": {
+    "lava_id": "96",
+    "canonical_name": "Bob Esponja",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/bobesponja.png",
+    "enabled": true
+  },
+  "magma-dragon-ball-super": {
+    "lava_id": "305",
+    "canonical_name": "Dragon Ball Super",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/dragonballsuper.png",
+    "enabled": true
+  },
+  "magma-los-simpsons": {
+    "lava_id": "635",
+    "canonical_name": "Los Simpsons",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/lossimpsons.png",
+    "enabled": true
+  },
+  "magma-el-chavo-del-8": {
+    "lava_id": "344",
+    "canonical_name": "El chavo del 8",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/elchavodel8.png",
+    "enabled": true
+  },
+  "magma-dragon-ball-z": {
+    "lava_id": "307",
+    "canonical_name": "Dragon Ball Z",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/dragonballz.png",
+    "enabled": true
+  },
+  "magma-friends": {
+    "lava_id": "470",
+    "canonical_name": "Friends",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/247.png",
+    "enabled": true
+  },
+  "magma-tom-y-jerry": {
+    "lava_id": "940",
+    "canonical_name": "Tom y Jerry",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/tomyjerry.png",
+    "enabled": true
+  },
+  "magma-peppa-pig": {
+    "lava_id": "760",
+    "canonical_name": "Peppa Pig",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/peppapig.png",
+    "enabled": true
+  },
+  "magma-dragon-ball": {
+    "lava_id": "301",
+    "canonical_name": "Dragon Ball",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/dragonball.png",
+    "enabled": true
+  },
+  "magma-naruto": {
+    "lava_id": "702",
+    "canonical_name": "Naruto",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/naruto.png",
+    "enabled": true
+  },
+  "magma-alf": {
+    "lava_id": "28",
+    "canonical_name": "Alf",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/alf.png",
+    "enabled": true
+  },
+  "magma-chapulin-colorado": {
+    "lava_id": "152",
+    "canonical_name": "Chapulin Colorado",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/chapulincolorado.png",
+    "enabled": true
+  },
+  "magma-looney-tunes": {
+    "lava_id": "618",
+    "canonical_name": "Looney Tunes",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/looneytunes.png",
+    "enabled": true
+  },
+  "magma-la-pantera-rosa": {
+    "lava_id": "597",
+    "canonical_name": "La Pantera Rosa",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/lapanterarosa.png",
+    "enabled": true
+  },
+  "magma-pokemon": {
+    "lava_id": "773",
+    "canonical_name": "Pokemon",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/pokemon.png",
+    "enabled": true
+  },
+  "magma-yu-gi-oh": {
+    "lava_id": "1052",
+    "canonical_name": "Yu-Gi-Oh!",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/yugioh.png",
+    "enabled": true
+  },
+  "magma-super-campeones": {
+    "lava_id": "850",
+    "canonical_name": "Super Campeones",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/supercampeones.png",
+    "enabled": true
+  },
+  "magma-dragon-ball-gt": {
+    "lava_id": "303",
+    "canonical_name": "Dragon Ball GT",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/dragonballgt.png",
+    "enabled": true
+  },
+  "magma-the-big-bang-theory": {
+    "lava_id": "899",
+    "canonical_name": "The Big Bang Theory",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/thebigbangtheory.png",
+    "enabled": true
+  },
+  "magma-scooby-doo": {
+    "lava_id": "804",
+    "canonical_name": "Scooby Doo",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/scoobydoo.png",
+    "enabled": true
+  },
+  "magma-los-3-chiflados": {
+    "lava_id": "619",
+    "canonical_name": "Los 3 Chiflados",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/los3chiflados.png",
+    "enabled": true
+  },
+  "magma-caballeros-del-zodiaco": {
+    "lava_id": "100",
+    "canonical_name": "Caballeros del Zodiaco",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/caballeroszodiaco.png",
+    "enabled": true
+  },
+  "magma-las-chicas-super-poderosas": {
+    "lava_id": "608",
+    "canonical_name": "Las Chicas Super Poderosas",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/247.png",
+    "enabled": true
+  },
+  "magma-one-punch-man": {
+    "lava_id": "744",
+    "canonical_name": "One Punch Man",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/onepunchman.png",
+    "enabled": true
+  },
+  "magma-los-pinguinos-de-madagascar": {
+    "lava_id": "626",
+    "canonical_name": "Los Pinguinos de Madagascar",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/lospinguinosdemadagascar.png",
+    "enabled": true
+  },
+  "magma-los-picapiedra": {
+    "lava_id": "625",
+    "canonical_name": "Los Picapiedra",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/lospinguinosdemadagascar.png",
+    "enabled": true
+  },
+  "magma-caso-cerrado": {
+    "lava_id": "138",
+    "canonical_name": "Caso Cerrado",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/casocerrado.png",
+    "enabled": true
+  },
+  "magma-coraje-el-perro-cobarde": {
+    "lava_id": "223",
+    "canonical_name": "Coraje el Perro Cobarde",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/coraje.png",
+    "enabled": true
+  },
+  "magma-padre-de-familia": {
+    "lava_id": "747",
+    "canonical_name": "Padre de Familia",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/padredefamilia.png",
+    "enabled": true
+  },
+  "magma-chespirito": {
+    "lava_id": "153",
+    "canonical_name": "Chespirito",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/chespirito.jpg",
+    "enabled": true
+  },
+  "magma-mr-bean": {
+    "lava_id": "670",
+    "canonical_name": "Mr. Bean",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/mrbean.png",
+    "enabled": true
+  },
+  "magma-los-pitufos": {
+    "lava_id": "627",
+    "canonical_name": "Los Pitufos",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/lospitufos.png",
+    "enabled": true
+  },
+  "magma-garfield": {
+    "lava_id": "486",
+    "canonical_name": "Garfield",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/247.png",
+    "enabled": true
+  },
+  "magma-el-coyote-y-el-correcaminos": {
+    "lava_id": "346",
+    "canonical_name": "El Coyote y el Correcaminos",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/elcoyote.png",
+    "enabled": true
+  },
+  "magma-johnny-bravo": {
+    "lava_id": "584",
+    "canonical_name": "Johnny Bravo",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/johnnybravo.png",
+    "enabled": true
+  },
+  "magma-pinky-y-cerebro": {
+    "lava_id": "771",
+    "canonical_name": "Pinky y Cerebro",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/pinkyycerebro.png",
+    "enabled": true
+  },
+  "magma-ed-edd-y-eddy": {
+    "lava_id": "339",
+    "canonical_name": "Ed, Edd y Eddy",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/pinkyycerebro.png",
+    "enabled": true
+  },
+  "magma-ironman": {
+    "lava_id": "802",
+    "canonical_name": "Ironman",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/ironman.png",
+    "enabled": true
+  },
+  "magma-samurai-x": {
+    "lava_id": "582",
+    "canonical_name": "Samurai X",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/samuraix.png",
+    "enabled": true
+  },
+  "magma-neon-genesis-evangelion": {
+    "lava_id": "716",
+    "canonical_name": "Neon Genesis Evangelion",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/neongenesis.png",
+    "enabled": true
+  },
+  "magma-greys-anatomy": {
+    "lava_id": "505",
+    "canonical_name": "Greys Anatomy",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/greysanatomy.png",
+    "enabled": true
+  },
+  "magma-fear-the-walking-dead": {
+    "lava_id": "415",
+    "canonical_name": "Fear The Walking Dead",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/fearthewalkingdead.png",
+    "enabled": true
+  },
+  "magma-south-park": {
+    "lava_id": "820",
+    "canonical_name": "South Park",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/southpark.png",
+    "enabled": true
+  },
+  "magma-dr-house": {
+    "lava_id": "299",
+    "canonical_name": "Dr. House",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/drhouse.png",
+    "enabled": true
+  },
+  "magma-el-pajaro-loco": {
+    "lava_id": "355",
+    "canonical_name": "El Pajaro Loco",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/elpajaroloco.png",
+    "enabled": true
+  },
+  "magma-el-pajaro-loco-2": {
+    "lava_id": "647",
+    "canonical_name": "El Pajaro Loco",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/maxsteel.png",
+    "enabled": true
+  },
+  "magma-breaking-bad": {
+    "lava_id": "98",
+    "canonical_name": "Breaking Bad",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/breakingbad.png",
+    "enabled": true
+  },
+  "magma-futurama": {
+    "lava_id": "473",
+    "canonical_name": "Futurama",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Futurama_1999_logo.svg/1280px-Futurama_1999_logo.svg.png?utm_source=es.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
+    "enabled": true
+  },
+  "magma-la-vaca-y-elpollito": {
+    "lava_id": "606",
+    "canonical_name": "La Vaca y ElPollito",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/lavacayelpollito.png",
+    "enabled": true
+  },
+  "magma-sky-sports-la-liga": {
+    "lava_id": "1079",
+    "canonical_name": "Sky Sports: La Liga",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/skysports.png",
+    "enabled": true
+  }
+}

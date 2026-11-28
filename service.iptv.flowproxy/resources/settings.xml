@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings version="1">
+    <section id="service.iptv.flowproxy">
+        <category id="general" label="32000">
+            <group id="1">
+                <setting id="proxy_port" type="integer" label="32010" default="18080">
+                    <level>0</level>
+                    <default>18080</default>
+                    <constraints>
+                        <minimum>1024</minimum>
+                        <maximum>65535</maximum>
+                        <step>1</step>
+                    </constraints>
+                    <control type="edit" format="integer"/>
+                </setting>
+                <setting id="device_profile_mode" type="string" label="32011" default="auto">
+                    <level>0</level>
+                    <default>auto</default>
+                    <constraints>
+                        <options>
+                            <option label="32012">auto</option>
+                            <option label="32013">light</option>
+                            <option label="32014">balanced</option>
+                            <option label="32015">high</option>
+                        </options>
+                    </constraints>
+                    <control type="spinner" format="string"/>
+                </setting>
+                <setting id="live_native_enabled" type="boolean" label="32016" default="true">
+                    <level>0</level>
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+            </group>
+        </category>
+        <category id="channels_quality" label="32001">
+            <group id="1">
+                <setting id="magma_enabled" type="boolean" label="32020" default="true">
+                    <level>0</level>
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="prefer_fhd_wl" type="string" label="32021" default="auto">
+                    <level>0</level>
+                    <default>auto</default>
+                    <constraints>
+                        <options>
+                            <option label="32022">auto</option>
+                            <option label="32023">true</option>
+                            <option label="32024">false</option>
+                        </options>
+                    </constraints>
+                    <control type="spinner" format="string"/>
+                </setting>
+                <setting id="local_logos_only" type="string" label="32025" default="auto">
+                    <level>0</level>
+                    <default>auto</default>
+                    <constraints>
+                        <options>
+                            <option label="32022">auto</option>
+                            <option label="32026">true</option>
+                            <option label="32027">false</option>
+                        </options>
+                    </constraints>
+                    <control type="spinner" format="string"/>
+                </setting>
+                <setting id="cache_ttl_hours" type="integer" label="32028" default="1">
+                    <level>0</level>
+                    <default>1</default>
+                    <constraints>
+                        <minimum>1</minimum>
+                        <maximum>24</maximum>
+                        <step>1</step>
+                    </constraints>
+                    <control type="spinner" format="integer"/>
+                </setting>
+            </group>
+        </category>
+        <category id="assets_epg" label="32002">
+            <group id="1">
+                <setting id="vault_source" type="string" label="32030" default="">
+                    <level>0</level>
+                    <default></default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
+                <setting id="flow_credentials_source" type="string" label="32031" default="">
+                    <level>0</level>
+                    <default></default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
+                <setting id="enable_epg" type="boolean" label="32032" default="true">
+                    <level>0</level>
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="epg_source" type="string" label="32033" default="">
+                    <level>0</level>
+                    <default></default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
+            </group>
+        </category>
+        <category id="disney" label="32003">
+            <group id="1">
+                <setting id="disney_enabled" type="boolean" label="32040" default="true">
+                    <level>0</level>
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="disney_session_role" type="string" label="32041" default="single_writer">
+                    <level>0</level>
+                    <default>single_writer</default>
+                    <constraints>
+                        <options>
+                            <option label="32042">single_writer</option>
+                            <option label="32043">snapshot_reader</option>
+                        </options>
+                    </constraints>
+                    <control type="spinner" format="string"/>
+                </setting>
+                <setting id="disney_session_source" type="string" label="32044" default="">
+                    <level>0</level>
+                    <default></default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
+                <setting id="disney_max_resolution" type="string" label="32045" default="auto">
+                    <level>0</level>
+                    <default>auto</default>
+                    <constraints>
+                        <options>
+                            <option label="32022">auto</option>
+                            <option label="32046">720p</option>
+                            <option label="32047">1080p</option>
+                        </options>
+                    </constraints>
+                    <control type="spinner" format="string"/>
+                </setting>
+                <setting id="disney_catalog_ttl_min" type="integer" label="32048" default="10">
+                    <level>0</level>
+                    <default>10</default>
+                    <constraints>
+                        <minimum>5</minimum>
+                        <maximum>60</maximum>
+                        <step>5</step>
+                    </constraints>
+                    <control type="spinner" format="integer"/>
+                </setting>
+                <setting id="disney_playing_refresh_sec" type="integer" label="32049" default="900">
+                    <level>0</level>
+                    <default>900</default>
+                    <constraints>
+                        <minimum>300</minimum>
+                        <maximum>3600</maximum>
+                        <step>60</step>
+                    </constraints>
+                    <control type="spinner" format="integer"/>
+                </setting>
+            </group>
+        </category>
+        <category id="pvr_advanced" label="32004">
+            <group id="1">
+                <setting id="auto_config_pvr" type="boolean" label="32050" default="true">
+                    <level>0</level>
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="pvr_m3u_refresh_mins" type="integer" label="32051" default="15">
+                    <level>0</level>
+                    <default>15</default>
+                    <constraints>
+                        <minimum>5</minimum>
+                        <maximum>120</maximum>
+                        <step>5</step>
+                    </constraints>
+                    <control type="spinner" format="integer"/>
+                </setting>
+                <setting id="wait_for_selector" type="boolean" label="32052" default="false">
+                    <level>0</level>
+                    <default>false</default>
+                    <control type="toggle"/>
+                </setting>
+            </group>
+        </category>
+    </section>
+</settings>

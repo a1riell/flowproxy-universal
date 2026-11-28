@@ -1,0 +1,764 @@
+{
+  "espn-premium": {
+    "channel_id": "lEQdc4VCh3s2k2rXsIGXTQ",
+    "name": "ESPN PREMIUM",
+    "call_sign": "FS PREMIUN",
+    "number": 123
+  },
+  "tnt-sports": {
+    "channel_id": "qKmbSnB9ypnxgr-DsMOfww",
+    "name": "TNT SPORTS PREMIUM",
+    "call_sign": "TNT SPORTS",
+    "number": 124
+  },
+  "tyc-sports": {
+    "channel_id": "vub_hfkh4B1JFwp7LQ-GrA",
+    "name": "TYC SPORTS HD",
+    "call_sign": "TYC SPORTS",
+    "number": 101
+  },
+  "espn": {
+    "channel_id": "6ujI2dFhkwCxWJhbEOCqmg",
+    "name": "ESPN",
+    "call_sign": "ESPN",
+    "number": 103
+  },
+  "espn-2": {
+    "channel_id": "pKel4txgUUES1wvAVQK9DQ",
+    "name": "ESPN 2",
+    "call_sign": "ESPN 2",
+    "number": 102
+  },
+  "espn-3": {
+    "channel_id": "GJZTYBktwR7UdbtNaK3PDg",
+    "name": "ESPN 3 HD",
+    "call_sign": "ESPN 3 HD",
+    "number": 104
+  },
+  "espn-4": {
+    "channel_id": "jGyt-p8MW55TcZMkzRBHLw",
+    "name": "ESPN 4 HD",
+    "call_sign": "ESPN EXTRA",
+    "number": 105
+  },
+  "fox-sports": {
+    "channel_id": "HAq2thFBSFQ6BPwjbeV3mw",
+    "name": "FOX SPORTS HD",
+    "call_sign": "FOX SPORTS",
+    "number": 106
+  },
+  "fox-sports-2": {
+    "channel_id": "8lNQixZEsN3Eadq_eLSVqg",
+    "name": "FOX SPORTS 2 HD",
+    "call_sign": "FOXSPORTS 2",
+    "number": 107
+  },
+  "fox-sports-3": {
+    "channel_id": "aAian9WeLoU0vTudB9xL2g",
+    "name": "FOX SPORTS 3 HD",
+    "call_sign": "FOXSPORTS 3",
+    "number": 108
+  },
+  "dsports": {
+    "channel_id": "YIJDr-r03_wmAKa8DzDDew",
+    "name": "DSPORTS",
+    "call_sign": "DSPORTSA",
+    "number": 109
+  },
+  "dsports-2": {
+    "channel_id": "Ol1k8o68C2JoewlB-N2rrw",
+    "name": "DSPORTS 2",
+    "call_sign": "DSPORTS2",
+    "number": 110
+  },
+  "deportv": {
+    "channel_id": "XMlPUQ7mIvaDO707-0z5MQ",
+    "name": "DEPORTV HD",
+    "call_sign": "DEPORTV",
+    "number": 100
+  },
+  "america-tv": {
+    "channel_id": "PKQmsFunFuubjSQPop2k-Q",
+    "name": "AMERICA 2 HD",
+    "call_sign": "AMERICA 2",
+    "number": 9
+  },
+  "telefe": {
+    "channel_id": "OkvXlWp_NxpjVvmY2itPYA",
+    "name": "TELEFE ROSARIO",
+    "call_sign": "TELEFE",
+    "number": 10
+  },
+  "tv-publica": {
+    "channel_id": "IE0Yf-Y3qxyupJcRblURuQ",
+    "name": "TV PUBLICA HD",
+    "call_sign": "TPA",
+    "number": 11
+  },
+  "el-nueve": {
+    "channel_id": "pf22T_4bnBM9_704ysri5Q",
+    "name": "EL NUEVE HD",
+    "call_sign": "CANAL 9 HD",
+    "number": 13
+  },
+  "eltrece": {
+    "channel_id": "R_jDOPpK1now4x8xMH7J-Q",
+    "name": "CANAL 3 ROSARIO",
+    "call_sign": "3 ROSARIO",
+    "number": 12
+  },
+  "tn": {
+    "channel_id": "tsozQzIAVMhh2R8LYB3Zdg",
+    "name": "TN HD",
+    "call_sign": "TN",
+    "number": 14
+  },
+  "c5n": {
+    "channel_id": "ZknRLNGxolx2xY8zTN3suA",
+    "name": "C5N",
+    "call_sign": "C5N",
+    "number": 16
+  },
+  "cronica-tv": {
+    "channel_id": "SbhpLG6w5bpnevDhqf9b9w",
+    "name": "CRONICA HD",
+    "call_sign": "CRONICA HD",
+    "number": 17
+  },
+  "canal-26": {
+    "channel_id": "u5NM8LAogdMb7qWMWD1jGg",
+    "name": "26 TV",
+    "call_sign": "26 TV",
+    "number": 18
+  },
+  "la-nacion": {
+    "channel_id": "BG9e9Motv1bSmOQ5t3kDgw",
+    "name": "LA NACION",
+    "call_sign": "LN+",
+    "number": 15
+  },
+  "tnt": {
+    "channel_id": "HOsbHOrwv4b-eMrGQHgLLw",
+    "name": "TNT HD",
+    "call_sign": "TNT",
+    "number": 306
+  },
+  "tnt-series": {
+    "channel_id": "lSoF4Q-hEcUAjewmiH-4lg",
+    "name": "TNT SERIES",
+    "call_sign": "TNT SERIES",
+    "number": 307
+  },
+  "tnt-novelas": {
+    "channel_id": "NHkxUfsgs3z-DC1t0Jf2mA",
+    "name": "TNT NOVELAS",
+    "call_sign": "TNTNOVELAS",
+    "number": 332
+  },
+  "space": {
+    "channel_id": "FZXKTS4s12W5V3cpF1QM4g",
+    "name": "SPACE HD",
+    "call_sign": "SPACE HD",
+    "number": 304
+  },
+  "cine-ar": {
+    "channel_id": "lGD2sQr1S81F00lrPl20xQ",
+    "name": "CINE.AR HD",
+    "call_sign": "CINEAR",
+    "number": 300
+  },
+  "somos-rosario": {
+    "channel_id": "7Uu7sz_9SiNKTuY1bTQEMw",
+    "name": "SOMOS ROSARIO HD",
+    "call_sign": "SM ROSARIO",
+    "number": 7
+  },
+  "metro": {
+    "channel_id": "Ubwa9dt2jaXMblin8aTCtw",
+    "name": "METRO",
+    "call_sign": "METRO",
+    "number": 8
+  },
+  "canal-3-rosario": {
+    "channel_id": "R_jDOPpK1now4x8xMH7J-Q",
+    "name": "CANAL 3 ROSARIO",
+    "call_sign": "3 ROSARIO",
+    "number": 12
+  },
+  "a24": {
+    "channel_id": "S1H5miC70xaoxaRogPiNUQ",
+    "name": "A24 HD",
+    "call_sign": "A24 HD",
+    "number": 19
+  },
+  "net-tv": {
+    "channel_id": "GOJrLfHABd8X-fMCDhVDKw",
+    "name": "NET TV",
+    "call_sign": "NET TV",
+    "number": 21
+  },
+  "encuentro": {
+    "channel_id": "lOPHEs1DODTCdWw9_J_KUA",
+    "name": "ENCUENTRO",
+    "call_sign": "ENCUENTRO",
+    "number": 22
+  },
+  "cnn-en-espanol": {
+    "channel_id": "VjWfxMDnAj0_OaHyfifOtw",
+    "name": "CNN EN ESPAÑOL",
+    "call_sign": "CNN ESP",
+    "number": 23
+  },
+  "ar-12": {
+    "channel_id": "LhJYx1DbJmE9D4tKJOZaOg",
+    "name": "ARGENTINA 12",
+    "call_sign": "Ar 12",
+    "number": 24
+  },
+  "caras-tv": {
+    "channel_id": "KVCHblMn-l_L9X1NjDYJkw",
+    "name": "CARAS TV",
+    "call_sign": "CARAS",
+    "number": 26
+  },
+  "diputados-tv": {
+    "channel_id": "o7gsJ0wh3eUYfVzs-hSOcA",
+    "name": "DIPUTADOS TV",
+    "call_sign": "DIPUTADOS",
+    "number": 36
+  },
+  "mix-tv": {
+    "channel_id": "wFcELFDufR1XY3WICrh5Mg",
+    "name": "MIX TV",
+    "call_sign": "MIXTV",
+    "number": 85
+  },
+  "canal-90": {
+    "channel_id": "2S10DKPPNnGy5E3Vsv81LA",
+    "name": "CANAL 90",
+    "call_sign": "CANAL 90",
+    "number": 90
+  },
+  "nba-tv": {
+    "channel_id": "hbMAAzaqDDeSCIBhaCW_OQ",
+    "name": "NBA TV",
+    "call_sign": "NBA TV",
+    "number": 111
+  },
+  "px-sports": {
+    "channel_id": "_3oo9pwvNsFdzJfzNdx2zQ",
+    "name": "PX SPORTS",
+    "call_sign": "PX SPORTS",
+    "number": 113
+  },
+  "golf-channel": {
+    "channel_id": "zqVvs3FsL8K_dCUnWqt7SA",
+    "name": "GOLF CHANNEL HD",
+    "call_sign": "GOLF CH",
+    "number": 116
+  },
+  "eventos-2": {
+    "channel_id": "j-4fXBBL4rvQ2EQFknGe_w",
+    "name": "EVENTOS HD 2",
+    "call_sign": "EVENTOS 2",
+    "number": 118
+  },
+  "dreamworks": {
+    "channel_id": "6l_DEbSF66b1Bt6_TpqjhQ",
+    "name": "DREAMWORKS",
+    "call_sign": "DREAMWORKS",
+    "number": 204
+  },
+  "discovery-kids": {
+    "channel_id": "awF5jN8kYIm6Fw7dd4ktEQ",
+    "name": "DISCOVERY KIDS HD",
+    "call_sign": "D KIDS HD",
+    "number": 205
+  },
+  "cartoonito": {
+    "channel_id": "whJAVEBF9f5zYbQ66Bqx2A",
+    "name": "CARTOONITO HD",
+    "call_sign": "CARTOONITO",
+    "number": 206
+  },
+  "baby-tv": {
+    "channel_id": "PidsWNhfr_UvjHI_pVHK8A",
+    "name": "BABY TV",
+    "call_sign": "BABY TV",
+    "number": 208
+  },
+  "tooncast": {
+    "channel_id": "Prkn-200c1L8pLHnVjDkRg",
+    "name": "TOONCAST",
+    "call_sign": "TOONCAST",
+    "number": 209
+  },
+  "nick-jr": {
+    "channel_id": "9SuAkXBoCboIuswqt6YTFg",
+    "name": "NICK JR.",
+    "call_sign": "NICK JR.",
+    "number": 210
+  },
+  "plim-plim": {
+    "channel_id": "tnqww25oGSPXrqamnOOqsw",
+    "name": "EL CANAL DEL PAYASO PLIM PLIM",
+    "call_sign": "PLIMPLIM",
+    "number": 211
+  },
+  "el-reino-infantil": {
+    "channel_id": "VZirRVsFrCclyGZf9mHQlg",
+    "name": "EL REINO INFANTIL",
+    "call_sign": "REINOINF",
+    "number": 213
+  },
+  "cinemax": {
+    "channel_id": "jgJnzF9fzNCiCuglhl3-EQ",
+    "name": "CINEMAX HD",
+    "call_sign": "CINEMAX HD",
+    "number": 301
+  },
+  "volver": {
+    "channel_id": "1yxr6LbewhS52a1JGKqpTA",
+    "name": "VOLVER",
+    "call_sign": "VOLVER",
+    "number": 303
+  },
+  "cinecanal": {
+    "channel_id": "v5iYyWemjEtuV8k0QnDLug",
+    "name": "CINECANAL HD",
+    "call_sign": "CINECANAL",
+    "number": 305
+  },
+  "fx": {
+    "channel_id": "ca4ji9rF9Sh8CkWKki8Pzw",
+    "name": "FX HD",
+    "call_sign": "FX",
+    "number": 308
+  },
+  "star-channel": {
+    "channel_id": "pp9P0CQ3Tr3saLnk1K2AgQ",
+    "name": "STAR CHANNEL HD",
+    "call_sign": "STAR HD",
+    "number": 309
+  },
+  "universal": {
+    "channel_id": "ciwOM-VXylKqJzf9viWjeA",
+    "name": "UNIVERSAL CHANNEL HD",
+    "call_sign": "UNIVERSAL",
+    "number": 312
+  },
+  "axn": {
+    "channel_id": "PBAhfCPIZYxtjyckE5YRbg",
+    "name": "AXN HD",
+    "call_sign": "AXN",
+    "number": 313
+  },
+  "studio-universal": {
+    "channel_id": "wbidhpzmabaDfMcZTc-Wgg",
+    "name": "STUDIO UNIVERSAL",
+    "call_sign": "UNIVERSAL",
+    "number": 314
+  },
+  "a-e": {
+    "channel_id": "RU1HcljE4i3xPpFg9mhUCQ",
+    "name": "A&E HD",
+    "call_sign": "A&E HD",
+    "number": 315
+  },
+  "europa-europa": {
+    "channel_id": "dblMns5X14N1BcVvjn3_GA",
+    "name": "EUROPA EUROPA HD",
+    "call_sign": "EUROPA",
+    "number": 316
+  },
+  "usa-network": {
+    "channel_id": "PDBE9vBHXQYBlgCLtcVpIw",
+    "name": "USANETWORK",
+    "call_sign": "USANETWORK",
+    "number": 317
+  },
+  "tcm": {
+    "channel_id": "-UdH-NcJjn-2oF4McDWFdA",
+    "name": "TCM",
+    "call_sign": "TCM",
+    "number": 318
+  },
+  "amc": {
+    "channel_id": "HKbnnO9g-BCVrVCSnSx_Dg",
+    "name": "AMC HD",
+    "call_sign": "AMC",
+    "number": 319
+  },
+  "amc-series": {
+    "channel_id": "_6hpzUyEuE84LV5-MuSnAw",
+    "name": "AMC SERIES",
+    "call_sign": "AMCSer",
+    "number": 320
+  },
+  "atreseries": {
+    "channel_id": "Udqzh8pyX4ZJUmmeNZ4voQ",
+    "name": "ATRESERIES HD",
+    "call_sign": "A3SERIES",
+    "number": 321
+  },
+  "golden": {
+    "channel_id": "anB5Thv7Mm9EFKv4Xo51gQ",
+    "name": "GOLDEN",
+    "call_sign": "GOLDEN",
+    "number": 322
+  },
+  "sony-movies": {
+    "channel_id": "l-K8FTzmm6nWaWLWuzdxkA",
+    "name": "SONY MOVIES",
+    "call_sign": "SONYMOVIES",
+    "number": 323
+  },
+  "eurochannel": {
+    "channel_id": "vUb3tutw_PIAo6qwGh90LA",
+    "name": "EUROCHANNEL",
+    "call_sign": "EURO CH",
+    "number": 324
+  },
+  "discovery-id": {
+    "channel_id": "gBiUe3pbTyWkWoJJB6DHjQ",
+    "name": "DISCOVERY ID",
+    "call_sign": "DISC ID",
+    "number": 325
+  },
+  "comedy-central": {
+    "channel_id": "E3bFS6T1KYfcZtaUJ0wjZg",
+    "name": "COMEDY CENTRAL HD",
+    "call_sign": "COMEDY",
+    "number": 326
+  },
+  "dhe": {
+    "channel_id": "aW5SZQAtH50WVnv2bgYslQ",
+    "name": "DHE",
+    "call_sign": "DHE",
+    "number": 329
+  },
+  "pasiones": {
+    "channel_id": "UXOPMKA8jylVCKBQUsufyw",
+    "name": "PASIONES",
+    "call_sign": "PASIONES",
+    "number": 330
+  },
+  "tl-novelas": {
+    "channel_id": "fKkBD9R5bUMO1feOQQdzhw",
+    "name": "TLNOVELAS",
+    "call_sign": "TLNOV",
+    "number": 333
+  },
+  "adult-swim": {
+    "channel_id": "DfNwCrbegGgnA7-H3HtypA",
+    "name": "ADULT SWIM HD",
+    "call_sign": "ASWIMHD",
+    "number": 335
+  },
+  "lifetime": {
+    "channel_id": "tb5f3wEz9eQjLS4IbOw6bw",
+    "name": "LIFETIME",
+    "call_sign": "LIFE",
+    "number": 400
+  },
+  "el-gourmet": {
+    "channel_id": "E6pPSjet8cErV3W5l_18zw",
+    "name": "EL GOURMET",
+    "call_sign": "GOURMET",
+    "number": 401
+  },
+  "food-network": {
+    "channel_id": "PTlvBnVvE7BAD5-s627miQ",
+    "name": "FOOD NETWORK HD",
+    "call_sign": "FOOD NET",
+    "number": 403
+  },
+  "discovery-tlc": {
+    "channel_id": "iqHLso_6n6e__kVJBOiQ8g",
+    "name": "DISCOVERY TLC HD",
+    "call_sign": "TLC HD",
+    "number": 407
+  },
+  "hgtv": {
+    "channel_id": "xOSuqBfoVCbNbiwZENtZtg",
+    "name": "HGTV",
+    "call_sign": "HGTV",
+    "number": 408
+  },
+  "hola-tv": {
+    "channel_id": "BJtk3lOacTL4LgGEdKHqgg",
+    "name": "HOLA TV HD",
+    "call_sign": "HOLA TV",
+    "number": 409
+  },
+  "canal-rural": {
+    "channel_id": "RKSCE9M6ShGyLYiIR0bl1A",
+    "name": "CANAL RURAL",
+    "call_sign": "C RURAL",
+    "number": 420
+  },
+  "sun-channel": {
+    "channel_id": "Py_cEsIX-3v3ss32_KgP-w",
+    "name": "SUN CHANNEL",
+    "call_sign": "SUN CH",
+    "number": 422
+  },
+  "telemax": {
+    "channel_id": "AwrQT5Z51vOeKObYG58LZg",
+    "name": "TELEMAX",
+    "call_sign": "TELEMAX",
+    "number": 423
+  },
+  "ewtn": {
+    "channel_id": "lMNtmsIs9OfsJ-ZxIG92zA",
+    "name": "EWTN",
+    "call_sign": "EWTN",
+    "number": 426
+  },
+  "canal-luz": {
+    "channel_id": "skR_HWeVKregO8eFKeplew",
+    "name": "CANAL LUZ",
+    "call_sign": "CANAL LUZ",
+    "number": 427
+  },
+  "animal-planet": {
+    "channel_id": "CGK4TLWx_s-GVxkGA69uVQ",
+    "name": "ANIMAL PLANET",
+    "call_sign": "A PLANET",
+    "number": 452
+  },
+  "history": {
+    "channel_id": "yNw82gG5hmdPJFUfnL_t5A",
+    "name": "HISTORY HD",
+    "call_sign": "HISTORY HD",
+    "number": 454
+  },
+  "canal-a": {
+    "channel_id": "IScOx6Ju6ANYu51LB7XhPQ",
+    "name": "CANAL A",
+    "call_sign": "Canal (á)",
+    "number": 456
+  },
+  "film-arts": {
+    "channel_id": "YqWH5MOe27rmrMF1Ch1q8w",
+    "name": "FILM&ARTS",
+    "call_sign": "FILM&ARTS",
+    "number": 457
+  },
+  "history-2": {
+    "channel_id": "8xYgzdDte1mjpZ9hQTnCSg",
+    "name": "H2",
+    "call_sign": "HISTORY 2",
+    "number": 458
+  },
+  "discovery-world": {
+    "channel_id": "Fz_YwSm3N0JTYBmt1pwEJA",
+    "name": "DISCOVERY WORLD HD",
+    "call_sign": "D WORLD",
+    "number": 460
+  },
+  "discovery-science": {
+    "channel_id": "bPn-aBUgxpA0FNYgsVIkyw",
+    "name": "DISCOVERY SCIENCE",
+    "call_sign": "D SCIENCE",
+    "number": 462
+  },
+  "mtv": {
+    "channel_id": "n04YtKT8WwRPjAfxJC6FTA",
+    "name": "MTV HD",
+    "call_sign": "MTV",
+    "number": 500
+  },
+  "quiero-hd": {
+    "channel_id": "pWSGmQ4yaCOlkok_QtzNWQ",
+    "name": "QUIERO HD",
+    "call_sign": "QUIERO",
+    "number": 501
+  },
+  "vorterix": {
+    "channel_id": "Vqfw5SS8gWr332vJUn6aKQ",
+    "name": "VORTERIX",
+    "call_sign": "VORTERIX",
+    "number": 502
+  },
+  "allegro-hd": {
+    "channel_id": "Mpn70pqyaDdZN60vclCdHw",
+    "name": "ALLEGRO HD",
+    "call_sign": "ALLEGRO",
+    "number": 503
+  },
+  "htv": {
+    "channel_id": "Unbb9QNr6O9YHLpAaTWiqA",
+    "name": "HTV",
+    "call_sign": "HTV",
+    "number": 505
+  },
+  "canal-de-la-ciudad": {
+    "channel_id": "vBERBHBQYXv56ZDZa11SKw",
+    "name": "CANAL DE LA CIUDAD",
+    "call_sign": "CANAL CIUD",
+    "number": 515
+  },
+  "somos-la-plata": {
+    "channel_id": "tzLGU8-aMvPeEPi5m4hZIA",
+    "name": "SOMOS LA PLATA HD",
+    "call_sign": "SM LAPLATA",
+    "number": 519
+  },
+  "somos-salta-jujuy": {
+    "channel_id": "o3tfT4Afbru-COHdH-gCNQ",
+    "name": "SOMOS SALTA-JUJUY HD",
+    "call_sign": "SALTAJUJUY",
+    "number": 523
+  },
+  "somos-mar-del-plata-necochea": {
+    "channel_id": "9yXd1aZ9I6d6puZ18YfrfA",
+    "name": "SOMOS MAR DEL PLATA NECOCHEA HD",
+    "call_sign": "SOMOS MDQ",
+    "number": 525
+  },
+  "somos-el-valle": {
+    "channel_id": "17XA6KOFNps53PTMQcs6Cg",
+    "name": "SOMOS EL VALLE",
+    "call_sign": "SM VALLE",
+    "number": 526
+  },
+  "canal-universidad-de-la-plata": {
+    "channel_id": "T-InitKP2cC1d-dputUYlQ",
+    "name": "CANAL UNIVERSIDAD DE LA PLATA",
+    "call_sign": "U LA PLATA",
+    "number": 544
+  },
+  "tv-chile": {
+    "channel_id": "L2pn69bAkJPMfUI3x8d3YQ",
+    "name": "TVN CHILE",
+    "call_sign": "TV CHILE",
+    "number": 553
+  },
+  "tv5monde": {
+    "channel_id": "rKKf3caQaDIMFqxm_JKunA",
+    "name": "TV 5",
+    "call_sign": "TV5 MONDE",
+    "number": 554
+  },
+  "telesur": {
+    "channel_id": "0tmbPj9PZJl6dbFzK03j9A",
+    "name": "TELESUR",
+    "call_sign": "TELESUR",
+    "number": 556
+  },
+  "bbc-news": {
+    "channel_id": "hW1aw2LaWthLw8bmFqa0yg",
+    "name": "BBC WORLD",
+    "call_sign": "BBC NEWS",
+    "number": 558
+  },
+  "fox-news": {
+    "channel_id": "AqC-VaDLCCwqJr-c5OuXhg",
+    "name": "FOX NEWS",
+    "call_sign": "FOX NEWS",
+    "number": 559
+  },
+  "al-jazeera": {
+    "channel_id": "7mNu1_uW2plBUKIT0mE2rg",
+    "name": "AL JAZEERA",
+    "call_sign": "ALL JAZZER",
+    "number": 560
+  },
+  "euronews": {
+    "channel_id": "XTLFR-6VygwIKTKGiHI9aQ",
+    "name": "EURONEWS",
+    "call_sign": "EURONEWS",
+    "number": 561
+  },
+  "deutsche-welle": {
+    "channel_id": "O_-a0280xePeyTh4IxQAEQ",
+    "name": "DEUTSCHE WELLE",
+    "call_sign": "DW",
+    "number": 562
+  },
+  "galicia-tv": {
+    "channel_id": "qlzSqPcLIlK-q_66GEAdjQ",
+    "name": "GALICIA TV",
+    "call_sign": "TV GALICIA",
+    "number": 564
+  },
+  "canal-de-las-estrellas": {
+    "channel_id": "_kgmFqamO2LVQh4NrsRpjA",
+    "name": "CANAL DE LAS ESTRELLAS",
+    "call_sign": "ESTRELLAS",
+    "number": 565
+  },
+  "france-24": {
+    "channel_id": "RPnsRnCSAXf30_8zPJvt2A",
+    "name": "FRANCE 24",
+    "call_sign": "FRANCE 24",
+    "number": 568
+  },
+  "new-brasil": {
+    "channel_id": "d_FcWASM1xgeCZK84K38Tw",
+    "name": "NEW BRASIL",
+    "call_sign": "NEWBRASIL",
+    "number": 569
+  },
+  "dnews": {
+    "channel_id": "kh2tCx9k5O1X6VJZe5TKLg",
+    "name": "D NEWS",
+    "call_sign": "D NEWS",
+    "number": 570
+  },
+  "argentinisima-satelital": {
+    "channel_id": "Z_gG2HqVfQHEE4qXN_cDLA",
+    "name": "ARGENTINISIMA SATELITAL",
+    "call_sign": "ARGEN SAT",
+    "number": 573
+  },
+  "france24-espanol": {
+    "channel_id": "0MsnvBPVQqPt3anDcHVdpA",
+    "name": "FRANCE 24 ESPAÑOL",
+    "call_sign": "FRANCE 24E",
+    "number": 575
+  },
+  "flow-music": {
+    "channel_id": "XEGMxKKr1qJpAOuMAUKKoA",
+    "name": "FLOW MUSIC",
+    "call_sign": "MUSIC",
+    "number": 605
+  },
+  "pakapaka": {
+    "channel_id": "dYC5bzropBtx3w3hG3aMKQ",
+    "name": "PAKAPAKA",
+    "call_sign": "PAKA PAKA",
+    "number": 200
+  },
+  "nickelodeon": {
+    "channel_id": "uB3dgqC_95tiEJj2Bl47_g",
+    "name": "NICKELODEON HD",
+    "call_sign": "NICK",
+    "number": 202
+  },
+  "cartoon-network": {
+    "channel_id": "LHjap1OMGwF3fDq3bcamfg",
+    "name": "CARTOON NETWORK",
+    "call_sign": "CARTOON",
+    "number": 203
+  },
+  "el-trece": {
+    "channel_id": "R_jDOPpK1now4x8xMH7J-Q",
+    "name": "CANAL 3 ROSARIO",
+    "call_sign": "3 ROSARIO",
+    "number": 12
+  },
+  "ln": {
+    "channel_id": "BG9e9Motv1bSmOQ5t3kDgw",
+    "name": "LA NACION",
+    "call_sign": "LN+",
+    "number": 15
+  },
+  "canal-9": {
+    "channel_id": "pf22T_4bnBM9_704ysri5Q",
+    "name": "EL NUEVE HD",
+    "call_sign": "CANAL 9 HD",
+    "number": 13
+  }
+}

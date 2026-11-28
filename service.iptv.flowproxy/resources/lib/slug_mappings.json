@@ -1,0 +1,2354 @@
+{
+  "5-dias-paraguay": {
+    "canonical_name": "5 Días Paraguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c4eds/5_Dias_PY/SA_Live_dash_cenc/5_Dias_PY.mpd"
+  },
+  "5rtv-santa-fe": {
+    "canonical_name": "5rtv Santa Fe",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/5RTV/SA_Live_dash_cenc/5RTV.mpd"
+  },
+  "7-jujuy": {
+    "canonical_name": "7_jujuy",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/CH_7_Jujuy/SA_Live_dash_cenc/CH_7_Jujuy.mpd"
+  },
+  "9-mendoza": {
+    "canonical_name": "9 Mendoza",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Canal_9_Mendoza/SA_Live_dash_cenc/Canal_9_Mendoza.mpd"
+  },
+  "9-nordeste": {
+    "canonical_name": "9 Nordeste",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/CH_9_Resistencia/SA_Live_dash_cenc/CH_9_Resistencia.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/7/7f/Canal_9_de_Resistencia_-_Imagen_del_Nordeste.png"
+  },
+  "a-e": {
+    "canonical_name": "A&E",
+    "group_title": "[07] DOCUMENTALES Y CULTURA",
+    "seed_rel": "live/c7eds/AEHD/SA_Live_dash_cenc/AEHD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/AETV.png"
+  },
+  "a24": {
+    "canonical_name": "A24",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c7eds/America24/SA_Live_dash_cenc/America24.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/A24.png"
+  },
+  "a24-paraguay": {
+    "canonical_name": "A24 Paraguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c4eds/A24_PY/SA_Live_dash_cenc/A24_PY.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/a24-ar.png"
+  },
+  "abc-tv-paraguay": {
+    "canonical_name": "ABC TV Paraguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c5eds/ABC_TV_C4/SA_Live_dash_cenc/ABC_TV_C4.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/1/10/Paraguay_TV_logo.png"
+  },
+  "adult-swim": {
+    "canonical_name": "Adult Swim",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c3eds/Adult_Swim/SA_Live_dash_cenc/Adult_Swim.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/united-states/adult-swim-us.png"
+  },
+  "al-jazeera": {
+    "canonical_name": "Al Jazeera",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c7eds/Alljazzera/SA_Live_dash_cenc/Alljazzera.mpd"
+  },
+  "allegro-hd": {
+    "canonical_name": "Allegro HD",
+    "group_title": "[09] MÚSICA",
+    "seed_rel": "live/c7eds/AllegroHD/SA_Live_dash_cenc/AllegroHD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/allegro-hd-ar.png"
+  },
+  "amc": {
+    "canonical_name": "AMC",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c3eds/AMC/SA_Live_dash_cenc/AMC.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/CAAMC.png"
+  },
+  "amc-series": {
+    "canonical_name": "AMC Series",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/AMC_Series/SA_Live_dash_cenc/AMC_Series.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/amc-series-lam.png"
+  },
+  "america-py": {
+    "canonical_name": "America Py",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c4eds/America_PY/SA_Live_dash_cenc/America_PY.mpd",
+    "tvg_logo": "https://www.reportv.com.ar/buscador/img/Logos/11515101.jpg"
+  },
+  "america-sports": {
+    "canonical_name": "América Sports",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c6eds/America_Sports/SA_Live_dash_cenc/America_Sports.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/AMESP.png"
+  },
+  "america-tucuman": {
+    "canonical_name": "América Tucumán",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c7eds/America_Tucuman/SA_Live_dash_cenc/America_Tucuman.mpd",
+    "tvg_logo": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjcj2knBfG_p6DC8Vxb9_1NzM8lSmu9TQVSFab8ToqU_gusu7kccOkTClxQW_LTsUw9JCGmZE8yvosjkFrO_rOS95mSvQT785RYYY-VQ1lQw71n-YtW8gW2SXg5Wuh3OMWhDb71COlJLOfG4ovsmf2vjx2ZaOBiQzl0Vg24snZ9bthlwC4gk8eLlTTI/s614/Am%C3%A9rica_Tucum%C3%A1n-2019.png"
+  },
+  "america-tv": {
+    "canonical_name": "América TV",
+    "group_title": "[01] CANALES DE AIRE",
+    "seed_rel": "live/c3eds/AmericaTV/SA_Live_dash_cenc/AmericaTV.mpd",
+    "tvg_logo": "https://www.reportv.com.ar/buscador/img/Logos/11515101.jpg"
+  },
+  "animal-planet": {
+    "canonical_name": "Animal Planet",
+    "group_title": "[07] DOCUMENTALES Y CULTURA",
+    "seed_rel": "live/c7eds/AnimalPlanet/SA_Live_dash_cenc/AnimalPlanet.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/animal-planet-lam.png"
+  },
+  "antena-3-internacional": {
+    "canonical_name": "Antena 3 Internacional",
+    "group_title": "[11] INTERNACIONALES",
+    "seed_rel": "live/c6eds/Antena_3/SA_Live_dash_cenc/Antena_3.mpd",
+    "tvg_logo": "https://dtil.tmsimg.com/assets/s16800_ll_h9_ab.png?w=360&h=270"
+  },
+  "ar-12": {
+    "canonical_name": "Ar|12",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c7eds/Investigacion_Periodistica/SA_Live_dash_cenc/Investigacion_Periodistica.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/IPNOT.png"
+  },
+  "argentinisima-satelital": {
+    "canonical_name": "Argentinísima Satelital",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c6eds/Argentinisima/SA_Live_dash_cenc/Argentinisima.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/argentinisima-satelital-ar.png"
+  },
+  "arirang-tv": {
+    "canonical_name": "Arirang TV",
+    "group_title": "[11] INTERNACIONALES",
+    "seed_rel": "live/c7eds/Arirang/SA_Live_dash_cenc/Arirang.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/international/arirang-int.png"
+  },
+  "atrescine": {
+    "canonical_name": "Atrescine",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c7eds/A3_Cine/SA_Live_dash_cenc/A3_Cine.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/A3CIN.png"
+  },
+  "atreseries": {
+    "canonical_name": "Atreseries",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c7eds/A3_Series/SA_Live_dash_cenc/A3_Series.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/A3SER.png"
+  },
+  "axn": {
+    "canonical_name": "AXN",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c7eds/AXNHD/SA_Live_dash_cenc/AXNHD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/SNAXN.png"
+  },
+  "baby-tv": {
+    "canonical_name": "Baby TV",
+    "group_title": "[06] INFANTILES",
+    "seed_rel": "live/c7eds/BabyTV/SA_Live_dash_cenc/BabyTV.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/baby-tv-ar.png"
+  },
+  "bbc-news": {
+    "canonical_name": "BBC News",
+    "group_title": "[11] INTERNACIONALES",
+    "seed_rel": "live/c6eds/BBC_World_News/SA_Live_dash_cenc/BBC_World_News.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/BBCNW.png"
+  },
+  "bbc-world-news": {
+    "canonical_name": "Bbc_world_news",
+    "group_title": "[11] INTERNACIONALES",
+    "seed_rel": "live/c6eds/BBC_World_News/SA_Live_dash_cenc/BBC_World_News.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/BBCNW.png"
+  },
+  "bloomberg-tv": {
+    "canonical_name": "Bloomberg TV",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c3eds/Bloomberg/SA_Live_dash_cenc/Bloomberg.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/united-states/bloomberg-television-us.png"
+  },
+  "bravo-tv": {
+    "canonical_name": "Bravo TV",
+    "group_title": "[01] CANALES DE AIRE",
+    "seed_rel": "live/c7eds/BravoTV/SA_Live_dash_cenc/BravoTV.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/BRAVO.png"
+  },
+  "c5n": {
+    "canonical_name": "C5N",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c7eds/C5N/SA_Live_dash_cenc/C5N.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/C5NAR.png"
+  },
+  "c9n-c4": {
+    "canonical_name": "C9n_c4",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c5eds/C9N_C4/SA_Live_dash_cenc/C9N_C4.mpd",
+    "tvg_logo": "https://dl.dropbox.com/scl/fi/z09fuqglafyl8xw7bb4o9/c9n-py.png?rlkey=ixxffkxfslc3awi3ogy129ewo&dl=1"
+  },
+  "c9n-paraguay": {
+    "canonical_name": "C9N Paraguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c5eds/C9N_C4/SA_Live_dash_cenc/C9N_C4.mpd",
+    "tvg_logo": "https://dl.dropbox.com/scl/fi/z09fuqglafyl8xw7bb4o9/c9n-py.png?rlkey=ixxffkxfslc3awi3ogy129ewo&dl=1"
+  },
+  "cable-y-diario-santa-fe": {
+    "canonical_name": "Cable y Diario Santa Fe",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c6eds/Cable_Y_Diario/SA_Live_dash_cenc/Cable_Y_Diario.mpd"
+  },
+  "canal-10-cordoba": {
+    "canonical_name": "Canal 10 Córdoba",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Canal10_CBA_HD/SA_Live_dash_cenc/Canal10_CBA_HD.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/e/e0/Canal_10_C%C3%B3rdoba_%28Logo_2018%29.png"
+  },
+  "canal-10-junin": {
+    "canonical_name": "Canal 10 Junin",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c7eds/Canal_10_Junin/SA_Live_dash_cenc/Canal_10_Junin.mpd"
+  },
+  "canal-10-mar-del-plata": {
+    "canonical_name": "Canal 10 Mar del Plata",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c6eds/Canal_10_MDQ/SA_Live_dash_cenc/Canal_10_MDQ.mpd"
+  },
+  "canal-10-tucuman": {
+    "canonical_name": "Canal 10 Tucumán",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c7eds/Ch10_Tucuman/SA_Live_dash_cenc/Ch10_Tucuman.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/1/14/Logo_Canal_10_de_Tucum%C3%A1n.png"
+  },
+  "canal-10-uruguay": {
+    "canonical_name": "Canal 10 Uruguay",
+    "group_title": "[12] URUGUAY",
+    "seed_rel": "live/c4eds/Canal10_URU/SA_Live_dash_cenc/Canal10_URU.mpd",
+    "tvg_logo": "https://www.reportv.com.ar/buscador/img/Logos/1988476719.jpg"
+  },
+  "canal-11-formosa": {
+    "canonical_name": "Canal 11 Formosa",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Canal_11_Formosa/SA_Live_dash_cenc/Canal_11_Formosa.mpd"
+  },
+  "canal-11-parana": {
+    "canonical_name": "Canal 11 Parana",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c7eds/Canal_11_Parana/SA_Live_dash_cenc/Canal_11_Parana.mpd"
+  },
+  "canal-11-salta": {
+    "canonical_name": "Canal 11 Salta",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Telefe_Salta/SA_Live_dash_cenc/Telefe_Salta.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/9/9b/Elonce_TV_Salta.png"
+  },
+  "canal-12-misiones": {
+    "canonical_name": "Canal 12 Misiones",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/CH_12_Posadas/SA_Live_dash_cenc/CH_12_Posadas.mpd"
+  },
+  "canal-12-uruguay": {
+    "canonical_name": "Canal 12 Uruguay",
+    "group_title": "[12] URUGUAY",
+    "seed_rel": "live/c4eds/Canal12URU/SA_Live_dash_cenc/Canal12URU.mpd",
+    "tvg_logo": "https://www.teledoce.com/wp-content/uploads/2019/05/logo_tele2019.png"
+  },
+  "canal-13-rio-4to": {
+    "canonical_name": "Canal 13 Rio 4to",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c4eds/Canal_13_Rio_4to/SA_Live_dash_cenc/Canal_13_Rio_4to.mpd"
+  },
+  "canal-26": {
+    "canonical_name": "Canal 26",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c6eds/26_TV_HD/SA_Live_dash_cenc/26_TV_HD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/CAN26.png"
+  },
+  "canal-3-rosario": {
+    "canonical_name": "Canal 3 Rosario",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c3eds/Canal_3_Rosario/SA_Live_dash_cenc/Canal_3_Rosario.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/2/22/Eltres_RGB-grad_%28positivo%29.png"
+  },
+  "canal-3-santa-rosa": {
+    "canonical_name": "Canal 3 Santa Rosa",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Canal3_Santa_Rosa/SA_Live_dash_cenc/Canal3_Santa_Rosa.mpd"
+  },
+  "canal-4-uruguay": {
+    "canonical_name": "Canal 4 Uruguay",
+    "group_title": "[12] URUGUAY",
+    "seed_rel": "live/c4eds/Canal4_URU/SA_Live_dash_cenc/Canal4_URU.mpd",
+    "tvg_logo": "https://dtil.tmsimg.com/assets/s75990_ll_h15_ac.png?w=360&h=270"
+  },
+  "canal-5-mx": {
+    "canonical_name": "CANAL 5 MX",
+    "direct_url": "https://live-pv-ta.amazon.fastly-edge.com/iad-nitro/live/clients/dash/enc/ntkdl68eob/out/v1/bd5dfb7676994383881bc6e71877d29d/cenc.mpd",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "manifest_type": "mpd",
+    "stream_headers": "User-Agent=Mozilla/5.0%20%28Windows%20NT%2010.0%3B%20Win64%3B%20x64%29%20AppleWebKit/537.36%20%28KHTML%2C%20like%20Gecko%29%20Chrome/155.0.0.0%20Safari/537.36",
+    "tvg_id": "Canal5MX.mx",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/mexico/canal-5-mx.png"
+  },
+  "canal-5-uruguay": {
+    "canonical_name": "Canal 5 Uruguay",
+    "group_title": "[12] URUGUAY",
+    "seed_rel": "live/c3eds/TV_Nacional_Uy/SA_Live_dash_cenc/TV_Nacional_Uy.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/5/5b/Canal_5_Uruguay.png"
+  },
+  "canal-7-bahia-blanca": {
+    "canonical_name": "Canal 7 Bahía Blanca",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c3eds/Canal7_Bahia_Blanca/SA_Live_dash_cenc/Canal7_Bahia_Blanca.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/6/6f/Canal_Siete_Bahia_Blanca.png"
+  },
+  "canal-7-neuquen": {
+    "canonical_name": "Canal 7 Neuquén",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Telefe_Neuquen/SA_Live_dash_cenc/Telefe_Neuquen.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/4/4b/Canalsiete-nqn-logo.png"
+  },
+  "canal-8-tucuman": {
+    "canonical_name": "Canal 8 Tucumán",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c7eds/Canal_8_Tucuman/SA_Live_dash_cenc/Canal_8_Tucuman.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/2/22/Logo-Canal-8-tucum%C3%A1n.png"
+  },
+  "canal-9-bahia-blanca": {
+    "canonical_name": "Canal 9 Bahía Blanca",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c3eds/Canal9_Bahia_Blanca/SA_Live_dash_cenc/Canal9_Bahia_Blanca.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/c/cf/Canalnuevebblanca.png"
+  },
+  "canal-9-chaco": {
+    "canonical_name": "Canal 9 Chaco",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/CH_9_Resistencia/SA_Live_dash_cenc/CH_9_Resistencia.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/7/7f/Canal_9_de_Resistencia_-_Imagen_del_Nordeste.png"
+  },
+  "canal-9-litoral": {
+    "canonical_name": "Canal 9 Litoral",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c6eds/Canal_9_Parana/SA_Live_dash_cenc/Canal_9_Parana.mpd"
+  },
+  "canal-90": {
+    "canonical_name": "Canal 90",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c6eds/Canal_90/SA_Live_dash_cenc/Canal_90.mpd"
+  },
+  "canal-a": {
+    "canonical_name": "Canal (a)",
+    "group_title": "[07] DOCUMENTALES Y CULTURA",
+    "seed_rel": "live/c6eds/Canal_a/SA_Live_dash_cenc/Canal_a.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/canal-a-ar.png"
+  },
+  "canal-c-cordoba": {
+    "canonical_name": "Canal C Córdoba",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c5eds/Canal_C/SA_Live_dash_cenc/Canal_C.mpd"
+  },
+  "canal-ciudad-mar-del-plata": {
+    "canonical_name": "Canal Ciudad Mar del Plata",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Canal_Ciudad_MDQ/SA_Live_dash_cenc/Canal_Ciudad_MDQ.mpd"
+  },
+  "canal-de-la-ciudad": {
+    "canonical_name": "Canal de la Ciudad",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c6eds/Canal_de_la_ciudad/SA_Live_dash_cenc/Canal_de_la_ciudad.mpd",
+    "tvg_logo": "https://www.caminandobaires.com.ar/wp-content/uploads/2017/10/Canal-de-la-Ciudad-LOGO.png"
+  },
+  "canal-de-las-estrellas": {
+    "canonical_name": "Canal de Las Estrellas",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c6eds/Canal_de_las_estrellas/SA_Live_dash_cenc/Canal_de_las_estrellas.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/mexico/las-estrellas-mx.png"
+  },
+  "canal-doce-tv-misiones": {
+    "canonical_name": "Canal Doce TV Misiones",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/CH_12_Posadas/SA_Live_dash_cenc/CH_12_Posadas.mpd"
+  },
+  "canal-local-carlos-paz": {
+    "canonical_name": "Canal Local Carlos Paz",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Local_Carlos_Paz/SA_Live_dash_cenc/Local_Carlos_Paz.mpd",
+    "tvg_logo": "https://pbs.twimg.com/profile_images/614120836279205888/yR_DtcB5_400x400.jpg"
+  },
+  "canal-local-de-villa-carlos-paz": {
+    "canonical_name": "Canal Local de Villa Carlos Paz",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Local_Carlos_Paz/SA_Live_dash_cenc/Local_Carlos_Paz.mpd",
+    "tvg_logo": "https://pbs.twimg.com/profile_images/614120836279205888/yR_DtcB5_400x400.jpg"
+  },
+  "canal-luz": {
+    "canonical_name": "Canal Luz",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c7eds/CANAL_LUZ/SA_Live_dash_cenc/CANAL_LUZ.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/canal-luz-ar.png"
+  },
+  "canal-pro-paraguay": {
+    "canonical_name": "Canal Pro Paraguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c7eds/Canal_PRO/SA_Live_dash_cenc/Canal_PRO.mpd"
+  },
+  "canal-rural": {
+    "canonical_name": "Canal Rural",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c6eds/Canal_Rural/SA_Live_dash_cenc/Canal_Rural.mpd",
+    "tvg_logo": "https://3.bp.blogspot.com/-kRrQVEhftUU/V-_RmD35S8I/AAAAAAAABB0/3CbSCG5SblctjXDXlMkNc8V0bZHVAfFZACLcB/s1600/canalrural-2016.png"
+  },
+  "canal-universidad-de-la-plata": {
+    "canonical_name": "Canal Universidad de la Plata",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c3eds/Canal_Universidad/SA_Live_dash_cenc/Canal_Universidad.mpd"
+  },
+  "canal10-cba-hd": {
+    "canonical_name": "Canal10_cba_hd",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Canal10_CBA_HD/SA_Live_dash_cenc/Canal10_CBA_HD.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/e/e0/Canal_10_C%C3%B3rdoba_%28Logo_2018%29.png"
+  },
+  "canal10-rio-negro": {
+    "canonical_name": "Canal10 Rio Negro",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Canal10_Rio_Negro/SA_Live_dash_cenc/Canal10_Rio_Negro.mpd"
+  },
+  "canal10-uru": {
+    "canonical_name": "Canal10_uru",
+    "group_title": "[12] URUGUAY",
+    "seed_rel": "live/c4eds/Canal10_URU/SA_Live_dash_cenc/Canal10_URU.mpd",
+    "tvg_logo": "https://www.reportv.com.ar/buscador/img/Logos/1988476719.jpg"
+  },
+  "canal12uru": {
+    "canonical_name": "Canal12uru",
+    "group_title": "[12] URUGUAY",
+    "seed_rel": "live/c4eds/Canal12URU/SA_Live_dash_cenc/Canal12URU.mpd",
+    "tvg_logo": "https://www.teledoce.com/wp-content/uploads/2019/05/logo_tele2019.png"
+  },
+  "canal4-uru": {
+    "canonical_name": "Canal4_uru",
+    "group_title": "[12] URUGUAY",
+    "seed_rel": "live/c4eds/Canal4_URU/SA_Live_dash_cenc/Canal4_URU.mpd",
+    "tvg_logo": "https://dtil.tmsimg.com/assets/s75990_ll_h15_ac.png?w=360&h=270"
+  },
+  "canal7-bahia-blanca": {
+    "canonical_name": "Canal7_bahia_blanca",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c3eds/Canal7_Bahia_Blanca/SA_Live_dash_cenc/Canal7_Bahia_Blanca.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/6/6f/Canal_Siete_Bahia_Blanca.png"
+  },
+  "canal7-catamarca": {
+    "canonical_name": "Canal7 Catamarca",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c4eds/Canal7_Catamarca/SA_Live_dash_cenc/Canal7_Catamarca.mpd"
+  },
+  "canal9-la-rioja": {
+    "canonical_name": "Canal9 la Rioja",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c4eds/Canal9_La_Rioja/SA_Live_dash_cenc/Canal9_La_Rioja.mpd"
+  },
+  "caras-tv": {
+    "canonical_name": "Caras TV",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c7eds/CARAS/SA_Live_dash_cenc/CARAS.mpd"
+  },
+  "cartoon-network": {
+    "canonical_name": "Cartoon Network",
+    "group_title": "[06] INFANTILES",
+    "seed_rel": "live/c3eds/CartoonNetwork/SA_Live_dash_cenc/CartoonNetwork.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/CTOON.png"
+  },
+  "cartoonito": {
+    "canonical_name": "Cartoonito",
+    "group_title": "[06] INFANTILES",
+    "seed_rel": "live/c7eds/Boomerang/SA_Live_dash_cenc/Boomerang.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/cartoonito-lam.png"
+  },
+  "cazetv-live-1-60fps": {
+    "canonical_name": "CAZÉTV LIVE 1 (60 FPS) (FHD)",
+    "direct_url": "https://a12aivottepl-a.akamaihd.net/gru-nitro/live/dash/enc/3ynrpdanq2/out/v1/81fd4c26584044d2b1a1cc5b32fa9af0/cenc.mpd",
+    "group_title": "[02] 60 FPS - ALTA FLUIDEZ",
+    "manifest_type": "mpd",
+    "stream_headers": "User-Agent=AivAndroidPlayer/1.0%20%28AndroidDevice%29&Referer=https%3A//www.primevideo.com/",
+    "tvg_id": "cazetv-live-1.local"
+  },
+  "cazetv-live-2-60fps": {
+    "canonical_name": "CAZÉTV LIVE 2 (60 FPS) (FHD)",
+    "direct_url": "https://otte.cache.aiv-cdn.net/gru-nitro/live/clients/dash/enc/vzeco5ty0v/out/v1/44c6b8f31a2544e3b2a9bb41ed5e241e/cenc.mpd",
+    "group_title": "[02] 60 FPS - ALTA FLUIDEZ",
+    "manifest_type": "mpd",
+    "stream_headers": "User-Agent=Mozilla/5.0%20%28Windows%20NT%2010.0%3B%20Win64%3B%20x64%29%20AppleWebKit/537.36%20%28KHTML%2C%20like%20Gecko%29%20Chrome/149.0.0.0%20Safari/537.36",
+    "tvg_id": "cazetv-live-2.local"
+  },
+  "cba24n-cordoba": {
+    "canonical_name": "Cba24n Córdoba",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/CBA24/SA_Live_dash_cenc/CBA24.mpd"
+  },
+  "ch-13-corrientes": {
+    "canonical_name": "Ch 13 Corrientes",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/CH_13_Corrientes/SA_Live_dash_cenc/CH_13_Corrientes.mpd"
+  },
+  "ch-7-jujuy": {
+    "canonical_name": "Ch 7 Jujuy",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/CH_7_Jujuy/SA_Live_dash_cenc/CH_7_Jujuy.mpd"
+  },
+  "cine-ar": {
+    "canonical_name": "CINE.AR",
+    "group_title": "[01] CANALES DE AIRE",
+    "seed_rel": "live/c6eds/INCAA_Tv/SA_Live_dash_cenc/INCAA_Tv.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/INCAA.png"
+  },
+  "cinecanal": {
+    "canonical_name": "Cinecanal",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c3eds/CinecanalHD/SA_Live_dash_cenc/CinecanalHD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/CINEC.png"
+  },
+  "cinemax": {
+    "canonical_name": "Cinemax",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/Cinemax/SA_Live_dash_cenc/Cinemax.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/CNMAX.png"
+  },
+  "ciudad-magazine": {
+    "canonical_name": "Ciudad Magazine",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c3eds/Magazine/SA_Live_dash_cenc/Magazine.mpd",
+    "tvg_logo": "https://d18o29lhcg4kda.cloudfront.net/fit-in/360x270/Y2gwMTAwMDAwMDAwMjExX2xpbmVhcl9jaGFubmVsX3NzbGE_11002_LOGO_360x270.png?timestamp=1790769447923"
+  },
+  "clear:9-nordeste": {
+    "canonical_name": "9 Nordeste",
+    "clear_url": "https://edge-live08-hr.cvattv.com.ar/tok_{token}/live/c4eds/CH_9_Resistencia/SA_Live_dash_enc/CH_9_Resistencia.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR"
+  },
+  "clear:america-tucuman": {
+    "canonical_name": "América Tucumán",
+    "clear_url": "https://edge-live08-hr.cvattv.com.ar/tok_{token}/live/c7eds/America_Tucuman/SA_Live_dash_enc/America_Tucuman.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "tvg_logo": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjcj2knBfG_p6DC8Vxb9_1NzM8lSmu9TQVSFab8ToqU_gusu7kccOkTClxQW_LTsUw9JCGmZE8yvosjkFrO_rOS95mSvQT785RYYY-VQ1lQw71n-YtW8gW2SXg5Wuh3OMWhDb71COlJLOfG4ovsmf2vjx2ZaOBiQzl0Vg24snZ9bthlwC4gk8eLlTTI/s614/Am%C3%A9rica_Tucum%C3%A1n-2019.png"
+  },
+  "clear:cable-y-diario-santa-fe": {
+    "canonical_name": "Cable y Diario Santa Fe",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c6eds/Cable_Y_Diario/SA_Live_dash_enc/Cable_Y_Diario.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR"
+  },
+  "clear:canal-10-junin": {
+    "canonical_name": "Canal 10 Junin",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c7eds/Canal_10_Junin/SA_Live_dash_enc_C/Canal_10_Junin.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR"
+  },
+  "clear:canal-10-mar-del-plata": {
+    "canonical_name": "Canal 10 Mar del Plata",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c6eds/Canal_10_MDQ/SA_Live_dash_enc/Canal_10_MDQ.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR"
+  },
+  "clear:canal-10-tucuman": {
+    "canonical_name": "Canal 10 Tucumán",
+    "clear_url": "https://edge-live08-hr.cvattv.com.ar/tok_{token}/live/c7eds/Ch10_Tucuman/SA_Live_dash_enc/Ch10_Tucuman.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/1/14/Logo_Canal_10_de_Tucum%C3%A1n.png"
+  },
+  "clear:canal-11-parana": {
+    "canonical_name": "Canal 11 Parana",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c7eds/Canal_11_Parana/SA_Live_dash_enc/Canal_11_Parana.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR"
+  },
+  "clear:canal-12-misiones": {
+    "canonical_name": "Canal 12 Misiones",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c4eds/CH_12_Posadas/SA_Live_dash_enc_C/CH_12_Posadas.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR"
+  },
+  "clear:canal-8-tucuman": {
+    "canonical_name": "Canal 8 Tucumán",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c7eds/Canal_8_Tucuman/SA_Live_dash_enc_C/Canal_8_Tucuman.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/2/22/Logo-Canal-8-tucum%C3%A1n.png"
+  },
+  "clear:canal-9-bahia-blanca": {
+    "canonical_name": "Canal 9 Bahía Blanca",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c3eds/Canal9_Bahia_Blanca/SA_Live_dash_enc_C/Canal9_Bahia_Blanca.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/c/cf/Canalnuevebblanca.png"
+  },
+  "clear:canal-9-chaco": {
+    "canonical_name": "Canal 9 Chaco",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c4eds/CH_9_Resistencia/SA_Live_dash_enc_C/CH_9_Resistencia.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/7/7f/Canal_9_de_Resistencia_-_Imagen_del_Nordeste.png"
+  },
+  "clear:canal-doce-tv-misiones": {
+    "canonical_name": "Canal Doce TV Misiones",
+    "clear_url": "https://edge-live08-hr.cvattv.com.ar/tok_{token}/live/c4eds/CH_12_Posadas/SA_Live_dash_enc/CH_12_Posadas.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR"
+  },
+  "clear:canal-local-carlos-paz": {
+    "canonical_name": "Canal Local Carlos Paz",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c4eds/Local_Carlos_Paz/SA_Live_dash_enc_C/Local_Carlos_Paz.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "tvg_logo": "https://pbs.twimg.com/profile_images/614120836279205888/yR_DtcB5_400x400.jpg"
+  },
+  "clear:canal-local-de-villa-carlos-paz": {
+    "canonical_name": "Canal Local de Villa Carlos Paz",
+    "clear_url": "https://edge-live08-hr.cvattv.com.ar/tok_{token}/live/c4eds/Local_Carlos_Paz/SA_Live_dash_enc/Local_Carlos_Paz.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR"
+  },
+  "clear:canal10-rio-negro": {
+    "canonical_name": "Canal10 Rio Negro",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c4eds/Canal10_Rio_Negro/SA_Live_dash_enc/Canal10_Rio_Negro.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR"
+  },
+  "clear:ch-13-corrientes": {
+    "canonical_name": "Ch 13 Corrientes",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c4eds/CH_13_Corrientes/SA_Live_dash_enc/CH_13_Corrientes.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR"
+  },
+  "clear:dsports": {
+    "canonical_name": "DSports",
+    "clear_url": "https://cdn.cvattv.com.ar/live/c3eds/DSports_1/SA_Live_dash_cenc/DSports_1.mpd",
+    "group_title": "[03] DEPORTES"
+  },
+  "clear:dsports-2": {
+    "canonical_name": "DSports 2",
+    "clear_url": "https://cdn.cvattv.com.ar/live/c3eds/DSports_2/SA_Live_dash_cenc/DSports_2.mpd",
+    "group_title": "[03] DEPORTES"
+  },
+  "clear:elnueve-tv-bahia-blanca": {
+    "canonical_name": "Elnueve TV Bahía Blanca",
+    "clear_url": "https://edge-live08-hr.cvattv.com.ar/tok_{token}/live/c3eds/Canal9_Bahia_Blanca/SA_Live_dash_enc/Canal9_Bahia_Blanca.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR"
+  },
+  "clear:elocho-tv-tucuman": {
+    "canonical_name": "Elocho TV Tucumán",
+    "clear_url": "https://edge-live08-hr.cvattv.com.ar/tok_{token}/live/c7eds/Canal_8_Tucuman/SA_Live_dash_enc/Canal_8_Tucuman.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/2/22/Logo-Canal-8-tucum%C3%A1n.png"
+  },
+  "clear:espn-2-paraguay": {
+    "canonical_name": "ESPN 2 Paraguay",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c4eds/ESPN2_PY/SA_Live_dash_enc/ESPN2_PY.mpd",
+    "group_title": "[13] PARAGUAY"
+  },
+  "clear:espn-paraguay": {
+    "canonical_name": "ESPN Paraguay",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c4eds/ESPN_PY/SA_Live_dash_enc/ESPN_PY.mpd",
+    "group_title": "[13] PARAGUAY"
+  },
+  "clear:eventos": {
+    "canonical_name": "Eventos",
+    "clear_url": "https://edge-live08-hr.cvattv.com.ar/tok_{token}/live/c3eds/Eventos_PY/SA_Live_dash_enc_wl/Eventos_PY.mpd",
+    "group_title": "[15] EVENTOS"
+  },
+  "clear:eventos-2-uruguay": {
+    "canonical_name": "Eventos 2 [uruguay]",
+    "clear_url": "https://edge-live08-hr.cvattv.com.ar/tok_{token}/live/c4eds/Eventos_2_UY/SA_Live_dash_enc/Eventos_2_UY.mpd",
+    "group_title": "[12] URUGUAY"
+  },
+  "clear:eventos-2-uy": {
+    "canonical_name": "Eventos 2 Uy",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c4eds/Eventos_2_UY/SA_Live_dash_enc/Eventos_2_UY.mpd",
+    "group_title": "[15] EVENTOS"
+  },
+  "clear:eventos-3-uruguay": {
+    "canonical_name": "Eventos 3 [uruguay]",
+    "clear_url": "https://edge-live08-hr.cvattv.com.ar/tok_{token}/live/c4eds/Eventos3_UY/SA_Live_dash_enc/Eventos3_UY.mpd",
+    "group_title": "[12] URUGUAY"
+  },
+  "clear:flow-music-1": {
+    "canonical_name": "Flow Music 1",
+    "clear_url": "https://edge-live08-hr.cvattv.com.ar/tok_{token}/live/c7eds/Flow_Music_1/SA_Live_dash_enc/Flow_Music_1.mpd",
+    "group_title": "[15] EVENTOS"
+  },
+  "clear:flow-music-xp": {
+    "canonical_name": "Flow_music_xp",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c7eds/Flow_Music_XP/SA_Live_dash_enc_2A/Flow_Music_XP.mpd",
+    "group_title": "[09] MÚSICA"
+  },
+  "clear:flow-sports-2": {
+    "canonical_name": "Flow Sports 2",
+    "clear_url": "https://ic-ex01-h.cvattv.com.ar/live/c4eds/Eventos_2_UY/SA_Live_dash_enc_C/Eventos_2_UY.mpd",
+    "group_title": "[03] DEPORTES",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/EVNTD.png"
+  },
+  "clear:flow-sports-3": {
+    "canonical_name": "Flow Sports 3",
+    "clear_url": "https://ic-ex01-h.cvattv.com.ar/live/c4eds/Eventos3_UY/SA_Live_dash_enc_C/Eventos3_UY.mpd",
+    "group_title": "[03] DEPORTES",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/EVNTD.png"
+  },
+  "clear:fx": {
+    "canonical_name": "FX",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c3eds/FXHD/SA_Live_dash_enc_C/FXHD.mpd",
+    "group_title": "[05] CINE Y SERIES",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/CANFX.png"
+  },
+  "clear:latam-rural": {
+    "canonical_name": "Latam Rural",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c4eds/Latam_Rural/SA_Live_dash_enc/Latam_Rural.mpd",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "tvg_logo": "https://dl.dropbox.com/scl/fi/kdj2xc9eagwc620spbpee/rurallatam.jpg?rlkey=8uusg0pp1ddsc9g4vu3jir4zm&dl=1"
+  },
+  "clear:misiones": {
+    "canonical_name": "Misiones",
+    "clear_url": "https://cdn.cvattv.com.ar/live/c4eds/CH_12_Posadas/SA_Live_dash_enc_2A/CH_12_Posadas.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR"
+  },
+  "clear:norte": {
+    "canonical_name": "Norte",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c3eds/Canal7_SDE/SA_Live_dash_enc/Canal7_SDE.mpd",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES"
+  },
+  "clear:somos-bahia-blanca": {
+    "canonical_name": "Somos Bahía Blanca",
+    "clear_url": "https://edge-live08-hr.cvattv.com.ar/tok_{token}/live/c3eds/Somos_Bahia_Blanca/SA_Live_dash_enc/Somos_Bahia_Blanca.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR"
+  },
+  "clear:somos-chaco": {
+    "canonical_name": "Somos Chaco",
+    "clear_url": "https://edge-live08-hr.cvattv.com.ar/tok_{token}/live/c4eds/Somos_Resistencia/SA_Live_dash_enc/Somos_Resistencia.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR"
+  },
+  "clear:somos-corrientes": {
+    "canonical_name": "Somos Corrientes",
+    "clear_url": "https://edge-live08-hr.cvattv.com.ar/tok_{token}/live/c4eds/Somos_Corrientes/SA_Live_dash_enc/Somos_Corrientes.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR"
+  },
+  "clear:somos-resistencia": {
+    "canonical_name": "Somos Resistencia",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c4eds/Somos_Resistencia/SA_Live_dash_enc/Somos_Resistencia.mpd",
+    "group_title": "[10] REGIONALES E INTERIOR"
+  },
+  "clear:tnt-novelas": {
+    "canonical_name": "TNT Novelas",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c6eds/TBS/SA_Live_dash_enc_C/TBS.mpd",
+    "group_title": "[05] CINE Y SERIES",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/TNTNO.png"
+  },
+  "clear:tv-camara": {
+    "canonical_name": "TV Cámara",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c4eds/TV_Camara/SA_Live_dash_enc/TV_Camara.mpd",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES"
+  },
+  "clear:ucl-tv": {
+    "canonical_name": "Ucl TV",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c3eds/Canal_U/SA_Live_dash_enc_C/Canal_U.mpd",
+    "group_title": "[12] URUGUAY"
+  },
+  "clear:ucl-uruguay": {
+    "canonical_name": "Ucl Uruguay",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c3eds/Canal_U/SA_Live_dash_enc/Canal_U.mpd",
+    "group_title": "[12] URUGUAY",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/UCLTV.png"
+  },
+  "clear:uruguay": {
+    "canonical_name": "Uruguay",
+    "clear_url": "https://chromecast.cvattv.com.ar/live/c4eds/Eventos3_UY/SA_Live_dash_enc/Eventos3_UY.mpd",
+    "group_title": "[12] URUGUAY"
+  },
+  "cm-el-canal-de-la-musica": {
+    "canonical_name": "CM el Canal de la Música",
+    "group_title": "[09] MÚSICA",
+    "seed_rel": "live/c6eds/CM/SA_Live_dash_cenc/CM.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/CMMUS.png"
+  },
+  "cnn-en-espanol": {
+    "canonical_name": "CNN en Español",
+    "group_title": "[11] INTERNACIONALES",
+    "seed_rel": "live/c6eds/CNN_en_Espanol/SA_Live_dash_cenc/CNN_en_Espanol.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/cnn-en-espanol-lam.png"
+  },
+  "cnn-internacional": {
+    "canonical_name": "CNN Internacional",
+    "group_title": "[11] INTERNACIONALES",
+    "seed_rel": "live/c6eds/CNN_Internacional/SA_Live_dash_cenc/CNN_Internacional.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/CNNEE.png"
+  },
+  "comedy-central": {
+    "canonical_name": "Comedy Central",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c7eds/ComedyCentral/SA_Live_dash_cenc/ComedyCentral.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/comedy-central-ar.png"
+  },
+  "cronica-tv": {
+    "canonical_name": "Crónica TV",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c7eds/CronicaTV/SA_Live_dash_cenc/CronicaTV.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/CRNCA.png"
+  },
+  "deportv": {
+    "canonical_name": "DeporTV",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c3eds/DeporTVHD/SA_Live_dash_cenc/DeporTVHD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/deportv-ar.png"
+  },
+  "deutsche-welle": {
+    "canonical_name": "Deutsche Welle",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c6eds/DW/SA_Live_dash_cenc/DW.mpd",
+    "tvg_logo": "https://imagenes.gatotv.com/logos/canales/oscuros/deutsche_welle-mediano.png"
+  },
+  "dhe": {
+    "canonical_name": "DHE",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c7eds/DHE/SA_Live_dash_cenc/DHE.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/DHELA.png"
+  },
+  "diputados-tv": {
+    "canonical_name": "Diputados TV",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c6eds/Diputados_TV/SA_Live_dash_cenc/Diputados_TV.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/dtv-diputados-television-ar.png"
+  },
+  "discovery-channel": {
+    "canonical_name": "Discovery Channel",
+    "group_title": "[07] DOCUMENTALES Y CULTURA",
+    "seed_rel": "live/c3eds/DiscoveryHD/SA_Live_dash_cenc/DiscoveryHD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/discovery-channel-ar.png"
+  },
+  "discovery-h-h": {
+    "canonical_name": "Discovery H&h",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c3eds/DiscoveryHomeHealthHD/SA_Live_dash_cenc/DiscoveryHomeHealthHD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/DSH&H.png"
+  },
+  "discovery-home-health": {
+    "canonical_name": "Discovery Home & Health",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c3eds/DiscoveryHomeHealthHD/SA_Live_dash_cenc/DiscoveryHomeHealthHD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/DSH&H.png"
+  },
+  "discovery-id": {
+    "canonical_name": "Discovery Id",
+    "group_title": "[07] DOCUMENTALES Y CULTURA",
+    "seed_rel": "live/c7eds/ID/SA_Live_dash_cenc/ID.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/DSID.png"
+  },
+  "discovery-kids": {
+    "canonical_name": "Discovery Kids",
+    "group_title": "[06] INFANTILES",
+    "seed_rel": "live/c6eds/Discovery_Kids/SA_Live_dash_cenc/Discovery_Kids.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/discovery-kids-lam.png"
+  },
+  "discovery-science": {
+    "canonical_name": "Discovery Science",
+    "group_title": "[07] DOCUMENTALES Y CULTURA",
+    "seed_rel": "live/c6eds/Discovery_Science/SA_Live_dash_cenc/Discovery_Science.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/discovery-science-ar.png"
+  },
+  "discovery-theather": {
+    "canonical_name": "Discovery Theather",
+    "group_title": "[07] DOCUMENTALES Y CULTURA",
+    "seed_rel": "live/c6eds/Theater_HD/SA_Live_dash_cenc/Theater_HD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/DTHTR.png"
+  },
+  "discovery-tlc": {
+    "canonical_name": "Discovery TLC",
+    "group_title": "[07] DOCUMENTALES Y CULTURA",
+    "seed_rel": "live/c6eds/TLC/SA_Live_dash_cenc/TLC.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/DSTLC.png"
+  },
+  "discovery-turbo": {
+    "canonical_name": "Discovery Turbo",
+    "group_title": "[07] DOCUMENTALES Y CULTURA",
+    "seed_rel": "live/c7eds/DiscoveryTurbo/SA_Live_dash_cenc/DiscoveryTurbo.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/DSCTR.png"
+  },
+  "discovery-world": {
+    "canonical_name": "Discovery World",
+    "group_title": "[07] DOCUMENTALES Y CULTURA",
+    "seed_rel": "live/c6eds/Discovery_World_HD/SA_Live_dash_cenc/Discovery_World_HD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/DWRLD.png"
+  },
+  "discovery-world-hd": {
+    "canonical_name": "Discovery_world_hd",
+    "group_title": "[07] DOCUMENTALES Y CULTURA",
+    "seed_rel": "live/c6eds/Discovery_World_HD/SA_Live_dash_cenc/Discovery_World_HD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/DWRLD.png"
+  },
+  "discoveryhd": {
+    "canonical_name": "Discoveryhd",
+    "group_title": "[07] DOCUMENTALES Y CULTURA",
+    "seed_rel": "live/c3eds/DiscoveryHD/SA_Live_dash_cenc/DiscoveryHD.mpd",
+    "tvg_logo": "https://www.reportv.com.ar/buscador/img/Logos/10337979.jpg"
+  },
+  "discoveryhomehealthhd": {
+    "canonical_name": "Discoveryhomehealthhd",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c3eds/DiscoveryHomeHealthHD/SA_Live_dash_cenc/DiscoveryHomeHealthHD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/DSH&H.png"
+  },
+  "dnews": {
+    "canonical_name": "DNews",
+    "group_title": "[11] INTERNACIONALES",
+    "seed_rel": "live/c7eds/DNews/SA_Live_dash_cenc/DNews.mpd"
+  },
+  "dreamworks": {
+    "canonical_name": "DreamWorks",
+    "group_title": "[06] INFANTILES",
+    "seed_rel": "live/c7eds/Dreamworks/SA_Live_dash_cenc/Dreamworks.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/DRWKS.png"
+  },
+  "dreamworks-tv": {
+    "canonical_name": "Dreamworks TV",
+    "group_title": "[06] INFANTILES",
+    "seed_rel": "live/c7eds/Dreamworks/SA_Live_dash_cenc/Dreamworks.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/DRWKS.png"
+  },
+  "dsports": {
+    "canonical_name": "DSports",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c3eds/DSports_1/SA_Live_dash_cenc/DSports_1.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/dsports-lam.png"
+  },
+  "dsports-2": {
+    "canonical_name": "DSports 2",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c3eds/DSports_2/SA_Live_dash_cenc/DSports_2.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/dsports2-lam.png"
+  },
+  "dsports-2-60fps": {
+    "canonical_name": "DSPORTS 2 (60 FPS) (FHD)",
+    "direct_url": "https://otte.live.fly.ww.aiv-cdn.net/gru-nitro/live/clients/dash/enc/nzl2d4ffbw/out/v1/d094dc6ba8354f3e88b7efa32f80cc33/cenc.mpd",
+    "group_title": "[02] 60 FPS - ALTA FLUIDEZ",
+    "manifest_type": "mpd",
+    "stream_headers": "User-Agent=AivAndroidPlayer/1.0%20%28AndroidDevice%29&Referer=https%3A//www.primevideo.com/",
+    "tvg_id": "dsports-2.local",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/dsports2-lam.png"
+  },
+  "dsports-60fps": {
+    "canonical_name": "DSPORTS (60 FPS) (FHD)",
+    "direct_url": "https://otte.cache.aiv-cdn.net/iad-nitro/live/clients/dash/enc/z5oyxzsxdk/out/v1/7695a0f64a0e424b973d5b09a2a3eb91/cenc.mpd",
+    "group_title": "[02] 60 FPS - ALTA FLUIDEZ",
+    "manifest_type": "mpd",
+    "stream_headers": "User-Agent=AivAndroidPlayer/1.0%20%28AndroidDevice%29&Referer=https%3A//www.primevideo.com/",
+    "tvg_id": "dsports.local",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/dsports-lam.png"
+  },
+  "dsports-colombia-60fps": {
+    "canonical_name": "DSPORTS COLOMBIA (60 FPS) (FHD)",
+    "direct_url": "https://otte.live.fly.ww.aiv-cdn.net/gru-nitro/live/clients/dash/enc/3gg2jnixjn/out/v1/e1840e01f3f14563b66bbb944d5cc54c/cenc.mpd",
+    "group_title": "[02] 60 FPS - ALTA FLUIDEZ",
+    "manifest_type": "mpd",
+    "stream_headers": "User-Agent=AivAndroidPlayer/1.0%20%28AndroidDevice%29&Referer=https%3A//www.primevideo.com/",
+    "tvg_id": "dsports-colombia.local",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/dsports-lam.png"
+  },
+  "dsports-premium": {
+    "canonical_name": "DSports Premium",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c4eds/DSports_Uruguay_Premium/SA_Live_dash_cenc/DSports_Uruguay_Premium.mpd"
+  },
+  "dsports-uruguay": {
+    "canonical_name": "DSports Uruguay",
+    "group_title": "[12] URUGUAY",
+    "seed_rel": "live/c7eds/Dsports_UY/SA_Live_dash_cenc/Dsports_UY.mpd"
+  },
+  "dw-espanol": {
+    "canonical_name": "DW Español",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c6eds/DW/SA_Live_dash_cenc/DW.mpd",
+    "tvg_logo": "https://imagenes.gatotv.com/logos/canales/oscuros/deutsche_welle-mediano.png"
+  },
+  "e-entertainment": {
+    "canonical_name": "E! Entertainment",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c6eds/E_Entertainment_Television/SA_Live_dash_cenc/E_Entertainment_Television.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/ENTMN.png"
+  },
+  "e-entertainment-television": {
+    "canonical_name": "E_entertainment_television",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c6eds/E_Entertainment_Television/SA_Live_dash_cenc/E_Entertainment_Television.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/ENTMN.png"
+  },
+  "el-doce-cardoba": {
+    "canonical_name": "el Doce Cã“rdoba",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c6eds/Canal_12_CBA/SA_Live_dash_cenc/Canal_12_CBA.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/el-doce-ar.png"
+  },
+  "el-doce-cordoba": {
+    "canonical_name": "El Doce Córdoba",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c6eds/Canal_12_CBA/SA_Live_dash_cenc/Canal_12_CBA.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/el-doce-ar.png"
+  },
+  "el-garage-tv": {
+    "canonical_name": "El Garage TV",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c6eds/El_Garage/SA_Live_dash_cenc/El_Garage.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/GRGTV.png"
+  },
+  "el-gourmet": {
+    "canonical_name": "El Gourmet",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c3eds/Gourmet/SA_Live_dash_cenc/Gourmet.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/GRMT.png"
+  },
+  "el-nueve": {
+    "canonical_name": "El Nueve",
+    "group_title": "[01] CANALES DE AIRE",
+    "seed_rel": "live/c3eds/Canal9/SA_Live_dash_cenc/Canal9.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/CAN9.png"
+  },
+  "el-nueve-interior": {
+    "canonical_name": "el Nueve Interior",
+    "group_title": "[01] CANALES DE AIRE",
+    "seed_rel": "live/c3eds/Canal9/SA_Live_dash_cenc/Canal9.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/CAN9.png"
+  },
+  "el-reino-infantil": {
+    "canonical_name": "el Reino Infantil⭐",
+    "group_title": "[06] INFANTILES",
+    "seed_rel": "live/c7eds/Reino_Infantil/SA_Live_dash_cenc/Reino_Infantil.mpd"
+  },
+  "el-trece": {
+    "canonical_name": "El Trece",
+    "group_title": "[01] CANALES DE AIRE",
+    "seed_rel": "live/c3eds/ArtearHD/SA_Live_dash_cenc/ArtearHD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/EL13.png"
+  },
+  "el-trece-internacional": {
+    "canonical_name": "El Trece Internacional",
+    "group_title": "[11] INTERNACIONALES",
+    "seed_rel": "live/c4eds/Artear_Internacional/SA_Live_dash_cenc/Artear_Internacional.mpd",
+    "tvg_logo": "https://www.reportv.com.ar/buscador/img/Logos/53286837.jpg"
+  },
+  "elnueve-tv-bahia-blanca": {
+    "canonical_name": "Elnueve TV Bahía Blanca",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c3eds/Canal9_Bahia_Blanca/SA_Live_dash_cenc/Canal9_Bahia_Blanca.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/c/cf/Canalnuevebblanca.png"
+  },
+  "elocho-tv-tucuman": {
+    "canonical_name": "Elocho TV Tucumán",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c7eds/Canal_8_Tucuman/SA_Live_dash_cenc/Canal_8_Tucuman.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/2/22/Logo-Canal-8-tucum%C3%A1n.png"
+  },
+  "eltres-tv-rosario": {
+    "canonical_name": "Eltres TV Rosario",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c3eds/Canal_3_Rosario/SA_Live_dash_cenc/Canal_3_Rosario.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/2/22/Eltres_RGB-grad_%28positivo%29.png"
+  },
+  "encuentro": {
+    "canonical_name": "Encuentro",
+    "group_title": "[07] DOCUMENTALES Y CULTURA",
+    "seed_rel": "live/c6eds/Encuentro/SA_Live_dash_cenc/Encuentro.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/CENC.png"
+  },
+  "espn": {
+    "canonical_name": "ESPN",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c3eds/ESPN2HD/SA_Live_dash_cenc/ESPN2HD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/espn-lam.png"
+  },
+  "espn-2": {
+    "canonical_name": "ESPN 2",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c6eds/ESPN2_Arg/SA_Live_dash_cenc/ESPN2_Arg.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/espn-2-lam.png"
+  },
+  "espn-2-paraguay": {
+    "canonical_name": "ESPN 2 Paraguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c4eds/ESPN2_PY/SA_Live_dash_cenc/ESPN2_PY.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/espn-2-lam.png"
+  },
+  "espn-2-uruguay": {
+    "canonical_name": "ESPN 2 Uruguay",
+    "group_title": "[12] URUGUAY",
+    "seed_rel": "live/c4eds/ESPN2_UY/SA_Live_dash_cenc/ESPN2_UY.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/espn-2-lam.png"
+  },
+  "espn-3": {
+    "canonical_name": "ESPN 3",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c3eds/ESPN3/SA_Live_dash_cenc/ESPN3.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/espn-3-ar.png"
+  },
+  "espn-3-uruguay": {
+    "canonical_name": "ESPN 3 Uruguay",
+    "group_title": "[12] URUGUAY",
+    "seed_rel": "live/c7eds/ESPN3_Uy-Py/SA_Live_dash_cenc/ESPN3_Uy-Py.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/espn-3-lam.png"
+  },
+  "espn-4": {
+    "canonical_name": "ESPN 4",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c3eds/ESPNHD/SA_Live_dash_cenc/ESPNHD.mpd",
+    "tvg_logo": "https://geo.edge.pontiscloud.com:9002/images/83/CH_LOGO/800/542/0/0/16514023071132.png"
+  },
+  "espn-5": {
+    "canonical_name": "ESPN 5",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c7eds/ESPN4/SA_Live_dash_cenc/ESPN4.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/espn-5-lam.png"
+  },
+  "espn-6": {
+    "canonical_name": "ESPN 6",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c7eds/FoxSports3_UY/SA_Live_dash_cenc/FoxSports3_UY.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/espn-6-lam.png"
+  },
+  "espn-7": {
+    "canonical_name": "ESPN 7",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c7eds/FoxSports2_UY/SA_Live_dash_cenc/FoxSports2_UY.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/FXSP2.png"
+  },
+  "espn-paraguay": {
+    "canonical_name": "ESPN Paraguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c4eds/ESPN_PY/SA_Live_dash_cenc/ESPN_PY.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/espn-lam.png"
+  },
+  "espn-premium": {
+    "canonical_name": "ESPN Premium",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c4eds/Fox_Sports_Premiun_HD/SA_Live_dash_cenc/Fox_Sports_Premiun_HD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/espn-premium-ar.png"
+  },
+  "espn-uruguay": {
+    "canonical_name": "ESPN Uruguay",
+    "group_title": "[12] URUGUAY",
+    "seed_rel": "live/c4eds/ESPN_UY/SA_Live_dash_cenc/ESPN_UY.mpd",
+    "tvg_logo": "https://geo.edge.pontiscloud.com:9002/images/21/CH_LOGO/800/542/0/0/25899985073189.png"
+  },
+  "eurochannel": {
+    "canonical_name": "Eurochannel",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/Eurochannel/SA_Live_dash_cenc/Eurochannel.mpd",
+    "tvg_logo": "https://www.reportv.com.ar/buscador/img/Logos/2207705.jpg"
+  },
+  "euronews": {
+    "canonical_name": "Euronews",
+    "group_title": "[11] INTERNACIONALES",
+    "seed_rel": "live/c6eds/Euronews/SA_Live_dash_cenc/Euronews.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/EURON.png"
+  },
+  "europa-europa": {
+    "canonical_name": "Europa Europa",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/Europa_Europa/SA_Live_dash_cenc/Europa_Europa.mpd",
+    "tvg_logo": "https://cdn.mitvstatic.com/channels/mx_europa-europa_m.png"
+  },
+  "eventos": {
+    "canonical_name": "Eventos",
+    "group_title": "[12] URUGUAY",
+    "seed_rel": "live/c7eds/Eventos_HD_Uy/SA_Live_dash_cenc/Eventos_HD_Uy.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/EVNTD.png"
+  },
+  "eventos-2": {
+    "canonical_name": "Eventos 2",
+    "group_title": "[15] EVENTOS",
+    "seed_rel": "live/c6eds/Eventos_2_HD/SA_Live_dash_cenc/Eventos_2_HD.mpd",
+    "tvg_logo": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgusCblUkZgbEe0QzEyqhic7yB5B0CpYkR80juX5pmjTMf_7TgBN0DU7el6uSHfeNmkjgu3uwIiibqo1Jc_qXaQeRFVKSyG-Fvn6XB1C9JxkdZ6poMOjHgi4jeRugapH5Kb9zXQNIPkSQAu_reJzAgX8q6OmxbMKARNm4uxGSC_wE92fyLW_dJyWEla/s512/tycsports2.png"
+  },
+  "eventos-2-uruguay": {
+    "canonical_name": "Eventos 2 [uruguay]",
+    "cenc_available": false,
+    "group_title": "[12] URUGUAY",
+    "profile": "SA_Live_dash_enc",
+    "review_pending": true,
+    "seed_rel": "live/c4eds/Eventos_2_UY/SA_Live_dash_enc/Eventos_2_UY.mpd"
+  },
+  "eventos-2-uy": {
+    "canonical_name": "Eventos 2 Uy",
+    "group_title": "[15] EVENTOS",
+    "seed_rel": "live/c4eds/Eventos_2_UY/SA_Live_dash_cenc/Eventos_2_UY.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/EVNTD.png"
+  },
+  "eventos-3-uruguay": {
+    "canonical_name": "Eventos 3 [uruguay]",
+    "group_title": "[12] URUGUAY",
+    "seed_rel": "live/c4eds/Eventos3_UY/SA_Live_dash_cenc/Eventos3_UY.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/EVNTD.png"
+  },
+  "eventos-flow-1": {
+    "canonical_name": "Eventos Flow 1",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c3eds/Eventos1HD/SA_Live_dash_cenc/Eventos1HD.mpd",
+    "tvg_logo": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgusCblUkZgbEe0QzEyqhic7yB5B0CpYkR80juX5pmjTMf_7TgBN0DU7el6uSHfeNmkjgu3uwIiibqo1Jc_qXaQeRFVKSyG-Fvn6XB1C9JxkdZ6poMOjHgi4jeRugapH5Kb9zXQNIPkSQAu_reJzAgX8q6OmxbMKARNm4uxGSC_wE92fyLW_dJyWEla/s512/tycsports2.png"
+  },
+  "eventos-flow-2": {
+    "canonical_name": "Eventos Flow 2",
+    "group_title": "[15] EVENTOS",
+    "seed_rel": "live/c6eds/Eventos_2_HD/SA_Live_dash_cenc/Eventos_2_HD.mpd",
+    "tvg_logo": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgusCblUkZgbEe0QzEyqhic7yB5B0CpYkR80juX5pmjTMf_7TgBN0DU7el6uSHfeNmkjgu3uwIiibqo1Jc_qXaQeRFVKSyG-Fvn6XB1C9JxkdZ6poMOjHgi4jeRugapH5Kb9zXQNIPkSQAu_reJzAgX8q6OmxbMKARNm4uxGSC_wE92fyLW_dJyWEla/s512/tycsports2.png"
+  },
+  "eventos-hd-uy": {
+    "canonical_name": "Eventos_hd_uy",
+    "group_title": "[12] URUGUAY",
+    "seed_rel": "live/c7eds/Eventos_HD_Uy/SA_Live_dash_cenc/Eventos_HD_Uy.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/EVNTD.png"
+  },
+  "eventos-py": {
+    "canonical_name": "Eventos Py",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c3eds/Eventos_PY/SA_Live_dash_cenc/Eventos_PY.mpd"
+  },
+  "eventos-tyc-sports-2": {
+    "canonical_name": "Eventos Tyc Sports 2",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c3eds/Eventos1HD/SA_Live_dash_cenc/Eventos1HD.mpd",
+    "tvg_logo": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgusCblUkZgbEe0QzEyqhic7yB5B0CpYkR80juX5pmjTMf_7TgBN0DU7el6uSHfeNmkjgu3uwIiibqo1Jc_qXaQeRFVKSyG-Fvn6XB1C9JxkdZ6poMOjHgi4jeRugapH5Kb9zXQNIPkSQAu_reJzAgX8q6OmxbMKARNm4uxGSC_wE92fyLW_dJyWEla/s512/tycsports2.png"
+  },
+  "eventos-uruguay": {
+    "canonical_name": "Eventos [uruguay]",
+    "group_title": "[12] URUGUAY",
+    "seed_rel": "live/c7eds/Eventos_HD_Uy/SA_Live_dash_cenc/Eventos_HD_Uy.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/EVNTD.png"
+  },
+  "eventos-uy": {
+    "canonical_name": "Eventos Uy",
+    "group_title": "[12] URUGUAY",
+    "seed_rel": "live/c7eds/Eventos_HD_Uy/SA_Live_dash_cenc/Eventos_HD_Uy.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/EVNTD.png"
+  },
+  "eventos1hd": {
+    "canonical_name": "Eventos1hd",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c3eds/Eventos1HD/SA_Live_dash_cenc/Eventos1HD.mpd",
+    "tvg_logo": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgusCblUkZgbEe0QzEyqhic7yB5B0CpYkR80juX5pmjTMf_7TgBN0DU7el6uSHfeNmkjgu3uwIiibqo1Jc_qXaQeRFVKSyG-Fvn6XB1C9JxkdZ6poMOjHgi4jeRugapH5Kb9zXQNIPkSQAu_reJzAgX8q6OmxbMKARNm4uxGSC_wE92fyLW_dJyWEla/s512/tycsports2.png"
+  },
+  "ewtn": {
+    "canonical_name": "Ewtn",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c6eds/EWTN/SA_Live_dash_cenc/EWTN.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/EWTNE.png"
+  },
+  "film-arts": {
+    "canonical_name": "Film & Arts",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/Film_Arts/SA_Live_dash_cenc/Film_Arts.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/film-and-arts-lam.png"
+  },
+  "flow-eventos-py": {
+    "canonical_name": "Flow Eventos Py",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c3eds/Eventos_PY/SA_Live_dash_cenc/Eventos_PY.mpd"
+  },
+  "flow-music": {
+    "canonical_name": "Flow Music",
+    "group_title": "[15] EVENTOS",
+    "seed_rel": "live/c7eds/Flow_Music_XP/SA_Live_dash_cenc/Flow_Music_XP.mpd"
+  },
+  "flow-music-1": {
+    "canonical_name": "Flow Music 1",
+    "group_title": "[15] EVENTOS",
+    "seed_rel": "live/c7eds/Flow_Music_1/SA_Live_dash_cenc/Flow_Music_1.mpd"
+  },
+  "flow-music-eventos": {
+    "canonical_name": "Flow Music Eventos",
+    "group_title": "[15] EVENTOS",
+    "seed_rel": "live/c7eds/Flow_Music_XP/SA_Live_dash_cenc/Flow_Music_XP.mpd"
+  },
+  "flow-music-xp": {
+    "canonical_name": "Flow_music_xp",
+    "group_title": "[15] EVENTOS",
+    "seed_rel": "live/c7eds/Flow_Music_XP/SA_Live_dash_cenc/Flow_Music_XP.mpd"
+  },
+  "flow-sports": {
+    "canonical_name": "Flow Sports",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c3eds/Eventos1HD/SA_Live_dash_cenc/Eventos1HD.mpd",
+    "tvg_logo": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgusCblUkZgbEe0QzEyqhic7yB5B0CpYkR80juX5pmjTMf_7TgBN0DU7el6uSHfeNmkjgu3uwIiibqo1Jc_qXaQeRFVKSyG-Fvn6XB1C9JxkdZ6poMOjHgi4jeRugapH5Kb9zXQNIPkSQAu_reJzAgX8q6OmxbMKARNm4uxGSC_wE92fyLW_dJyWEla/s512/tycsports2.png"
+  },
+  "flow-sports-1": {
+    "canonical_name": "Flow Sports 1",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c7eds/Eventos_HD_Uy/SA_Live_dash_cenc/Eventos_HD_Uy.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/EVNTD.png"
+  },
+  "flow-sports-2": {
+    "canonical_name": "Flow Sports 2",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c4eds/Eventos_2_UY/SA_Live_dash_cenc/Eventos_2_UY.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/EVNTD.png"
+  },
+  "flow-sports-3": {
+    "canonical_name": "Flow Sports 3",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c4eds/Eventos3_UY/SA_Live_dash_cenc/Eventos3_UY.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/EVNTD.png"
+  },
+  "food-network": {
+    "canonical_name": "Food Network",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c6eds/Food_Network/SA_Live_dash_cenc/Food_Network.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/FDNET.png"
+  },
+  "formosa": {
+    "canonical_name": "Formosa",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c4eds/Somos_Formosa/SA_Live_dash_cenc/Somos_Formosa.mpd"
+  },
+  "fox-news": {
+    "canonical_name": "Fox News",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c6eds/Fox_News/SA_Live_dash_cenc/Fox_News.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/FOXNW.png"
+  },
+  "fox-one-usa-60fps": {
+    "canonical_name": "FOX ONE USA (60 FPS) (FHD)",
+    "direct_url": "https://otte.live.fly.ww.aiv-cdn.net/iad-nitro/live/clients/dash/enc/ajfoeddkbz/out/v1/b78800b9b2304879b15843f455836829/cenc.mpd",
+    "group_title": "[02] 60 FPS - ALTA FLUIDEZ",
+    "manifest_type": "mpd",
+    "stream_headers": "User-Agent=Mozilla/5.0",
+    "tvg_id": "fox-one-usa.local"
+  },
+  "fox-sports": {
+    "canonical_name": "Fox Sports",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c3eds/FoxSports/SA_Live_dash_cenc/FoxSports.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/FOXSP.png"
+  },
+  "fox-sports-2": {
+    "canonical_name": "Fox Sports 2",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c3eds/FoxSports2HD/SA_Live_dash_cenc/FoxSports2HD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/FXSP2.png"
+  },
+  "fox-sports-2-mexico": {
+    "canonical_name": "FOX SPORTS 2 MÉXICO",
+    "direct_url": "https://a12aivottepl-a.akamaihd.net/gru-nitro/live/dash/enc/tepjqej1ys/out/v1/c9c9159baee749a19612b1598495859a/cenc.mpd",
+    "group_title": "[03] DEPORTES",
+    "manifest_type": "mpd",
+    "stream_headers": "User-Agent=AivAndroidPlayer/1.0%20%28AndroidDevice%29&Referer=https%3A//www.primevideo.com/",
+    "tvg_id": "fox-sports-2-mexico.local"
+  },
+  "fox-sports-2-uruguay": {
+    "canonical_name": "Fox Sports 2 Uruguay",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c7eds/FoxSports2_UY/SA_Live_dash_cenc/FoxSports2_UY.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/FXSP2.png"
+  },
+  "fox-sports-3": {
+    "canonical_name": "Fox Sports 3",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c3eds/FoxSports3HD/SA_Live_dash_cenc/FoxSports3HD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/FXSP3.png"
+  },
+  "fox-sports-3-mexico": {
+    "canonical_name": "FOX SPORTS 3 MÉXICO",
+    "direct_url": "https://a12aivottepl-a.akamaihd.net/gru-nitro/live/dash/enc/wybgz0orr8/out/v1/2f6d1612abd44f5883917f8a585b955f/cenc.mpd",
+    "group_title": "[03] DEPORTES",
+    "manifest_type": "mpd",
+    "stream_headers": "User-Agent=AivAndroidPlayer/1.0%20%28AndroidDevice%29&Referer=https%3A//www.primevideo.com/",
+    "tvg_id": "fox-sports-3-mexico.local"
+  },
+  "fox-sports-mexico": {
+    "canonical_name": "FOX SPORTS MÉXICO",
+    "direct_url": "https://a12aivottepl-a.akamaihd.net/gru-nitro/live/dash/enc/oboxe53wyo/out/v1/f7892a9d706d419a846d738fa22ea33e/cenc.mpd",
+    "group_title": "[03] DEPORTES",
+    "manifest_type": "mpd",
+    "stream_headers": "User-Agent=AivAndroidPlayer/1.0%20%28AndroidDevice%29&Referer=https%3A//www.primevideo.com/",
+    "tvg_id": "fox-sports-mexico.local"
+  },
+  "fox-sports-premium-mexico": {
+    "canonical_name": "FOX SPORTS PREMIUM MÉXICO",
+    "direct_url": "https://a12aivottepl-a.akamaihd.net/gru-nitro/live/dash/enc/fdx74zqzhu/out/v1/7d7a8c6981a842b98a683e9fbfe51d17/cenc.mpd",
+    "group_title": "[03] DEPORTES",
+    "manifest_type": "mpd",
+    "stream_headers": "User-Agent=AivAndroidPlayer/1.0%20%28AndroidDevice%29&Referer=https%3A//www.primevideo.com/",
+    "tvg_id": "fox-sports-premium-mexico.local",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/mexico/fox-sports-premium-mx.png"
+  },
+  "foxhd": {
+    "canonical_name": "Foxhd",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c3eds/FOXHD/SA_Live_dash_cenc/FOXHD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/STARC.png"
+  },
+  "france-24": {
+    "canonical_name": "France 24",
+    "group_title": "[11] INTERNACIONALES",
+    "seed_rel": "live/c6eds/France_24/SA_Live_dash_cenc/France_24.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/international/france-24-int.png"
+  },
+  "france24-espanol": {
+    "canonical_name": "France24 Español",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c3eds/France24_Flow/SA_Live_dash_cenc/France24_Flow.mpd",
+    "tvg_logo": "https://d18o29lhcg4kda.cloudfront.net/fit-in/360x450/Y2gwMTAwMDAwMDAwNDIwX2xpbmVhcl9jaGFubmVsX3NzbGE_11002_LOGO_360x450.png?timestamp=1790752624435"
+  },
+  "france24-flow": {
+    "canonical_name": "France24_flow",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c3eds/France24_Flow/SA_Live_dash_cenc/France24_Flow.mpd",
+    "tvg_logo": "https://d18o29lhcg4kda.cloudfront.net/fit-in/360x450/Y2gwMTAwMDAwMDAwNDIwX2xpbmVhcl9jaGFubmVsX3NzbGE_11002_LOGO_360x450.png?timestamp=1790752624435"
+  },
+  "fx": {
+    "canonical_name": "FX",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c3eds/FXHD/SA_Live_dash_cenc/FXHD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/CANFX.png"
+  },
+  "galicia-tv": {
+    "canonical_name": "Galicia TV",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c6eds/Tv_Galicia/SA_Live_dash_cenc/Tv_Galicia.mpd",
+    "tvg_logo": "https://www.reportv.com.ar/buscador/img/Logos/28980394.jpg"
+  },
+  "galicia-tv-america": {
+    "canonical_name": "Galicia TV America",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c6eds/Tv_Galicia/SA_Live_dash_cenc/Tv_Galicia.mpd",
+    "tvg_logo": "https://www.reportv.com.ar/buscador/img/Logos/28980394.jpg"
+  },
+  "garage-tv": {
+    "canonical_name": "Garage TV",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c6eds/El_Garage/SA_Live_dash_cenc/El_Garage.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/GRGTV.png"
+  },
+  "garagetv": {
+    "canonical_name": "Garagetv",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c6eds/El_Garage/SA_Live_dash_cenc/El_Garage.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/GRGTV.png"
+  },
+  "gen-tv-paraguay": {
+    "canonical_name": "Gen TV Paraguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c7eds/GEN_TV/SA_Live_dash_cenc/GEN_TV.mpd"
+  },
+  "gentv-paraguay": {
+    "canonical_name": "Gentv Paraguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c7eds/GEN_TV/SA_Live_dash_cenc/GEN_TV.mpd"
+  },
+  "golden": {
+    "canonical_name": "Golden",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/Golden/SA_Live_dash_cenc/Golden.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/golden-lam.png"
+  },
+  "golf-channel": {
+    "canonical_name": "Golf Channel",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c6eds/Golf_Channel/SA_Live_dash_cenc/Golf_Channel.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/golf-channel-ar.png"
+  },
+  "golf-tv": {
+    "canonical_name": "Golf TV",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c6eds/Golf_Channel/SA_Live_dash_cenc/Golf_Channel.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/golf-channel-ar.png"
+  },
+  "golf-tv-latam": {
+    "canonical_name": "Golf TV Latam",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c6eds/Golf_Channel/SA_Live_dash_cenc/Golf_Channel.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/golf-channel-ar.png"
+  },
+  "hbo": {
+    "canonical_name": "HBO",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c4eds/HBOHD/SA_Live_dash_cenc/HBOHD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/HBOLA.png"
+  },
+  "hbo-2": {
+    "canonical_name": "HBO 2",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/HBO_2/SA_Live_dash_cenc/HBO_2.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/HBO2P.png"
+  },
+  "hbo-extreme": {
+    "canonical_name": "Hbo_extreme",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/HBO_Extreme/SA_Live_dash_cenc/HBO_Extreme.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/HBOXT.png"
+  },
+  "hbo-family": {
+    "canonical_name": "HBO Family",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/HBO_Family/SA_Live_dash_cenc/HBO_Family.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/HBOF.png"
+  },
+  "hbo-mundi": {
+    "canonical_name": "HBO Mundi",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/HBO_Mundi/SA_Live_dash_cenc/HBO_Mundi.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/HBOMN.png"
+  },
+  "hbo-plus": {
+    "canonical_name": "HBO Plus",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/HBO_Plus/SA_Live_dash_cenc/HBO_Plus.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/HBOPL.png"
+  },
+  "hbo-pop": {
+    "canonical_name": "HBO Pop",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c7eds/HBO_POP/SA_Live_dash_cenc/HBO_POP.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/HBOPP.png"
+  },
+  "hbo-signature": {
+    "canonical_name": "HBO Signature",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/HBO_Signature/SA_Live_dash_cenc/HBO_Signature.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/HBOSG.png"
+  },
+  "hbo-xtreme": {
+    "canonical_name": "HBO Xtreme",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/HBO_Extreme/SA_Live_dash_cenc/HBO_Extreme.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/HBOXT.png"
+  },
+  "hei-now": {
+    "canonical_name": "Hei Now",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c4eds/HEI_NOW/SA_Live_dash_cenc/HEI_NOW.mpd"
+  },
+  "hgtv": {
+    "canonical_name": "HGTV",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c7eds/Home_and_Garden/SA_Live_dash_cenc/Home_and_Garden.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/DHGTV.png"
+  },
+  "history": {
+    "canonical_name": "History",
+    "group_title": "[07] DOCUMENTALES Y CULTURA",
+    "seed_rel": "live/c7eds/HistoryHD/SA_Live_dash_cenc/HistoryHD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/HSTRY.png"
+  },
+  "history-2": {
+    "canonical_name": "History 2",
+    "group_title": "[07] DOCUMENTALES Y CULTURA",
+    "seed_rel": "live/c6eds/History_2/SA_Live_dash_cenc/History_2.mpd",
+    "tvg_logo": "https://www.reportv.com.ar/buscador/img/Logos/19245039.jpg"
+  },
+  "historyhd": {
+    "canonical_name": "Historyhd",
+    "group_title": "[07] DOCUMENTALES Y CULTURA",
+    "seed_rel": "live/c7eds/HistoryHD/SA_Live_dash_cenc/HistoryHD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/HSTRY.png"
+  },
+  "hola-tv": {
+    "canonical_name": "¡Hola! TV",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c7eds/Hola_TV/SA_Live_dash_cenc/Hola_TV.mpd",
+    "tvg_logo": "https://mma.prnewswire.com/media/1199606/HOLA_TV_Logo.jpg"
+  },
+  "home-and-garden": {
+    "canonical_name": "Home_and_garden",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c7eds/Home_and_Garden/SA_Live_dash_cenc/Home_and_Garden.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/DHGTV.png"
+  },
+  "htv": {
+    "canonical_name": "HTV",
+    "group_title": "[09] MÚSICA",
+    "seed_rel": "live/c6eds/HTV/SA_Live_dash_cenc/HTV.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/htv-ar.png"
+  },
+  "hustler": {
+    "canonical_name": "Hustler",
+    "group_title": "[16] ADULTOS (+18)",
+    "seed_rel": "live/c7eds/Hustler/SA_Live_dash_cenc/Hustler.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/united-states/hustler-hd-us.png"
+  },
+  "hustler-mature": {
+    "canonical_name": "Hustler Mature",
+    "group_title": "[16] ADULTOS (+18)",
+    "seed_rel": "live/c7eds/Hustler/SA_Live_dash_cenc/Hustler.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/united-states/hustler-hd-us.png"
+  },
+  "investigacion-periodistica": {
+    "canonical_name": "Investigacion_periodistica",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c7eds/Investigacion_Periodistica/SA_Live_dash_cenc/Investigacion_Periodistica.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/IPNOT.png"
+  },
+  "ip-noticias": {
+    "canonical_name": "IP Noticias",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c7eds/Investigacion_Periodistica/SA_Live_dash_cenc/Investigacion_Periodistica.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/IPNOT.png"
+  },
+  "kidoo": {
+    "canonical_name": "Kidoo",
+    "group_title": "[06] INFANTILES",
+    "seed_rel": "live/c6eds/Kidoo/SA_Live_dash_cenc/Kidoo.mpd",
+    "tvg_logo": "https://dl.dropbox.com/scl/fi/z8296ru65sv7idhivi2gm/kidoo.png?rlkey=75o8qsatemf9z87s5um3qonp6&dl=1"
+  },
+  "kzo-entertainment": {
+    "canonical_name": "Kzo Entertainment",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c6eds/KZO/SA_Live_dash_cenc/KZO.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/kzo-ar.png"
+  },
+  "la-tele-c4": {
+    "canonical_name": "La_tele_c4",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c4eds/LA_TELE_C4/SA_Live_dash_cenc/LA_TELE_C4.mpd",
+    "tvg_logo": "https://imagenes.gatotv.com/logos/canales/oscuros/la_tele_paraguay-mediano.png"
+  },
+  "la-tele-paraguay": {
+    "canonical_name": "La Tele Paraguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c4eds/LA_TELE_C4/SA_Live_dash_cenc/LA_TELE_C4.mpd",
+    "tvg_logo": "https://imagenes.gatotv.com/logos/canales/oscuros/la_tele_paraguay-mediano.png"
+  },
+  "latam-rural": {
+    "canonical_name": "Latam Rural",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c4eds/Latam_Rural/SA_Live_dash_cenc/Latam_Rural.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/canal-rural-ar.png"
+  },
+  "lifetime": {
+    "canonical_name": "Lifetime",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/Lifetime/SA_Live_dash_cenc/Lifetime.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/LFTME.png"
+  },
+  "litoral": {
+    "canonical_name": "Litoral",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Somos_Rafaela/SA_Live_dash_cenc/Somos_Rafaela.mpd"
+  },
+  "ln": {
+    "canonical_name": "Ln+",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c7eds/La_Nacion/SA_Live_dash_cenc/La_Nacion.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/la-nacion-mas-ar.png"
+  },
+  "mega-paraguay": {
+    "canonical_name": "Mega Paraguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c7eds/Mega_TV/SA_Live_dash_cenc/Mega_TV.mpd"
+  },
+  "metro": {
+    "canonical_name": "Metro",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c6eds/Metro/SA_Live_dash_cenc/Metro.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/metro-ar.png"
+  },
+  "misiones": {
+    "canonical_name": "Misiones",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/CH_12_Posadas/SA_Live_dash_cenc/CH_12_Posadas.mpd"
+  },
+  "mix-tv": {
+    "canonical_name": "Mix TV",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c4eds/MixTV/SA_Live_dash_cenc/MixTV.mpd"
+  },
+  "mtv": {
+    "canonical_name": "MTV",
+    "group_title": "[09] MÚSICA",
+    "seed_rel": "live/c6eds/MTV_HD/SA_Live_dash_cenc/MTV_HD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/MTVLA.png"
+  },
+  "nanduti-py": {
+    "canonical_name": "Nanduti Py",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c4eds/Nanduti_Py/SA_Live_dash_cenc/Nanduti_Py.mpd"
+  },
+  "national-geographic": {
+    "canonical_name": "National Geographic",
+    "group_title": "[07] DOCUMENTALES Y CULTURA",
+    "seed_rel": "live/c3eds/NatGeoHD/SA_Live_dash_cenc/NatGeoHD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/national-geographic-hd-lam.png"
+  },
+  "nba-tv": {
+    "canonical_name": "NBA TV",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c6eds/NBA_TV/SA_Live_dash_cenc/NBA_TV.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/nba-tv-ar.png"
+  },
+  "net-tv": {
+    "canonical_name": "Net TV",
+    "group_title": "[01] CANALES DE AIRE",
+    "seed_rel": "live/c6eds/Net_TV/SA_Live_dash_cenc/Net_TV.mpd",
+    "tvg_logo": "https://media.canalnet.tv/2018/08/N-600x720.png"
+  },
+  "neuquen": {
+    "canonical_name": "Neuquen",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Somos_El_Valle/SA_Live_dash_cenc/Somos_El_Valle.mpd"
+  },
+  "new-brasil": {
+    "canonical_name": "New Brasil",
+    "group_title": "[11] INTERNACIONALES",
+    "seed_rel": "live/c7eds/Bandeirantes/SA_Live_dash_cenc/Bandeirantes.mpd"
+  },
+  "nick-jr": {
+    "canonical_name": "Nick Jr",
+    "group_title": "[06] INFANTILES",
+    "seed_rel": "live/c6eds/Nick_Jr/SA_Live_dash_cenc/Nick_Jr.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/NCKJR.png"
+  },
+  "nickelodeon": {
+    "canonical_name": "Nickelodeon",
+    "group_title": "[06] INFANTILES",
+    "seed_rel": "live/c3eds/Nickelodeon/SA_Live_dash_cenc/Nickelodeon.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/NICKL.png"
+  },
+  "norte": {
+    "canonical_name": "Norte",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c3eds/Canal7_SDE/SA_Live_dash_cenc/Canal7_SDE.mpd"
+  },
+  "noticias-paraguay": {
+    "canonical_name": "Noticias Paraguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c4eds/NOTICIAS_PY_C4/SA_Live_dash_cenc/NOTICIAS_PY_C4.mpd",
+    "tvg_logo": "https://dl.dropbox.com/scl/fi/1rqhr8ip2cepj3n89eh9z/noticiaspy.png?rlkey=9xapdgt9oyh5sy7pn9lkx3cb3&dl=1"
+  },
+  "noticias-py-c4": {
+    "canonical_name": "Noticias_py_c4",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c4eds/NOTICIAS_PY_C4/SA_Live_dash_cenc/NOTICIAS_PY_C4.mpd",
+    "tvg_logo": "https://dl.dropbox.com/scl/fi/1rqhr8ip2cepj3n89eh9z/noticiaspy.png?rlkey=9xapdgt9oyh5sy7pn9lkx3cb3&dl=1"
+  },
+  "noticiasparaguay": {
+    "canonical_name": "Noticiasparaguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c4eds/NOTICIAS_PY_C4/SA_Live_dash_cenc/NOTICIAS_PY_C4.mpd",
+    "tvg_logo": "https://dl.dropbox.com/scl/fi/1rqhr8ip2cepj3n89eh9z/noticiaspy.png?rlkey=9xapdgt9oyh5sy7pn9lkx3cb3&dl=1"
+  },
+  "novelas-televisa": {
+    "canonical_name": "NOVELAS TELEVISA",
+    "direct_url": "https://televisa-televisa-1-it.samsung.wurl.tv/3000.m3u8",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "manifest_type": "hls",
+    "stream_headers": "User-Agent=Mozilla/5.0",
+    "tvg_id": "novelas-televisa.local"
+  },
+  "orbe-21": {
+    "canonical_name": "Orbe 21",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c6eds/Canal_21/SA_Live_dash_cenc/Canal_21.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/canal-orbe21-ar.png"
+  },
+  "paka-paka": {
+    "canonical_name": "Paka Paka",
+    "group_title": "[06] INFANTILES",
+    "seed_rel": "live/c6eds/PAKA_PAKA/SA_Live_dash_cenc/PAKA_PAKA.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/pakapaka-ar.png"
+  },
+  "paraguay": {
+    "canonical_name": "Paraguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c5eds/ABC_TV_C4/SA_Live_dash_cenc/ABC_TV_C4.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/1/10/Paraguay_TV_logo.png"
+  },
+  "paraguay-tv": {
+    "canonical_name": "Paraguay TV",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c7eds/Paraguay_TV/SA_Live_dash_cenc/Paraguay_TV.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/1/10/Paraguay_TV_logo.png"
+  },
+  "paravision-paraguay": {
+    "canonical_name": "Paravisión Paraguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c4eds/PARAVISION_C4/SA_Live_dash_cenc/PARAVISION_C4.mpd",
+    "tvg_logo": "https://imagenes.gatotv.com/logos/canales/oscuros/paravision-mediano.png"
+  },
+  "paravisionparaguay": {
+    "canonical_name": "Paravisionparaguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c4eds/PARAVISION_C4/SA_Live_dash_cenc/PARAVISION_C4.mpd",
+    "tvg_logo": "https://imagenes.gatotv.com/logos/canales/oscuros/paravision-mediano.png"
+  },
+  "pasiones": {
+    "canonical_name": "Pasiones",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c7eds/Pasiones/SA_Live_dash_cenc/Pasiones.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/pasiones-ar.png"
+  },
+  "perfil": {
+    "canonical_name": "+perfil",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c7eds/Canal_Economico/SA_Live_dash_cenc/Canal_Economico.mpd"
+  },
+  "playboy": {
+    "canonical_name": "Playboy",
+    "group_title": "[16] ADULTOS (+18)",
+    "seed_rel": "live/c6eds/Playboy/SA_Live_dash_cenc/Playboy.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/united-states/playboy-tv-us.png"
+  },
+  "playboy-tv": {
+    "canonical_name": "Playboy TV",
+    "group_title": "[16] ADULTOS (+18)",
+    "seed_rel": "live/c6eds/Playboy/SA_Live_dash_cenc/Playboy.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/united-states/playboy-tv-us.png"
+  },
+  "playboy-tv-18": {
+    "canonical_name": "Playboy TV (18+)",
+    "group_title": "[16] ADULTOS (+18)",
+    "seed_rel": "live/c6eds/Playboy/SA_Live_dash_cenc/Playboy.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/united-states/playboy-tv-us.png"
+  },
+  "plim-plim": {
+    "canonical_name": "Plim Plim",
+    "group_title": "[06] INFANTILES",
+    "seed_rel": "live/c6eds/Plim_Plim/SA_Live_dash_cenc/Plim_Plim.mpd"
+  },
+  "popu-tv": {
+    "canonical_name": "Popu TV",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c7eds/Universo/SA_Live_dash_cenc/Universo.mpd",
+    "tvg_logo": "https://www.popular.com.py/wp-content/themes/popular/images/new-popu-tv.png"
+  },
+  "popu-tv-paraguay": {
+    "canonical_name": "Popu TV Paraguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c7eds/Universo/SA_Live_dash_cenc/Universo.mpd",
+    "tvg_logo": "https://www.popular.com.py/wp-content/themes/popular/images/new-popu-tv.png"
+  },
+  "px-sports": {
+    "canonical_name": "PX Sports",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c7eds/PX_Sports/SA_Live_dash_cenc/PX_Sports.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/px-sports-ar.png"
+  },
+  "quiero-hd": {
+    "canonical_name": "Quiero_hd",
+    "group_title": "[09] MÚSICA",
+    "seed_rel": "live/c6eds/Quiero_HD/SA_Live_dash_cenc/Quiero_HD.mpd",
+    "tvg_logo": "https://d18o29lhcg4kda.cloudfront.net/fit-in/360x288/Y2gwMTAwMDAwMDAwMjM4X2xpbmVhcl9jaGFubmVsX3NzbGE_11002_LOGO_360x288.png?timestamp=1790752508180"
+  },
+  "quiero-musica": {
+    "canonical_name": "Quiero Música",
+    "group_title": "[09] MÚSICA",
+    "seed_rel": "live/c6eds/Quiero_HD/SA_Live_dash_cenc/Quiero_HD.mpd",
+    "tvg_logo": "https://d18o29lhcg4kda.cloudfront.net/fit-in/360x288/Y2gwMTAwMDAwMDAwMjM4X2xpbmVhcl9jaGFubmVsX3NzbGE_11002_LOGO_360x288.png?timestamp=1790752508180"
+  },
+  "quiero-musica-tv": {
+    "canonical_name": "Quiero Música TV",
+    "group_title": "[09] MÚSICA",
+    "seed_rel": "live/c6eds/Quiero_HD/SA_Live_dash_cenc/Quiero_HD.mpd",
+    "tvg_logo": "https://d18o29lhcg4kda.cloudfront.net/fit-in/360x288/Y2gwMTAwMDAwMDAwMjM4X2xpbmVhcl9jaGFubmVsX3NzbGE_11002_LOGO_360x288.png?timestamp=1790752508180"
+  },
+  "rai-italia": {
+    "canonical_name": "RAI Italia",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c6eds/RAI/SA_Live_dash_cenc/RAI.mpd",
+    "tvg_logo": "https://dtil.tmsimg.com/assets/s75785_ll_h15_aa.png?w=360&h=270"
+  },
+  "record-int": {
+    "canonical_name": "Record Int.",
+    "group_title": "[11] INTERNACIONALES",
+    "seed_rel": "live/c3eds/Rede_Record/SA_Live_dash_cenc/Rede_Record.mpd",
+    "tvg_logo": "https://www.reportv.com.ar/buscador/img/Logos/30909021.jpg"
+  },
+  "rede-record-brasil": {
+    "canonical_name": "Rede Record Brasil",
+    "group_title": "[11] INTERNACIONALES",
+    "seed_rel": "live/c3eds/Rede_Record/SA_Live_dash_cenc/Rede_Record.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/brazil/rede-record-br.png"
+  },
+  "rpc-c4": {
+    "canonical_name": "Rpc_c4",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c4eds/RPC_C4/SA_Live_dash_cenc/RPC_C4.mpd"
+  },
+  "santa-maria": {
+    "canonical_name": "Santa María",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c3eds/Senal_Maria/SA_Live_dash_cenc/Senal_Maria.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/canal-santa-maria-ar.png"
+  },
+  "sextreme": {
+    "canonical_name": "Sextreme",
+    "group_title": "[16] ADULTOS (+18)",
+    "seed_rel": "live/c6eds/Sextreme/SA_Live_dash_cenc/Sextreme.mpd",
+    "tvg_logo": "https://www.totalmedios.com/img/noticias/2011/05/Noticia11837__236x150.jpg"
+  },
+  "sextreme-18": {
+    "canonical_name": "Sextreme (18+)",
+    "group_title": "[16] ADULTOS (+18)",
+    "seed_rel": "live/c6eds/Sextreme/SA_Live_dash_cenc/Sextreme.mpd",
+    "tvg_logo": "https://www.totalmedios.com/img/noticias/2011/05/Noticia11837__236x150.jpg"
+  },
+  "show-sports-cordoba": {
+    "canonical_name": "Show Sports Córdoba",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c4eds/Show_Sports/SA_Live_dash_cenc/Show_Sports.mpd"
+  },
+  "showsport-cordoba": {
+    "canonical_name": "Showsport Córdoba",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c4eds/Show_Sports/SA_Live_dash_cenc/Show_Sports.mpd"
+  },
+  "snt-paraguay": {
+    "canonical_name": "Snt Paraguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c4eds/SNT_C4/SA_Live_dash_cenc/SNT_C4.mpd",
+    "tvg_logo": "https://imagenes.gatotv.com/logos/canales/oscuros/snt_paraguay-mediano.png"
+  },
+  "sntparaguay": {
+    "canonical_name": "Sntparaguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c4eds/SNT_C4/SA_Live_dash_cenc/SNT_C4.mpd",
+    "tvg_logo": "https://imagenes.gatotv.com/logos/canales/oscuros/snt_paraguay-mediano.png"
+  },
+  "somos-bahia-blanca": {
+    "canonical_name": "Somos Bahia Blanca",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c3eds/Somos_Bahia_Blanca/SA_Live_dash_cenc/Somos_Bahia_Blanca.mpd"
+  },
+  "somos-chaco": {
+    "canonical_name": "Somos Chaco",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Somos_Resistencia/SA_Live_dash_cenc/Somos_Resistencia.mpd"
+  },
+  "somos-corrientes": {
+    "canonical_name": "Somos Corrientes",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Somos_Corrientes/SA_Live_dash_cenc/Somos_Corrientes.mpd"
+  },
+  "somos-el-valle": {
+    "canonical_name": "Somos el Valle",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Somos_El_Valle/SA_Live_dash_cenc/Somos_El_Valle.mpd"
+  },
+  "somos-la-plata": {
+    "canonical_name": "Somos la Plata",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c6eds/Somos_La_Plata/SA_Live_dash_cenc/Somos_La_Plata.mpd"
+  },
+  "somos-mar-del-plata-necochea": {
+    "canonical_name": "Somos Mar del Plata Necochea",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Canal_Ciudad_MDQ/SA_Live_dash_cenc/Canal_Ciudad_MDQ.mpd"
+  },
+  "somos-norte": {
+    "canonical_name": "Somos Norte",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c6eds/Somos_Norte/SA_Live_dash_cenc/Somos_Norte.mpd"
+  },
+  "somos-rafaela": {
+    "canonical_name": "Somos Rafaela",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Somos_Rafaela/SA_Live_dash_cenc/Somos_Rafaela.mpd"
+  },
+  "somos-resistencia": {
+    "canonical_name": "Somos Resistencia",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Somos_Resistencia/SA_Live_dash_cenc/Somos_Resistencia.mpd"
+  },
+  "somos-rio-3ro": {
+    "canonical_name": "Somos Rio 3ro",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Somos_Rio_3ro/SA_Live_dash_cenc/Somos_Rio_3ro.mpd"
+  },
+  "somos-rosario": {
+    "canonical_name": "Somos Rosario",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Somos_Rosario/SA_Live_dash_cenc/Somos_Rosario.mpd"
+  },
+  "somos-salta-jujuy": {
+    "canonical_name": "Somos Salta Jujuy",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Somos_Salta/SA_Live_dash_cenc/Somos_Salta.mpd"
+  },
+  "sony-channel": {
+    "canonical_name": "Sony Channel",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c7eds/SonyHD/SA_Live_dash_cenc/SonyHD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/SONYC.png"
+  },
+  "sony-movies": {
+    "canonical_name": "Sony Movies",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c7eds/Sony_Movies/SA_Live_dash_cenc/Sony_Movies.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/SNYMV.png"
+  },
+  "space": {
+    "canonical_name": "Space",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c3eds/Space/SA_Live_dash_cenc/Space.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/SPAC.png"
+  },
+  "star-channel": {
+    "canonical_name": "Star Channel",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c3eds/FOXHD/SA_Live_dash_cenc/FOXHD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/STARC.png"
+  },
+  "studio-universal": {
+    "canonical_name": "Studio Universal",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/Studio_Universal/SA_Live_dash_cenc/Studio_Universal.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/STUN.png"
+  },
+  "sun-channel": {
+    "canonical_name": "Sun Channel",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c6eds/Sun_Channel/SA_Live_dash_cenc/Sun_Channel.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/sun-channel-ar.png"
+  },
+  "sur-tv-c4": {
+    "canonical_name": "Sur_tv_c4",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c4eds/SUR_TV_C4/SA_Live_dash_cenc/SUR_TV_C4.mpd",
+    "tvg_logo": "https://cdn.mitvstatic.com/channels/116c52f1-8f55-4325-af6d-ab11f98e81d5_m.jpg"
+  },
+  "sur-tv-paraguay": {
+    "canonical_name": "Sur TV Paraguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c4eds/SUR_TV_C4/SA_Live_dash_cenc/SUR_TV_C4.mpd",
+    "tvg_logo": "https://cdn.mitvstatic.com/channels/116c52f1-8f55-4325-af6d-ab11f98e81d5_m.jpg"
+  },
+  "tcm": {
+    "canonical_name": "TCM",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/TCM/SA_Live_dash_cenc/TCM.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/TCMLA.png"
+  },
+  "telefe": {
+    "canonical_name": "Telefe",
+    "group_title": "[01] CANALES DE AIRE",
+    "seed_rel": "live/c6eds/TelefeHD/SA_Live_dash_cenc/TelefeHD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/telefe-ar.png"
+  },
+  "telefe-cordoba": {
+    "canonical_name": "Telefe Córdoba",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c6eds/Canal_8_CBA/SA_Live_dash_cenc/Canal_8_CBA.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/5/5d/Telefe_Santa_Fe.png"
+  },
+  "telefe-internacional": {
+    "canonical_name": "Telefe Internacional",
+    "group_title": "[11] INTERNACIONALES",
+    "seed_rel": "live/c4eds/Telefe_Internacional/SA_Live_dash_cenc/Telefe_Internacional.mpd",
+    "tvg_logo": "https://www.reportv.com.ar/buscador/img/Logos/8567050.jpg"
+  },
+  "telefe-rosario": {
+    "canonical_name": "Telefe Rosario",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c4eds/Canal_5_Rosario/SA_Live_dash_cenc/Canal_5_Rosario.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/3/30/Telefe_Rosario_%282018%29.png"
+  },
+  "telefe-santa-fe": {
+    "canonical_name": "Telefe Santa Fe",
+    "group_title": "[10] REGIONALES E INTERIOR",
+    "seed_rel": "live/c6eds/Canal_13_SFE/SA_Live_dash_cenc/Canal_13_SFE.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/5/5d/Telefe_Santa_Fe.png"
+  },
+  "telefuturo-c4": {
+    "canonical_name": "Telefuturo_c4",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c4eds/TELEFUTURO_C4/SA_Live_dash_cenc/TELEFUTURO_C4.mpd",
+    "tvg_logo": "https://dl.dropbox.com/scl/fi/xnaun7uexdhmd5qsdlztc/telefuturo.png?rlkey=1xxtfxvcnruu45o4y94ot5svd&dl=1"
+  },
+  "telefuturo-paraguay": {
+    "canonical_name": "Telefuturo Paraguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c4eds/TELEFUTURO_C4/SA_Live_dash_cenc/TELEFUTURO_C4.mpd",
+    "tvg_logo": "https://dl.dropbox.com/scl/fi/xnaun7uexdhmd5qsdlztc/telefuturo.png?rlkey=1xxtfxvcnruu45o4y94ot5svd&dl=1"
+  },
+  "telemax": {
+    "canonical_name": "Telemax",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c6eds/Telemax/SA_Live_dash_cenc/Telemax.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/telemax-ar.png"
+  },
+  "telemundo-arg": {
+    "canonical_name": "Telemundo (arg)",
+    "group_title": "[11] INTERNACIONALES",
+    "seed_rel": "live/c7eds/Telemundo_HD/SA_Live_dash_cenc/Telemundo_HD.mpd",
+    "tvg_logo": "https://d18o29lhcg4kda.cloudfront.net/fit-in/360x349/Y2gwMTAwMDAwMDAwMDUyX2xpbmVhcl9jaGFubmVsX3NzbGE_11002_LOGO_360x349.png?timestamp=1790751957297"
+  },
+  "telemundo-internacional": {
+    "canonical_name": "Telemundo Internacional",
+    "group_title": "[11] INTERNACIONALES",
+    "seed_rel": "live/c7eds/Telemundo_HD/SA_Live_dash_cenc/Telemundo_HD.mpd",
+    "tvg_logo": "https://d18o29lhcg4kda.cloudfront.net/fit-in/360x349/Y2gwMTAwMDAwMDAwMDUyX2xpbmVhcl9jaGFubmVsX3NzbGE_11002_LOGO_360x349.png?timestamp=1790751957297"
+  },
+  "telemundo-internacional-argentina": {
+    "canonical_name": "Telemundo Internacional (argentina)",
+    "group_title": "[11] INTERNACIONALES",
+    "seed_rel": "live/c7eds/Telemundo_HD/SA_Live_dash_cenc/Telemundo_HD.mpd",
+    "tvg_logo": "https://d18o29lhcg4kda.cloudfront.net/fit-in/360x349/Y2gwMTAwMDAwMDAwMDUyX2xpbmVhcl9jaGFubmVsX3NzbGE_11002_LOGO_360x349.png?timestamp=1790751957297"
+  },
+  "telenovelas": {
+    "canonical_name": "Telenovelas",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/Telenovelas/SA_Live_dash_cenc/Telenovelas.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/mexico/tlnovelas-mx.png"
+  },
+  "telesur": {
+    "canonical_name": "TeleSUR",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c6eds/Telesur/SA_Live_dash_cenc/Telesur.mpd"
+  },
+  "teve-ciudad": {
+    "canonical_name": "Teve_ciudad",
+    "group_title": "[12] URUGUAY",
+    "seed_rel": "live/c3eds/Teve_Ciudad/SA_Live_dash_cenc/Teve_Ciudad.mpd",
+    "tvg_logo": "https://dtil.tmsimg.com/assets/s82025_ll_h15_ab.png?w=360&h=270"
+  },
+  "theater-hd": {
+    "canonical_name": "Theater_hd",
+    "group_title": "[07] DOCUMENTALES Y CULTURA",
+    "seed_rel": "live/c6eds/Theater_HD/SA_Live_dash_cenc/Theater_HD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/DTHTR.png"
+  },
+  "tl-novelas": {
+    "canonical_name": "TL Novelas",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/Telenovelas/SA_Live_dash_cenc/Telenovelas.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/mexico/tlnovelas-mx.png"
+  },
+  "tlc": {
+    "canonical_name": "TLC",
+    "group_title": "[07] DOCUMENTALES Y CULTURA",
+    "seed_rel": "live/c6eds/TLC/SA_Live_dash_cenc/TLC.mpd",
+    "tvg_logo": "https://d18o29lhcg4kda.cloudfront.net/fit-in/360x270/Y2gwMTAwMDAwMDAwMDUwX2xpbmVhcl9jaGFubmVsX3NzbGE_11002_LOGO_360x270.png?timestamp=1790764966005"
+  },
+  "tn": {
+    "canonical_name": "TN",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c7eds/TodoNoticias/SA_Live_dash_cenc/TodoNoticias.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/TNARG.png"
+  },
+  "tnt": {
+    "canonical_name": "TNT",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c3eds/TNT_HD_Arg/SA_Live_dash_cenc/TNT_HD_Arg.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/TNTAR.png"
+  },
+  "tnt-novelas": {
+    "canonical_name": "TNT Novelas",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/TBS/SA_Live_dash_cenc/TBS.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/TNTNO.png"
+  },
+  "tnt-series": {
+    "canonical_name": "TNT Series",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c3eds/TNTSeries/SA_Live_dash_cenc/TNTSeries.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/TNTSE.png"
+  },
+  "tnt-sports": {
+    "canonical_name": "TNT Sports",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c6eds/TNT_Sports_HD/SA_Live_dash_cenc/TNT_Sports_HD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/TNTSP.png"
+  },
+  "tooncast": {
+    "canonical_name": "Tooncast",
+    "group_title": "[06] INFANTILES",
+    "seed_rel": "live/c6eds/Tooncast/SA_Live_dash_cenc/Tooncast.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/TCAST.png"
+  },
+  "trece-paraguay": {
+    "canonical_name": "Trece Paraguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c4eds/RPC_C4/SA_Live_dash_cenc/RPC_C4.mpd"
+  },
+  "tsn-necochea": {
+    "canonical_name": "Tsn Necochea",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c4eds/TSN_Necochea/SA_Live_dash_cenc/TSN_Necochea.mpd"
+  },
+  "tudn": {
+    "canonical_name": "TUDN (FHD)",
+    "direct_url": "https://otte.cache.aiv-cdn.net/bom-nitro/live/clients/dash/enc/o2vy4aahsh/out/v1/e293c932745a44dcaf897573dfc53532/cenc.mpd",
+    "group_title": "[03] DEPORTES",
+    "manifest_type": "mpd",
+    "stream_headers": "User-Agent=Mozilla/5.0%20%28Windows%20NT%2010.0%3B%20Win64%3B%20x64%29%20AppleWebKit/537.36%20%28KHTML%2C%20like%20Gecko%29%20Chrome/149.0.0.0%20Safari/537.36",
+    "tvg_id": "tudn.local",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/mexico/tudn-mx.png"
+  },
+  "tv-camara": {
+    "canonical_name": "TV Camara",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c4eds/TV_Camara/SA_Live_dash_cenc/TV_Camara.mpd"
+  },
+  "tv-chile": {
+    "canonical_name": "TV Chile",
+    "group_title": "[11] INTERNACIONALES",
+    "seed_rel": "live/c6eds/Tv_Chile/SA_Live_dash_cenc/Tv_Chile.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/TVNI.png"
+  },
+  "tv-ciudad-uruguay": {
+    "canonical_name": "TV Ciudad Uruguay",
+    "group_title": "[12] URUGUAY",
+    "seed_rel": "live/c3eds/Teve_Ciudad/SA_Live_dash_cenc/Teve_Ciudad.mpd",
+    "tvg_logo": "https://dtil.tmsimg.com/assets/s82025_ll_h15_ab.png?w=360&h=270"
+  },
+  "tv-nacional-uy": {
+    "canonical_name": "Tv_nacional_uy",
+    "group_title": "[12] URUGUAY",
+    "seed_rel": "live/c3eds/TV_Nacional_Uy/SA_Live_dash_cenc/TV_Nacional_Uy.mpd",
+    "tvg_logo": "https://upload.wikimedia.org/wikipedia/commons/5/5b/Canal_5_Uruguay.png"
+  },
+  "tv-publica": {
+    "canonical_name": "TV Pública",
+    "group_title": "[01] CANALES DE AIRE",
+    "seed_rel": "live/c6eds/Canal7/SA_Live_dash_cenc/Canal7.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/C7TVP.png"
+  },
+  "tv5monde": {
+    "canonical_name": "TV5Monde",
+    "group_title": "[04] NOTICIAS",
+    "seed_rel": "live/c6eds/TV5_Monde/SA_Live_dash_cenc/TV5_Monde.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/international/tv5-monde-int.png"
+  },
+  "tve-internacional": {
+    "canonical_name": "TVE Internacional",
+    "group_title": "[11] INTERNACIONALES",
+    "seed_rel": "live/c6eds/TV_Espana/SA_Live_dash_cenc/TV_Espana.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/international/tve-internacional-int.png"
+  },
+  "tyc-sports": {
+    "canonical_name": "TyC Sports",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c7eds/TyCSport/SA_Live_dash_cenc/TyCSport.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/tyc-sports-ar.png"
+  },
+  "tyc-sports-internacional": {
+    "canonical_name": "TyC Sports Internacional",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c3eds/TyC_Internacional/SA_Live_dash_cenc/TyC_Internacional.mpd",
+    "tvg_logo": "https://dnqt2wx2urq99.cloudfront.net/ondirectv/LOGOS/Canales/CO/629.png"
+  },
+  "ucl-tv": {
+    "canonical_name": "Ucl TV",
+    "group_title": "[12] URUGUAY",
+    "seed_rel": "live/c3eds/Canal_U/SA_Live_dash_cenc/Canal_U.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/UCLTV.png"
+  },
+  "ucl-uruguay": {
+    "canonical_name": "Ucl Uruguay",
+    "group_title": "[12] URUGUAY",
+    "seed_rel": "live/c3eds/Canal_U/SA_Live_dash_cenc/Canal_U.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/UCLTV.png"
+  },
+  "unicanal-paraguay": {
+    "canonical_name": "Unicanal Paraguay",
+    "group_title": "[13] PARAGUAY",
+    "seed_rel": "live/c4eds/UNICANAL_C4/SA_Live_dash_cenc/UNICANAL_C4.mpd"
+  },
+  "uniontv": {
+    "canonical_name": "Uniontv",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c7eds/UnionTV/SA_Live_dash_cenc/UnionTV.mpd"
+  },
+  "universal": {
+    "canonical_name": "Universal",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/Universal_Channel_HD/SA_Live_dash_cenc/Universal_Channel_HD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/UNVTV.png"
+  },
+  "universal-cinema": {
+    "canonical_name": "Universal Cinema",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/Universal_Cinema/SA_Live_dash_cenc/Universal_Cinema.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/universal-cinema-lam.png"
+  },
+  "universal-comedy": {
+    "canonical_name": "Universal Comedy",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/Universal_Comedy/SA_Live_dash_cenc/Universal_Comedy.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/UNICO.png"
+  },
+  "universal-crime": {
+    "canonical_name": "Universal Crime",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/universal_Crime/SA_Live_dash_cenc/universal_Crime.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/universal-crime-lam.png"
+  },
+  "universal-premiere": {
+    "canonical_name": "Universal Premiere",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/Universal_Premiere/SA_Live_dash_cenc/Universal_Premiere.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/universal-premiere-lam.png"
+  },
+  "universal-reality": {
+    "canonical_name": "Universal Reality",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/Universal_Reality/SA_Live_dash_cenc/Universal_Reality.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/universal-reality-lam.png"
+  },
+  "universal-tv": {
+    "canonical_name": "Universal TV",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/Universal_Channel_HD/SA_Live_dash_cenc/Universal_Channel_HD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/UNVTV.png"
+  },
+  "uruguay": {
+    "canonical_name": "Uruguay",
+    "group_title": "[12] URUGUAY",
+    "seed_rel": "live/c4eds/Eventos3_UY/SA_Live_dash_cenc/Eventos3_UY.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/EVNTD.png"
+  },
+  "usa-network": {
+    "canonical_name": "USA Network",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c7eds/USA_Network/SA_Live_dash_cenc/USA_Network.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/SYFY.png"
+  },
+  "usa-network-latam": {
+    "canonical_name": "Usa Network Latam",
+    "group_title": "[08] ENTRETENIMIENTO Y VARIEDADES",
+    "seed_rel": "live/c7eds/USA_Network/SA_Live_dash_cenc/USA_Network.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/SYFY.png"
+  },
+  "venus": {
+    "canonical_name": "Venus",
+    "group_title": "[16] ADULTOS (+18)",
+    "seed_rel": "live/c6eds/Venus/SA_Live_dash_cenc/Venus.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/venus-ar.png"
+  },
+  "venus-18": {
+    "canonical_name": "Venus (18+)",
+    "group_title": "[16] ADULTOS (+18)",
+    "seed_rel": "live/c6eds/Venus/SA_Live_dash_cenc/Venus.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/argentina/venus-ar.png"
+  },
+  "venus-media": {
+    "canonical_name": "Venus Media",
+    "group_title": "[16] ADULTOS (+18)",
+    "seed_rel": "live/c7eds/Venus_Media/SA_Live_dash_cenc/Venus_Media.mpd"
+  },
+  "volver": {
+    "canonical_name": "Volver",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c6eds/Volver/SA_Live_dash_cenc/Volver.mpd",
+    "tvg_logo": "https://d18o29lhcg4kda.cloudfront.net/fit-in/360x270/Y2gwMTAwMDAwMDAwMDMwX2xpbmVhcl9jaGFubmVsX3NzbGE_11002_LOGO_360x270.png?timestamp=1790751865195"
+  },
+  "vorterix": {
+    "canonical_name": "Vorterix",
+    "group_title": "[14] RADIOS",
+    "seed_rel": "live/c6eds/Vorterix/SA_Live_dash_cenc/Vorterix.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/masterentertainment/listas/main/logos/VTRIX.png"
+  },
+  "vs-sports": {
+    "canonical_name": "Vs Sports",
+    "group_title": "[03] DEPORTES",
+    "seed_rel": "live/c7eds/GEN__CAM1/SA_Live_dash_cenc/GEN__CAM1.mpd",
+    "tvg_logo": "https://yt3.googleusercontent.com/ocGBV0__RCpVxkRB6TljzVu0l2WLun9mzU_eVcvBAc3GoDYe6I0yCNrPN2dPdS4TrftmJYcl64Q=s160-c-k-c0x00ffffff-no-rj"
+  },
+  "warner-channel": {
+    "canonical_name": "Warner Channel",
+    "group_title": "[05] CINE Y SERIES",
+    "seed_rel": "live/c7eds/WarnerHD/SA_Live_dash_cenc/WarnerHD.mpd",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/world-latin-america/warner-channel-lam.png"
+  },
+  "zona-tudn": {
+    "canonical_name": "ZONA TUDN (FHD)",
+    "direct_url": "https://a12aivottepl-a.akamaihd.net/gru-nitro/live/dash/enc/mitr07scim/out/v1/4fb1073240a549479fd2f343e6cad4ba/cenc.mpd",
+    "group_title": "[03] DEPORTES",
+    "manifest_type": "mpd",
+    "stream_headers": "User-Agent=AivAndroidPlayer/1.0%20%28AndroidDevice%29&Referer=https%3A//www.primevideo.com/",
+    "tvg_id": "zona-tudn.local",
+    "tvg_logo": "https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/mexico/tudn-mx.png"
+  }
+}

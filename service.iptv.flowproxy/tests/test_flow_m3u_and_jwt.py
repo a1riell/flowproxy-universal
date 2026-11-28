@@ -1,0 +1,454 @@
+"""Batería 1A — M3U Flow/MAGMA, catálogo y resolución JWT (v2.0.0).
+
+100 % offline: todo el tráfico HTTP se sustituye por pools falsos y los biggest
+archivos de datos se leen directamente desde ``resources/lib``.  Los módulos
+bajo test se importan de forma diferida (dentro de ``_m``) para que la
+recolección nunca dependa de que otros agentes estén editando ``resources/lib``.
+"""
+
+from __future__ import annotations
+
+import base64
+import importlib
+import json
+import sys
+import time
+from io import BytesIO
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+_PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+
+LIB_DIR = _PROJECT_ROOT / "resources" / "lib"
+_MODULES: dict = {}
+
+
+def _m(dotted: str):
+    """Importación diferida y cacheada de un módulo bajo test."""
+    if dotted not in _MODULES:
+        _MODULES[dotted] = importlib.import_module(dotted)
+    return _MODULES[dotted]
+
+
+def _json(name: str):
+    return json.loads((LIB_DIR / name).read_text(encoding="utf-8"))
+
+
+def _jwt_location(exp: int, iat: int = 0, token: str = "tok_offline") -> str:
+    payload = {"exp": exp}
+    if iat:
+        payload["iat"] = iat
+    part = base64.urlsafe_b64encode(json.dumps(payload).encode("utf-8")).decode("ascii").rstrip("=")
+    jwt = f"eyJhbGciOiJIUzI1NiJ9.{part}.firma_offline"
+    return (
+        f"https://edge.example.invalid/{token}_{jwt}/live/c7eds/ElTrece/"
+        "SA_Live_dash_enc/ElTrece.mpd"
+    )
+
+
+class _VaultStub:
+    """Bóveda mínima: expone exactamente lo que _build_m3u_payload consulta."""
+
+    def __init__(self, keyed_slugs=()):
+        self.keyed_slugs = set(keyed_slugs)
+        self._version = 1
+
+    def get_kodiprop(self, slug):
+        if slug in self.keyed_slugs:
+            return "#KODIPROP:inputstream.adaptive.drm_legacy=org.w3.clearkey|redacted"
+        return None
+
+    def get_clearkey_hex(self, slug):
+        return None
+
+
+class _EmptyMagma:
+    """Simula el toggle ``magma_enabled=false`` (categoría [17] vacía)."""
+
+    _channels_version = 0
+
+    def get_channels(self):
+        return {}
+
+    def get_stream_headers(self):
+        return ""
+
+
+class _RealMagmaStub:
+    """MAGMA real, pero sin red: sólo el catálogo y los headers."""
+
+    def __init__(self):
+        channels = _json("magma_channels.json")
+        self._channels_version = 1
+        self._channels = channels
+        from resources.lib.magma_resolver import MAGMA_STREAM_HEADERS
+        self._headers = MAGMA_STREAM_HEADERS
+
+    def get_channels(self):
+        return self._channels
+
+    def get_stream_headers(self):
+        return self._headers
+
+
+def _make_handler(monkeypatch, mappings, keyed_slugs=(), magma=None, disney=None):
+    http_server = _m("resources.lib.http_server")
+    http_server._clear_m3u_cache()
+    handler = object.__new__(http_server.FlowProxyHandler)
+    handler.headers = {"Host": "127.0.0.1:18080"}
+    handler.server = SimpleNamespace(server_port=18080)
+    handler.wfile = BytesIO()
+    handler.send_response = lambda status, *a, **k: None
+    handler.send_header = lambda key, value: None
+    handler.end_headers = lambda: None
+    handler._write_body = lambda data: handler.wfile.write(data) or True
+    handler.resolver = SimpleNamespace(
+        _slug_mappings=mappings,
+        _mappings_version=1,
+        local_logos_only=False,
+    )
+    handler.magma_resolver = magma if magma is not None else _RealMagmaStub()
+    monkeypatch.setattr(http_server, "get_default_vault", lambda: _VaultStub(keyed_slugs))
+    monkeypatch.setattr(
+        http_server.FlowProxyHandler,
+        "_disney_or_none",
+        classmethod(lambda cls: disney),
+    )
+    return handler
+
+
+def _serve(monkeypatch, mappings, keyed_slugs=(), magma=None, disney=None):
+    handler = _make_handler(monkeypatch, mappings, keyed_slugs, magma, disney)
+    handler._serve_m3u()
+    return handler.wfile.getvalue().decode("utf-8")
+
+
+def _entries(text):
+    """Agrupa el M3U en bloques EXTINF + KODIPROP + URL."""
+    entries, current = [], []
+    for line in text.splitlines():
+        if line.startswith("#EXTINF:"):
+            if current:
+                entries.append(current)
+            current = [line]
+        elif current:
+            current.append(line)
+    if current:
+        entries.append(current)
+    return entries
+
+
+# ── Catálogo de datos (sin imports de módulos bajo test) ───────────────────
+
+def test_catalog_flow_has_360_unique_channels():
+    mappings = _json("slug_mappings.json")
+    flow = [k for k in mappings if not k.startswith("clear:")]
+    assert len(flow) == 360
+    assert len(set(flow)) == 360
+
+
+def test_catalog_magma_has_51_channels():
+    channels = _json("magma_channels.json")
+    assert len(channels) == 51
+    assert all(meta.get("enabled", True) for meta in channels.values())
+    assert all(str(meta.get("lava_id", "")).strip() for meta in channels.values())
+
+
+def test_catalog_flow_and_magma_total_411_without_collisions():
+    flow = {k for k in _json("slug_mappings.json") if not k.startswith("clear:")}
+    magma = set(_json("magma_channels.json"))
+    assert not (flow & magma)
+    assert len(flow | magma) == 411
+
+
+def test_catalog_has_exactly_six_60fps_channels():
+    mappings = _json("slug_mappings.json")
+    fps = sorted(k for k in mappings if "60fps" in k)
+    assert len(fps) == 6
+    assert "cazetv-live-1-60fps" in fps
+    assert "dsports-60fps" in fps
+
+
+def test_catalog_has_nine_mexico_channels():
+    mappings = _json("slug_mappings.json")
+    mex = [
+        k for k in mappings
+        if "mexico" in k or k in (
+            "tudn", "zona-tudn", "canal-5-mx", "canal-de-las-estrellas", "novelas-televisa",
+        )
+    ]
+    assert len(mex) == 9
+
+
+def test_catalog_novelas_televisa_is_hls():
+    meta = _json("slug_mappings.json")["novelas-televisa"]
+    assert meta["manifest_type"] == "hls"
+    assert meta["direct_url"].startswith("https://")
+
+
+def test_catalog_direct_urls_never_use_plain_http():
+    mappings = _json("slug_mappings.json")
+    direct = [v["direct_url"] for v in mappings.values() if isinstance(v, dict) and v.get("direct_url")]
+    assert len(direct) >= 14
+    assert all(url.startswith("https://") for url in direct)
+
+
+def test_epg_ids_contains_382_legacy_entries():
+    epg_ids = _json("epg_ids.json")
+    assert len(epg_ids) == 382
+    assert epg_ids["garagetv"] == "El Garage Tv.ar"
+    assert epg_ids["clear:9-nordeste"] == "9-nordeste.local"
+
+
+# ── M3U generado ───────────────────────────────────────────────────────────
+
+def test_serve_m3u_emits_411_unique_entries(monkeypatch):
+    mappings = _json("slug_mappings.json")
+    text = _serve(monkeypatch, mappings)
+    entries = _entries(text)
+    assert len(entries) == 411
+    urls = [entry[-1] for entry in entries]
+    assert len(urls) == 411
+    assert len(set(urls)) == 411
+
+
+def test_serve_m3u_magma_disabled_leaves_360_channels(monkeypatch):
+    mappings = _json("slug_mappings.json")
+    text = _serve(monkeypatch, mappings, magma=_EmptyMagma())
+    extinf = [line for line in text.splitlines() if line.startswith("#EXTINF:")]
+    assert len(extinf) == 360
+    assert 'group-title="[17] MAGMA"' not in text
+
+
+def test_serve_m3u_every_entry_has_group_title(monkeypatch):
+    text = _serve(monkeypatch, _json("slug_mappings.json"))
+    extinf = [line for line in text.splitlines() if line.startswith("#EXTINF:")]
+    assert len(extinf) == 411
+    assert all('group-title="' in line for line in extinf)
+    assert sum('group-title="[17] MAGMA"' in line for line in extinf) == 51
+
+
+def test_serve_m3u_emits_magma_hls_entries(monkeypatch):
+    text = _serve(monkeypatch, _json("slug_mappings.json"))
+    magma_entries = [e for e in _entries(text) if 'group-title="[17] MAGMA"' in e[0]]
+    assert len(magma_entries) == 51
+    for entry in magma_entries:
+        assert "#KODIPROP:inputstream.adaptive.manifest_type=hls" in entry
+        assert any(line.startswith("#KODIPROP:inputstream.adaptive.stream_headers=") for line in entry)
+        assert "/kodi/magma/" in entry[-1]
+
+
+def test_serve_m3u_emits_60fps_and_mexico_entries(monkeypatch):
+    mappings = _json("slug_mappings.json")
+    text = _serve(monkeypatch, mappings)
+    by_id = {e[0].split('tvg-id="')[1].split('"')[0]: e for e in _entries(text)}
+    for slug in ("cazetv-live-1-60fps", "dsports-60fps", "fox-sports-mexico", "tudn", "canal-5-mx"):
+        tvg_id = mappings[slug].get("tvg_id") or _json("epg_ids.json").get(slug) or slug
+        assert tvg_id in by_id, slug
+    assert "#KODIPROP:inputstream.adaptive.manifest_type=mpd" in by_id[
+        mappings["dsports-60fps"]["tvg_id"]
+    ]
+
+
+def test_serve_m3u_novelas_entry_is_hls(monkeypatch):
+    mappings = _json("slug_mappings.json")
+    text = _serve(monkeypatch, mappings)
+    tvg_id = mappings["novelas-televisa"]["tvg_id"]
+    entry = next(e for e in _entries(text) if f'tvg-id="{tvg_id}"' in e[0])
+    assert "#KODIPROP:inputstream.adaptive.manifest_type=hls" in entry
+    assert mappings["novelas-televisa"]["direct_url"] in entry
+
+
+def test_serve_m3u_uses_legacy_epg_ids_and_slug_fallback(monkeypatch):
+    mappings = {
+        "america-tv": {"canonical_name": "América TV"},
+        "garagetv": {"canonical_name": "Garagetv", "tvg_logo": "https://example.invalid/garagetv.png"},
+        "canal-sin-epg": {"canonical_name": "Canal Sin EPG"},
+    }
+    text = _serve(monkeypatch, mappings, keyed_slugs=("america-tv",), magma=_EmptyMagma())
+    assert 'tvg-id="AmericaTV.ar" tvg-name="América TV"' in text
+    assert 'tvg-id="El Garage Tv.ar" tvg-name="Garagetv"' in text
+    assert 'tvg-id="canal-sin-epg" tvg-name="Canal Sin EPG"' in text
+    assert 'tvg-logo="http://127.0.0.1:18080/logo/garagetv"' in text
+
+
+def test_serve_m3u_keyed_channel_gets_five_kodiprops(monkeypatch):
+    mappings = {"america-tv": {"canonical_name": "América TV"}}
+    text = _serve(monkeypatch, mappings, keyed_slugs=("america-tv",), magma=_EmptyMagma())
+    entry = _entries(text)[0]
+    assert sum(line.startswith("#KODIPROP:") for line in entry) == 5
+    assert "#KODIPROP:inputstream=inputstream.adaptive" in entry
+    assert "#KODIPROP:inputstream.adaptive.manifest_type=mpd" in entry
+    assert "#KODIPROP:inputstream.adaptive.drm_legacy=org.w3.clearkey|redacted" in entry
+
+
+def test_serve_m3u_headers_use_origin_without_trailing_slash(monkeypatch):
+    mappings = {"america-tv": {"canonical_name": "América TV"}}
+    text = _serve(monkeypatch, mappings, magma=_EmptyMagma())
+    assert "Origin=https%3A//portal.app.flow.com.ar&" in text
+    assert "Origin=https%3A//portal.app.flow.com.ar/&" not in text
+    assert "Referer=https%3A//portal.app.flow.com.ar/" in text
+
+
+# ── JWT / TTL / reloj ──────────────────────────────────────────────────────
+
+def test_extract_exp_reads_jwt_payload_without_validating_signature():
+    flow_proxy = _m("resources.lib.flow_proxy")
+    exp = int(time.time()) + 1800
+    assert flow_proxy.FlowProxyResolver.extract_exp(_jwt_location(exp)) == exp
+
+
+def test_extract_exp_returns_none_without_token():
+    flow_proxy = _m("resources.lib.flow_proxy")
+    assert flow_proxy.FlowProxyResolver.extract_exp("https://cdn.example.invalid/live/a.mpd") is None
+
+
+def test_effective_ttl_applies_180_second_safety_margin():
+    flow_proxy = _m("resources.lib.flow_proxy")
+    resolver = flow_proxy.FlowProxyResolver(cache_ttl_seconds=3600.0)
+    exp = int(time.time()) + 1800
+    ttl = resolver.effective_ttl(_jwt_location(exp))
+    assert ttl is not None
+    assert 1600 <= ttl <= 1620  # 1800 - 180 = 1620
+
+
+def test_effective_ttl_rejects_expired_token():
+    flow_proxy = _m("resources.lib.flow_proxy")
+    resolver = flow_proxy.FlowProxyResolver()
+    exp = int(time.time()) - 100
+    assert resolver.effective_ttl(_jwt_location(exp)) is None
+
+
+def test_effective_ttl_accepts_explicit_wall_now_from_cdn_date():
+    flow_proxy = _m("resources.lib.flow_proxy")
+    resolver = flow_proxy.FlowProxyResolver(cache_ttl_seconds=3600.0)
+    exp = int(time.time()) - 10_000
+    assert resolver.effective_ttl(_jwt_location(exp)) is None
+    cdn_now = exp - 1800
+    ttl = resolver.effective_ttl(_jwt_location(exp), wall_now=cdn_now)
+    assert ttl is not None
+    assert 1600 <= ttl <= 1620
+
+
+def test_cdn_date_header_is_parsed_to_epoch():
+    import email.utils
+    flow_proxy = _m("resources.lib.flow_proxy")
+    epoch = 1_800_000_000
+    headers = {"Date": email.utils.formatdate(epoch, usegmt=True)}
+    assert flow_proxy._cdn_now_from_headers(headers) == pytest.approx(float(epoch), abs=2.0)
+
+
+def test_cdn_date_header_invalid_returns_none():
+    flow_proxy = _m("resources.lib.flow_proxy")
+    assert flow_proxy._cdn_now_from_headers({"Date": "fecha-invalida"}) is None
+    assert flow_proxy._cdn_now_from_headers(None) is None
+
+
+def test_clock_before_2023_is_treated_as_extreme_skew():
+    flow_proxy = _m("resources.lib.flow_proxy")
+    resolver = flow_proxy.FlowProxyResolver()
+    location = _jwt_location(1_650_000_000)
+    assert resolver._extreme_clock_skew(location, local_now=1_500_000_000.0) is True
+
+
+def test_recently_expired_token_is_not_extreme_skew():
+    flow_proxy = _m("resources.lib.flow_proxy")
+    resolver = flow_proxy.FlowProxyResolver()
+    now = 1_800_000_000.0
+    location = _jwt_location(int(now) - 300)
+    assert resolver._extreme_clock_skew(location, local_now=now) is False
+
+
+def test_direct_url_resolution_never_touches_http_pool(monkeypatch):
+    flow_proxy = _m("resources.lib.flow_proxy")
+    resolver = flow_proxy.FlowProxyResolver()
+    url = "https://televisa.example.invalid/live/3000.m3u8"
+    resolver._slug_mappings = {"canal-directo": {"canonical_name": "Directo", "direct_url": url}}
+
+    def _forbidden(*args, **kwargs):
+        raise AssertionError("direct_url no debe invocar HTTP")
+
+    monkeypatch.setattr(resolver._http_pool, "request", _forbidden)
+    assert resolver.resolve_stream("canal-directo") == url
+
+
+# ── Promoción FHD (_wl) gobernada por prefer_fhd_wl / perfil ────────────────
+
+def test_prefer_fhd_explicit_true_enables_wl_probe():
+    flow_proxy = _m("resources.lib.flow_proxy")
+    resolver = flow_proxy.FlowProxyResolver(prefer_fhd_wl=True)
+    assert resolver._should_probe_fhd_wl() is True
+
+
+def test_prefer_fhd_explicit_false_disables_wl_probe():
+    flow_proxy = _m("resources.lib.flow_proxy")
+    resolver = flow_proxy.FlowProxyResolver(prefer_fhd_wl=False)
+    assert resolver._should_probe_fhd_wl() is False
+
+
+def test_refresh_settings_honours_explicit_fhd_override(monkeypatch):
+    flow_proxy = _m("resources.lib.flow_proxy")
+    resolver = flow_proxy.FlowProxyResolver(prefer_fhd_wl=False)
+
+    class _Addon:
+        def getSetting(self, key):
+            return "true" if key == "prefer_fhd_wl" else ""
+
+    fake_xbmcaddon = SimpleNamespace(Addon=lambda _id: _Addon())
+    monkeypatch.setattr(flow_proxy, "xbmcaddon", fake_xbmcaddon)
+    resolver.refresh_settings()
+    assert resolver.prefer_fhd_wl is False  # el override explícito gana al setting
+
+
+def test_refresh_settings_reads_fhd_from_addon_when_auto():
+    flow_proxy = _m("resources.lib.flow_proxy")
+    resolver = flow_proxy.FlowProxyResolver()
+
+    class _Addon:
+        def getSetting(self, key):
+            return {
+                "prefer_fhd_wl": "true",
+                "local_logos_only": "false",
+                "cache_ttl_hours": "2",
+            }.get(key, "")
+
+    fake_xbmcaddon = SimpleNamespace(Addon=lambda _id: _Addon())
+    monkeypatch = pytest.MonkeyPatch.context()
+    with monkeypatch as mp:
+        mp.setattr(flow_proxy, "xbmcaddon", fake_xbmcaddon)
+        resolver.refresh_settings()
+        assert resolver.prefer_fhd_wl is True
+        assert resolver.cache_ttl == 7200.0
+
+
+def test_device_profile_auto_resolves_fhd_by_tier():
+    device_profile = _m("resources.lib.device_profile")
+    assert device_profile.resolve_bool_with_profile("auto", True) is True
+    assert device_profile.resolve_bool_with_profile("auto", False) is False
+    assert device_profile.resolve_bool_with_profile("true", False) is True
+    assert device_profile.resolve_bool_with_profile("false", True) is False
+    assert device_profile.get_device_profile(mode_override="high").prefer_fhd_wl_default is True
+    assert device_profile.get_device_profile(mode_override="light").prefer_fhd_wl_default is False
+
+
+def test_fhd_probe_caches_result_and_bounds_request(monkeypatch):
+    flow_proxy = _m("resources.lib.flow_proxy")
+    resolver = flow_proxy.FlowProxyResolver(prefer_fhd_wl=True)
+    calls = []
+    mpd = b'<MPD xmlns="urn:mpeg:dash:schema:mpd:2011"><Representation width="1920" height="1080"/></MPD>'
+
+    class _Pool:
+        def request(self, method, url, **kwargs):
+            calls.append((method, url, kwargs))
+            return SimpleNamespace(status=206, body=mpd, headers={})
+
+    monkeypatch.setattr(resolver, "_http_pool", _Pool())
+    url = "https://edge.example.invalid/tok_offline/live/x/SA_Live_dash_enc_wl/x.mpd"
+    assert resolver._probe_fhd_variant(url) is True
+    assert resolver._probe_fhd_variant(url) is True
+    assert len(calls) == 1  # segundo resultado servido desde caché LRU
+    assert calls[0][2]["max_bytes"] == flow_proxy.FlowProxyResolver.FHD_PROBE_MAX_BYTES

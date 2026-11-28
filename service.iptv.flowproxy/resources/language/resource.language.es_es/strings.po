@@ -1,0 +1,301 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: service.iptv.flowproxy 2.0.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-28 00:00+0000\n"
+"PO-Revision-Date: 2026-11-28 00:00+0000\n"
+"Last-Translator: Flow IPTV Universal\n"
+"Language-Team: Spanish (Spain)\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: es_ES\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "#32000"
+msgid "General & Network"
+msgstr "General y Red"
+
+msgctxt "#32001"
+msgid "Channels & Quality"
+msgstr "Canales y Calidad"
+
+msgctxt "#32002"
+msgid "Vault, Credentials & EPG"
+msgstr "Bóveda, Credenciales y EPG"
+
+msgctxt "#32003"
+msgid "Disney+ & ESPN"
+msgstr "Disney+ y ESPN"
+
+msgctxt "#32004"
+msgid "PVR & Advanced"
+msgstr "PVR y Avanzado"
+
+msgctxt "#32010"
+msgid "Preferred local HTTP port"
+msgstr "Puerto HTTP local preferido"
+
+msgctxt "#32011"
+msgid "Device performance profile"
+msgstr "Perfil de rendimiento del dispositivo"
+
+msgctxt "#32012"
+msgid "Auto (Detect hardware)"
+msgstr "Automático (Detectar hardware)"
+
+msgctxt "#32013"
+msgid "Light / 1 GB Stick"
+msgstr "Ligero / Stick 1 GB"
+
+msgctxt "#32014"
+msgid "Balanced / 2-4 GB Android TV"
+msgstr "Equilibrado / Android TV 2-4 GB"
+
+msgctxt "#32015"
+msgid "High Performance / PC"
+msgstr "Alto Rendimiento / PC"
+
+msgctxt "#32016"
+msgid "Show direct Live TV in add-on menu"
+msgstr "Mostrar TV en Vivo directa en el menú del add-on"
+
+msgctxt "#32020"
+msgid "Enable [17] MAGMA category (51 HLS channels)"
+msgstr "Habilitar categoría [17] MAGMA (51 canales HLS)"
+
+msgctxt "#32021"
+msgid "Preferred quality for Flow channels"
+msgstr "Calidad preferida en canales Flow"
+
+msgctxt "#32022"
+msgid "Auto by profile"
+msgstr "Automático según perfil"
+
+msgctxt "#32023"
+msgid "Prefer Full HD (1080p)"
+msgstr "Preferir Full HD (1080p)"
+
+msgctxt "#32024"
+msgid "Standard HD (720p)"
+msgstr "Estándar HD (720p)"
+
+msgctxt "#32025"
+msgid "Logo loading mode"
+msgstr "Modo de carga de logos"
+
+msgctxt "#32026"
+msgid "Cached local logos only (offline)"
+msgstr "Solo logos locales en caché (sin red)"
+
+msgctxt "#32027"
+msgid "Download missing HTTPS logos"
+msgstr "Descargar logos HTTPS faltantes"
+
+msgctxt "#32028"
+msgid "Flow token cache TTL (hours)"
+msgstr "Vida útil de caché de semillas Flow (horas)"
+
+msgctxt "#32030"
+msgid "ClearKey vault local path or HTTPS URL (flow_keys_vault.json)"
+msgstr "Ruta o URL HTTPS de bóveda ClearKey (flow_keys_vault.json)"
+
+msgctxt "#32031"
+msgid "Optional Flow credentials path or HTTPS URL (flow_credentials.json)"
+msgstr "Ruta o URL HTTPS opcional de credenciales Flow (flow_credentials.json)"
+
+msgctxt "#32032"
+msgid "Enable official Flow XMLTV EPG guide"
+msgstr "Habilitar guía de programación EPG oficial de Flow"
+
+msgctxt "#32033"
+msgid "Custom official Flow EPG local path or HTTPS URL"
+msgstr "Ruta o URL HTTPS personalizada de EPG oficial Flow"
+
+msgctxt "#32040"
+msgid "Enable [18] DISNEY+ / ESPN and [19] DISNEY+ EVENTS"
+msgstr "Habilitar [18] DISNEY+ / ESPN y [19] DISNEY+ EVENTOS"
+
+msgctxt "#32041"
+msgid "Disney+ session mode (multi-device coordination)"
+msgstr "Modo de sesión Disney+ (coordinación multi-equipo)"
+
+msgctxt "#32042"
+msgid "Single writer (refreshes session on this device)"
+msgstr "Escritor único (renueva sesión en este equipo)"
+
+msgctxt "#32043"
+msgid "Snapshot reader (never rotates refresh_token)"
+msgstr "Lector de snapshot (no rota refresh_token)"
+
+msgctxt "#32044"
+msgid "Disney+ session/snapshot path or HTTPS URL (disney_session.json)"
+msgstr "Ruta o URL HTTPS de sesión/snapshot Disney+ (disney_session.json)"
+
+msgctxt "#32045"
+msgid "Maximum Disney+ / ESPN resolution"
+msgstr "Resolución máxima en Disney+ / ESPN"
+
+msgctxt "#32046"
+msgid "HD (720p)"
+msgstr "HD (720p)"
+
+msgctxt "#32047"
+msgid "Full HD (1080p)"
+msgstr "Full HD (1080p)"
+
+msgctxt "#32048"
+msgid "Idle Disney+ catalog refresh interval (min)"
+msgstr "Intervalo de refresco de catálogo Disney+ en reposo (min)"
+
+msgctxt "#32049"
+msgid "Disney+ refresh during continuous playback (sec)"
+msgstr "Refresco Disney+ durante reproducción continua (seg)"
+
+msgctxt "#32050"
+msgid "Auto-configure 'Flow IPTV' instance in PVR IPTV Simple"
+msgstr "Configurar instancia 'Flow IPTV' en PVR IPTV Simple"
+
+msgctxt "#32051"
+msgid "PVR playlist auto-refresh when Disney+ is active (min)"
+msgstr "Auto-refresco de lista PVR con Disney+ activo (min)"
+
+msgctxt "#32052"
+msgid "Wait for legacy selector at startup (advanced)"
+msgstr "Esperar selector legado al iniciar (avanzado)"
+
+msgctxt "#32100"
+msgid "Live TV (All channels)"
+msgstr "TV en Vivo (Todos los canales)"
+
+msgctxt "#32101"
+msgid "Live TV by Categories"
+msgstr "TV en Vivo por Categorías"
+
+msgctxt "#32102"
+msgid "Search Live Channel"
+msgstr "Buscar Canal en Vivo"
+
+msgctxt "#32103"
+msgid "Channels [17] MAGMA"
+msgstr "Canales [17] MAGMA"
+
+msgctxt "#32104"
+msgid "Disney+ / ESPN & Live Events"
+msgstr "Disney+ / ESPN y Eventos en Vivo"
+
+msgctxt "#32105"
+msgid "Guided Setup Wizard"
+msgstr "Asistente de Configuración Guiada"
+
+msgctxt "#32106"
+msgid "System Status & Diagnostics"
+msgstr "Estado y Diagnóstico del Sistema"
+
+msgctxt "#32107"
+msgid "Sync Catalog, Vault & EPG (/sync)"
+msgstr "Sincronizar Catálogo, Bóveda y EPG (/sync)"
+
+msgctxt "#32108"
+msgid "Open Add-on Settings"
+msgstr "Abrir Ajustes del Add-on"
+
+msgctxt "#32110"
+msgid "View Full Status Summary"
+msgstr "Ver Resumen Completo de Estado"
+
+msgctxt "#32111"
+msgid "Configure / Re-apply 'Flow IPTV' PVR Instance"
+msgstr "Configurar /Re-aplicar Instancia PVR 'Flow IPTV'"
+
+msgctxt "#32112"
+msgid "Safely Reload PVR IPTV Simple"
+msgstr "Recargar PVR IPTV Simple de Forma Segura"
+
+msgctxt "#32113"
+msgid "Clear In-Memory Caches"
+msgstr "Limpiar Cachés en Memoria"
+
+msgctxt "#32114"
+msgid "Import ClearKey Vault (File or HTTPS URL)"
+msgstr "Importar Bóveda ClearKey (Archivo o URL HTTPS)"
+
+msgctxt "#32115"
+msgid "Import Disney+ Session / Snapshot & Choose Role"
+msgstr "Importar Sesión / Snapshot Disney+ y Elegir Rol"
+
+msgctxt "#32116"
+msgid "Import Optional Flow Credentials"
+msgstr "Importar Credenciales Opcionales de Flow"
+
+msgctxt "#32117"
+msgid "Configure Official Flow EPG Source"
+msgstr "Configurar Fuente de Guía EPG Oficial Flow"
+
+msgctxt "#32118"
+msgid "Run Full Express Setup"
+msgstr "Ejecutar Configuración Rápida Completa"
+
+msgctxt "#32120"
+msgid "Local service unavailable"
+msgstr "Servicio local no disponible"
+
+msgctxt "#32121"
+msgid "Synchronization completed"
+msgstr "Sincronización completada"
+
+msgctxt "#32122"
+msgid "Import completed successfully"
+msgstr "Importación completada correctamente"
+
+msgctxt "#32123"
+msgid "Error validating file or URL"
+msgstr "Error validando archivo o URL"
+
+msgctxt "#32124"
+msgid "Disallowed external EPG source (use official Flow guide)"
+msgstr "Fuente EPG externa no permitida (use guía oficial Flow)"
+
+msgctxt "#32125"
+msgid "Enter search query"
+msgstr "Ingrese término de búsqueda"
+
+msgctxt "#32126"
+msgid "No results found"
+msgstr "Sin resultados para la búsqueda"
+
+msgctxt "#32127"
+msgid "Select asset source"
+msgstr "Seleccione origen del activo"
+
+msgctxt "#32128"
+msgid "Local file"
+msgstr "Archivo local"
+
+msgctxt "#32129"
+msgid "HTTPS URL"
+msgstr "URL HTTPS"
+
+msgctxt "#32130"
+msgid "Skip this step"
+msgstr "Omitir este paso"
+
+msgctxt "#32131"
+msgid "Playback active: stop video before reloading PVR"
+msgstr "Reproducción activa: detenga el video antes de recargar PVR"
+
+msgctxt "#32132"
+msgid "PVR instance updated"
+msgstr "Instancia PVR actualizada"
+
+msgctxt "#32133"
+msgid "Caches cleared"
+msgstr "Cachés limpiadas"
+
+msgctxt "#32134"
+msgid "No pending PVR changes"
+msgstr "Sin cambios pendientes en PVR"
+
+msgctxt "#32135"
+msgid "Flow IPTV Universal"
+msgstr "Flow IPTV Universal"
