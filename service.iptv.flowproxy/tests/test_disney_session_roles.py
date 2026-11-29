@@ -484,6 +484,7 @@ def test_snapshot_reader_reloads_new_generation_from_file(tmp_path):
     first = manager.get_access_token_snapshot()
     assert first.token == ACCESS_V1
     _write_session(path, exp=NOW + 7200, token=ACCESS_V2, generation=2, coordinator_managed=True)
+    os.utime(path, (path.stat().st_atime + 2, path.stat().st_mtime + 2))
     second = manager.get_access_token_snapshot()
     assert second is not None
     assert second.token == ACCESS_V2
@@ -503,6 +504,7 @@ def test_snapshot_reader_reloads_from_source_path(tmp_path):
     )
     assert manager.get_access_token_snapshot().token == ACCESS_V1
     _write_session(source, exp=NOW + 7200, token=ACCESS_V2, generation=6, coordinator_managed=True)
+    os.utime(source, (source.stat().st_atime + 2, source.stat().st_mtime + 2))
     assert manager.get_access_token_snapshot().token == ACCESS_V2
 
 

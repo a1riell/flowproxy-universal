@@ -306,7 +306,7 @@ class DisneySessionManager:
 
         self._session: Optional[Dict[str, Any]] = None
         self._snapshot: Optional[AccessTokenSnapshot] = None
-        self._stat_sig: Optional[Tuple[int, int]] = None
+        self._stat_sig: Optional[Tuple[int, int, int]] = None
         self._token_generation = 1
         self._session_epoch = 1
         self._clock_offset = 0.0
@@ -409,7 +409,7 @@ class DisneySessionManager:
             if not self._is_refreshing:
                 self.state = AuthState.UNCONFIGURED
             return
-        sig = (st.st_mtime_ns, st.st_size)
+        sig = (st.st_mtime_ns, st.st_size, st.st_ino)
         if sig == self._stat_sig and self._session is not None:
             return
         data = self._read_json(path)
@@ -616,7 +616,7 @@ class DisneySessionManager:
                     snap = self._apply_session_locked(disk)
                     try:
                         st = dest.stat()
-                        self._stat_sig = (st.st_mtime_ns, st.st_size)
+                        self._stat_sig = (st.st_mtime_ns, st.st_size, st.st_ino)
                     except OSError:
                         pass
                     if snap is not None:
@@ -653,7 +653,7 @@ class DisneySessionManager:
                 snap = self._apply_session_locked(payload)
                 try:
                     st = dest.stat()
-                    self._stat_sig = (st.st_mtime_ns, st.st_size)
+                    self._stat_sig = (st.st_mtime_ns, st.st_size, st.st_ino)
                 except OSError:
                     pass
             if snap is None:
