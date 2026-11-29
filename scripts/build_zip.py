@@ -150,7 +150,7 @@ def _check_settings_xml(zf: zipfile.ZipFile, name: str, errors: list[str]) -> No
                 child_text = str(child.text or "").strip() if child is not None else ""
                 if attr_default or child_text:
                     errors.append(
-                        f"Non‑empty default for secret setting '{sid}' in settings.xml"
+                        f"Non-empty default for secret setting '{sid}' in settings.xml"
                     )
     except ET.ParseError as exc:
         errors.append(f"settings.xml XML parse error: {exc}")
@@ -166,7 +166,7 @@ def _scan_text_content(content: str, name: str, errors: list[str]) -> None:
     if COMMENT_CLEARKEY_RE.search(content):
         errors.append(f"Comment with ClearKey found in {name}")
     if FIXED_PATH_RE.search(content):
-        errors.append(f"Hard‑coded device path found in {name}")
+        errors.append(f"Hard-coded device path found in {name}")
     # Forbidden providers (word-boundary regex)
     m_prov = FORBIDDEN_PROVIDERS_RE.search(content)
     if m_prov:
@@ -203,7 +203,7 @@ def validate_zip(zip_path: Path) -> list[str]:
                     txt = zf.read(name).decode("utf-8", errors="replace")
                     _scan_text_content(txt, name, errors)
                 except Exception:
-                    # Binary or unreadable – ignore for text checks
+                    # Binary or unreadable - ignore for text checks
                     pass
     return errors
 
@@ -220,7 +220,7 @@ def main() -> int:
     print(f"Files packaged: {len(items)}")
     print(f"Uncompressed size: {total_uncompressed:,} bytes")
     print(f"ZIP size: {zip_size:,} bytes")
-    print(f"SHA‑256: {sha256}")
+    print(f"SHA-256: {sha256}")
     if errors:
         print("STATUS: ERROR", file=sys.stderr)
         for err in errors:
