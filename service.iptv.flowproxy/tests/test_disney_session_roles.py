@@ -351,6 +351,19 @@ def test_lock_does_not_break_lock_owned_by_live_pid(tmp_path, monkeypatch):
     assert lock_path.read_text(encoding="utf-8") == original
 
 
+def test_pid_alive_never_calls_os_kill_on_windows_or_self(monkeypatch):
+    sm = _session_mod()
+    called = []
+    monkeypatch.setattr(os, "kill", lambda pid, sig: called.append((pid, sig)))
+    assert sm.InterProcessFileLock._pid_alive(os.getpid()) is True
+    assert sm.InterProcessFileLock._pid_alive(0) is False
+    assert sm.InterProcessFileLock._pid_alive(-5) is False
+    assert called == []
+    monkeypatch.setattr(os, "name", "nt")
+    assert sm.InterProcessFileLock._pid_alive(99999999) in (True, False)
+    assert called == []
+
+
 def test_atomic_0600_persistence_and_no_token_leaks(tmp_path, monkeypatch, caplog):
     sm = _session_mod()
     path = tmp_path / "disney_session.json"

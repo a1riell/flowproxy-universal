@@ -134,6 +134,27 @@ class InterProcessFileLock:
     def _pid_alive(pid: int) -> bool:
         if pid <= 0:
             return False
+        if pid == os.getpid():
+            return True
+        if os.name == "nt":
+            # En Windows os.kill(pid, 0) envía CTRL_C_EVENT (0) a la consola;
+            # consultar OpenProcess + GetExitCodeProcess sin señales.
+            try:
+                import ctypes
+
+                kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+                handle = kernel32.OpenProcess(0x1000, False, int(pid))
+                if not handle:
+                    return int(ctypes.GetLastError()) == 5  # type: ignore[attr-defined]
+                try:
+                    exit_code = ctypes.c_ulong(0)
+                    if kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+                        return int(exit_code.value) == 259  # STILL_ACTIVE
+                    return True
+                finally:
+                    kernel32.CloseHandle(handle)
+            except Exception:
+                return True
         try:
             os.kill(pid, 0)
             return True
@@ -181,10 +202,13 @@ class InterProcessFileLock:
         stale_after = max(self.timeout_seconds * 3.0, 30.0)
         while True:
             try:
-                self._fd = os.open(
+                fd = os.open(
                     str(self.lock_path), os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600
                 )
-                os.write(self._fd, f"{os.getpid()}:{self._nonce}:{time.time()}\n".encode())
+                try:
+                    os.write(fd, f"{os.getpid()}:{self._nonce}:{time.time()}\n".encode())
+                finally:
+                    os.close(fd)
                 return
             except FileExistsError:
                 self._maybe_break_stale(stale_after)
