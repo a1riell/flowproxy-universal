@@ -10,12 +10,11 @@ from contextlib import contextmanager
 import json
 from pathlib import Path
 import re
+import ssl
 import threading
 import time
-from typing import Any, Dict, Optional, Tuple
-import urllib.error
+from typing import Any, Callable, Dict, Optional, Tuple
 import urllib.parse
-import urllib.request
 
 from .utils import (
     HttpKeepAlivePool,
@@ -42,18 +41,20 @@ MAGMA_BLOCKED_MARKERS = ("/videos/magma_playstore", "/videos/magma_expired")
 MAGMA_ALLOWED_HOSTS = ("tvcluboficial.com", "m3uts.xyz")
 
 _URI_ATTR_RE = re.compile(r'URI="([^"]+)"')
+_BLOCKED_MARKER_RE = re.compile(
+    "|".join(re.escape(marker) for marker in MAGMA_BLOCKED_MARKERS),
+    re.IGNORECASE,
+)
+_RANGE_HEADER_RE = re.compile(r"^bytes=\d*-\d*$")
 _DEFAULT_CHANNELS_PATH = Path(__file__).resolve().parent / "magma_channels.json"
 
 
 class MagmaUnavailableError(RuntimeError):
     """Canal Magma sin stream válido en origen (expirado, bloqueado o vacío)."""
 
-
-class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Desactiva redirects automáticos en urllib para validar cada salto."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D401
-        return None
+    def __init__(self, message: str = "", status_code: Optional[int] = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
 
 
 def is_allowed_magma_segment_url(url: str) -> bool:
@@ -86,8 +87,7 @@ def get_request_headers_dict() -> Dict[str, str]:
 
 
 def _has_blocked_marker(text: str) -> bool:
-    lowered = text.lower()
-    return any(marker in lowered for marker in MAGMA_BLOCKED_MARKERS)
+    return bool(_BLOCKED_MARKER_RE.search(text))
 
 
 class MagmaResolver:
@@ -105,19 +105,37 @@ class MagmaResolver:
         self.cache_ttl = float(cache_ttl_seconds)
         self.request_timeout = float(request_timeout)
         self._channels: Dict[str, Dict[str, Any]] = {}
+        self._enabled_channels: Dict[str, Dict[str, Any]] = {}
         self._channels_version = 1
         self._url_cache: "OrderedDict[str, Tuple[str, float]]" = OrderedDict()
         self._cache_lock = threading.Lock()
         self._inflight_locks: Dict[str, list] = {}
         self._inflight_guard = threading.Lock()
+        self._segment_pool: Optional[HttpKeepAlivePool] = None
+        self._owns_segment_pool = False
         if http_pool is None:
             self._http_pool = HttpKeepAlivePool(
-                max_hosts=4, max_per_host=2, idle_ttl=25.0, default_max_redirects=0
+                ssl_context=create_verified_ssl_context(),
+                max_hosts=4,
+                max_per_host=4,
+                idle_ttl=25.0,
+                default_max_redirects=0,
             )
             self._owns_pool = True
         else:
             self._http_pool = http_pool
             self._owns_pool = False
+            if isinstance(http_pool, HttpKeepAlivePool):
+                pool_ssl = getattr(http_pool, "ssl_context", None)
+                if pool_ssl is None or getattr(pool_ssl, "verify_mode", ssl.CERT_NONE) == ssl.CERT_NONE:
+                    self._segment_pool = HttpKeepAlivePool(
+                        ssl_context=create_verified_ssl_context(),
+                        max_hosts=4,
+                        max_per_host=4,
+                        idle_ttl=25.0,
+                        default_max_redirects=0,
+                    )
+                    self._owns_segment_pool = True
         self.load_channels()
 
     def load_channels(self) -> int:
@@ -135,6 +153,11 @@ class MagmaResolver:
         except (OSError, ValueError) as exc:
             log_warn(f"No se pudo cargar magma_channels.json: {exc}")
         self._channels = data
+        self._enabled_channels = {
+            slug: meta
+            for slug, meta in data.items()
+            if bool(meta.get("enabled", True)) and str(meta.get("lava_id") or "").strip()
+        }
         self._channels_version += 1
         return len(data)
 
@@ -163,11 +186,7 @@ class MagmaResolver:
         """Devuelve los canales habilitados con lava_id válido."""
         if not self.enabled:
             return {}
-        return {
-            slug: meta
-            for slug, meta in self._channels.items()
-            if bool(meta.get("enabled", True)) and str(meta.get("lava_id") or "").strip()
-        }
+        return self._enabled_channels
 
     def get_logo_url(self, slug: str) -> Optional[str]:
         meta = self.get_channels().get(slug)
@@ -213,8 +232,8 @@ class MagmaResolver:
             del self._url_cache[lava_id]
             return None
 
-    def resolve_stream(self, slug: str) -> str:
-        """Obtiene la URL HLS firmada (caché 45 s) para un slug Magma."""
+    def _resolve_stream_with_cache_info(self, slug: str) -> Tuple[str, bool]:
+        """Resuelve la URL firmada e indica si provino de caché."""
         if not self.enabled:
             raise RuntimeError("Magma deshabilitado")
         meta = self.get_channels().get(slug)
@@ -224,12 +243,12 @@ class MagmaResolver:
 
         hit = self._cache_get(lava_id)
         if hit is not None:
-            return hit
+            return hit, True
 
         with self._lava_lock(lava_id):
             hit = self._cache_get(lava_id)
             if hit is not None:
-                return hit
+                return hit, True
 
             resp = self._http_pool.request(
                 "POST",
@@ -260,154 +279,213 @@ class MagmaResolver:
                 self._url_cache.move_to_end(lava_id)
                 while len(self._url_cache) > MAGMA_CACHE_MAX_ENTRIES:
                     self._url_cache.popitem(last=False)
-            return signed_url
+            return signed_url, False
+
+    def resolve_stream(self, slug: str) -> str:
+        """Obtiene la URL HLS firmada (caché 45 s) para un slug Magma."""
+        signed_url, _ = self._resolve_stream_with_cache_info(slug)
+        return signed_url
 
     def fetch_playlist(self, slug: str, segment_proxy_prefix: str = "") -> str:
         """Descarga, valida y reescribe el M3U8 de un canal Magma."""
-        signed_url = self.resolve_stream(slug)
-        current_url = signed_url
         req_headers = get_request_headers_dict()
-        resp = None
+        slug_suffix = f"&s={urllib.parse.quote(slug, safe='')}"
 
-        for hop in range(3):
-            if _has_blocked_marker(current_url) or not is_allowed_magma_segment_url(current_url):
-                self.evict_cache(slug)
-                log_warn(f"URL Magma bloqueada o fuera de allowlist para {slug}")
-                raise MagmaUnavailableError(f"Stream Magma no disponible para {slug}")
-            try:
-                resp = self._http_pool.request(
-                    "GET",
-                    current_url,
-                    headers=req_headers,
-                    timeout=self.request_timeout,
-                    max_bytes=MAGMA_MAX_PLAYLIST_BYTES,
-                    follow_redirects=False,
-                )
-            except Exception as exc:
-                self.evict_cache(slug)
-                log_warn(f"Error descargando playlist Magma para {slug}: {type(exc).__name__}")
-                raise MagmaUnavailableError(f"Error descargando playlist Magma para {slug}") from exc
-
-            if resp.status in (301, 302, 303, 307, 308):
-                loc = str((resp.headers or {}).get("Location") or "").strip()
-                if not loc or hop >= 2:
-                    self.evict_cache(slug)
-                    log_warn(f"Redirect Magma inválido para {slug} (HTTP {resp.status})")
-                    raise MagmaUnavailableError(f"Redirect Magma inválido para {slug}")
-                current_url = urllib.parse.urljoin(current_url, loc)
-                continue
-            break
-
-        if resp is None or resp.status != 200:
-            status = resp.status if resp is not None else 0
-            self.evict_cache(slug)
-            log_warn(f"Playlist Magma HTTP {status} para {slug}")
-            raise MagmaUnavailableError(f"Playlist Magma HTTP {status} para {slug}")
-
-        body_text = (resp.body or b"").decode("utf-8", errors="replace")
-        if not body_text.strip() or "#EXTM3U" not in body_text:
-            self.evict_cache(slug)
-            log_warn(f"Playlist Magma vacía o sin #EXTM3U para {slug}")
-            raise MagmaUnavailableError(f"Playlist Magma inválida para {slug}")
-
-        if _has_blocked_marker(body_text):
-            self.evict_cache(slug)
-            log_warn(f"Playlist Magma bloqueada/expirada en origen para {slug}")
-            raise MagmaUnavailableError(f"Canal Magma no disponible en origen para {slug}")
-
-        out_lines = []
-        media_count = 0
-        for raw_line in body_text.splitlines():
-            stripped = raw_line.strip()
-            if not stripped:
-                out_lines.append(raw_line)
-                continue
-            if stripped.startswith("#"):
-                if segment_proxy_prefix and (
-                    stripped.startswith("#EXT-X-KEY:") or stripped.startswith("#EXT-X-MAP:")
-                ):
-                    def _rewrite_uri(match: re.Match) -> str:
-                        abs_uri = urllib.parse.urljoin(current_url, match.group(1))
-                        if _has_blocked_marker(abs_uri):
-                            raise MagmaUnavailableError(f"Recurso Magma bloqueado para {slug}")
-                        if is_allowed_magma_segment_url(abs_uri):
-                            proxied = f"{segment_proxy_prefix}{urllib.parse.quote(abs_uri, safe='')}"
-                            return f'URI="{proxied}"'
-                        return match.group(0)
-
-                    try:
-                        raw_line = _URI_ATTR_RE.sub(_rewrite_uri, raw_line)
-                    except MagmaUnavailableError:
-                        self.evict_cache(slug)
-                        log_warn(f"Recurso Magma bloqueado en tag HLS para {slug}")
-                        raise
-                out_lines.append(raw_line)
-                continue
-
-            media_count += 1
-            abs_url = urllib.parse.urljoin(current_url, stripped)
-            if _has_blocked_marker(abs_url):
-                self.evict_cache(slug)
-                log_warn(f"Segmento Magma bloqueado para {slug}")
-                raise MagmaUnavailableError(f"Canal Magma no disponible en origen para {slug}")
-            if not is_allowed_magma_segment_url(abs_url):
-                self.evict_cache(slug)
-                log_warn(f"Segmento Magma fuera de allowlist para {slug}")
-                raise MagmaUnavailableError(f"Segmento Magma no permitido para {slug}")
-            if segment_proxy_prefix:
-                out_lines.append(f"{segment_proxy_prefix}{urllib.parse.quote(abs_url, safe='')}")
+        for attempt in range(2):
+            if getattr(self.resolve_stream, "__func__", None) is MagmaResolver.resolve_stream:
+                current_url, was_cached = self._resolve_stream_with_cache_info(slug)
             else:
-                out_lines.append(raw_line)
+                meta = self.get_channels().get(slug)
+                lava_id = str((meta or {}).get("lava_id") or "").strip()
+                was_cached = bool(lava_id and self._cache_get(lava_id) is not None)
+                current_url = self.resolve_stream(slug)
 
-        if media_count == 0:
-            self.evict_cache(slug)
-            log_warn(f"Playlist Magma sin segmentos para {slug}")
-            raise MagmaUnavailableError(f"Playlist Magma sin segmentos para {slug}")
+            can_retry = attempt == 0 and was_cached
+            retry_needed = False
+            resp = None
 
-        return "\n".join(out_lines) + ("\n" if body_text.endswith("\n") else "")
+            for hop in range(3):
+                if _has_blocked_marker(current_url):
+                    self.evict_cache(slug)
+                    if can_retry:
+                        retry_needed = True
+                        break
+                    log_warn(f"URL Magma bloqueada para {slug}")
+                    raise MagmaUnavailableError(f"Stream Magma no disponible para {slug}")
+                if not is_allowed_magma_segment_url(current_url):
+                    self.evict_cache(slug)
+                    log_warn(f"URL Magma fuera de allowlist para {slug}")
+                    raise MagmaUnavailableError(f"Stream Magma no disponible para {slug}")
+                try:
+                    resp = self._http_pool.request(
+                        "GET",
+                        current_url,
+                        headers=req_headers,
+                        timeout=self.request_timeout,
+                        max_bytes=MAGMA_MAX_PLAYLIST_BYTES,
+                        follow_redirects=False,
+                    )
+                except Exception as exc:
+                    self.evict_cache(slug)
+                    log_warn(f"Error descargando playlist Magma para {slug}: {type(exc).__name__}")
+                    raise MagmaUnavailableError(f"Error descargando playlist Magma para {slug}") from exc
 
-    def open_segment_stream(self, target_url: str, timeout: float = 8.0):
+                if resp.status in (301, 302, 303, 307, 308):
+                    loc = str((resp.headers or {}).get("Location") or "").strip()
+                    if not loc or hop >= 2:
+                        self.evict_cache(slug)
+                        log_warn(f"Redirect Magma inválido para {slug} (HTTP {resp.status})")
+                        raise MagmaUnavailableError(f"Redirect Magma inválido para {slug}")
+                    current_url = urllib.parse.urljoin(current_url, loc)
+                    continue
+                break
+
+            if retry_needed:
+                continue
+
+            status = resp.status if resp is not None else 0
+            if status in (401, 403, 404, 410):
+                self.evict_cache(slug)
+                if can_retry:
+                    continue
+                log_warn(f"Playlist Magma HTTP {status} para {slug}")
+                raise MagmaUnavailableError(f"Playlist Magma HTTP {status} para {slug}", status_code=status)
+            if resp is None or status != 200:
+                self.evict_cache(slug)
+                log_warn(f"Playlist Magma HTTP {status} para {slug}")
+                raise MagmaUnavailableError(f"Playlist Magma HTTP {status} para {slug}", status_code=status)
+
+            body_text = (resp.body or b"").decode("utf-8", errors="replace")
+            if not body_text.strip() or "#EXTM3U" not in body_text:
+                self.evict_cache(slug)
+                if can_retry:
+                    continue
+                log_warn(f"Playlist Magma vacía o sin #EXTM3U para {slug}")
+                raise MagmaUnavailableError(f"Playlist Magma inválida para {slug}")
+
+            if _has_blocked_marker(body_text):
+                self.evict_cache(slug)
+                if can_retry:
+                    continue
+                log_warn(f"Playlist Magma bloqueada/expirada en origen para {slug}")
+                raise MagmaUnavailableError(f"Canal Magma no disponible en origen para {slug}")
+
+            out_lines = []
+            media_count = 0
+            for raw_line in body_text.splitlines():
+                stripped = raw_line.strip()
+                if not stripped:
+                    out_lines.append(raw_line)
+                    continue
+                if stripped.startswith("#"):
+                    if segment_proxy_prefix and (
+                        stripped.startswith("#EXT-X-KEY:") or stripped.startswith("#EXT-X-MAP:")
+                    ):
+                        def _rewrite_uri(match: re.Match) -> str:
+                            abs_uri = urllib.parse.urljoin(current_url, match.group(1))
+                            if _has_blocked_marker(abs_uri):
+                                raise MagmaUnavailableError(f"Recurso Magma bloqueado para {slug}")
+                            if is_allowed_magma_segment_url(abs_uri):
+                                proxied = (
+                                    f"{segment_proxy_prefix}"
+                                    f"{urllib.parse.quote(abs_uri, safe='')}{slug_suffix}"
+                                )
+                                return f'URI="{proxied}"'
+                            return match.group(0)
+
+                        try:
+                            raw_line = _URI_ATTR_RE.sub(_rewrite_uri, raw_line)
+                        except MagmaUnavailableError:
+                            self.evict_cache(slug)
+                            if can_retry:
+                                retry_needed = True
+                                break
+                            log_warn(f"Recurso Magma bloqueado en tag HLS para {slug}")
+                            raise
+                    out_lines.append(raw_line)
+                    continue
+
+                media_count += 1
+                abs_url = urllib.parse.urljoin(current_url, stripped)
+                if _has_blocked_marker(abs_url):
+                    self.evict_cache(slug)
+                    if can_retry:
+                        retry_needed = True
+                        break
+                    log_warn(f"Segmento Magma bloqueado para {slug}")
+                    raise MagmaUnavailableError(f"Canal Magma no disponible en origen para {slug}")
+                if not is_allowed_magma_segment_url(abs_url):
+                    self.evict_cache(slug)
+                    log_warn(f"Segmento Magma fuera de allowlist para {slug}")
+                    raise MagmaUnavailableError(f"Segmento Magma no permitido para {slug}")
+                if segment_proxy_prefix:
+                    out_lines.append(
+                        f"{segment_proxy_prefix}{urllib.parse.quote(abs_url, safe='')}{slug_suffix}"
+                    )
+                else:
+                    out_lines.append(raw_line)
+
+            if retry_needed:
+                continue
+
+            if media_count == 0:
+                self.evict_cache(slug)
+                if can_retry:
+                    continue
+                log_warn(f"Playlist Magma sin segmentos para {slug}")
+                raise MagmaUnavailableError(f"Playlist Magma sin segmentos para {slug}")
+
+            return "\n".join(out_lines) + ("\n" if body_text.endswith("\n") else "")
+
+        raise MagmaUnavailableError(f"Canal Magma no disponible en origen para {slug}")
+
+    def open_segment_stream(
+        self,
+        target_url: str,
+        timeout: float = 4.5,
+        range_header: Optional[str] = None,
+        method: str = "GET",
+        on_socket: Optional[Callable[[Any], None]] = None,
+    ):
         """Abre stream HTTP de segmento/playlist Magma validando allowlist y redirects."""
         if _has_blocked_marker(target_url):
             raise MagmaUnavailableError("Segmento Magma bloqueado en origen")
         if not is_allowed_magma_segment_url(target_url):
             raise ValueError("URL de segmento Magma no permitida")
 
-        opener = urllib.request.build_opener(
-            _NoRedirectHandler(),
-            urllib.request.HTTPSHandler(context=create_verified_ssl_context()),
-        )
-        current_url = target_url
+        method_upper = "HEAD" if str(method or "GET").upper() == "HEAD" else "GET"
         headers = get_request_headers_dict()
+        if range_header is not None:
+            candidate_range = str(range_header).strip()
+            if _RANGE_HEADER_RE.match(candidate_range) and candidate_range != "bytes=-":
+                headers["Range"] = candidate_range
 
+        pool = self._segment_pool if self._segment_pool is not None else self._http_pool
+        if not hasattr(pool, "open_stream"):
+            self._segment_pool = HttpKeepAlivePool(
+                ssl_context=create_verified_ssl_context(),
+                max_hosts=4,
+                max_per_host=4,
+                idle_ttl=25.0,
+                default_max_redirects=0,
+            )
+            self._owns_segment_pool = True
+            pool = self._segment_pool
+
+        current_url = target_url
         for hop in range(3):
             if _has_blocked_marker(current_url):
                 raise MagmaUnavailableError("Segmento Magma bloqueado en origen")
             if not is_allowed_magma_segment_url(current_url):
                 raise ValueError("URL de segmento Magma no permitida")
 
-            req = urllib.request.Request(current_url, headers=headers, method="GET")
-            try:
-                resp = opener.open(req, timeout=timeout)
-            except urllib.error.HTTPError as err:
-                code = int(getattr(err, "code", 0) or 0)
-                loc = ""
-                if getattr(err, "headers", None) is not None:
-                    loc = str(err.headers.get("Location") or "").strip()
-                try:
-                    err.close()
-                except Exception:
-                    pass
-                if code in (301, 302, 303, 307, 308) and loc and hop < 2:
-                    next_url = urllib.parse.urljoin(current_url, loc)
-                    if _has_blocked_marker(next_url):
-                        raise MagmaUnavailableError("Redirect Magma a contenido bloqueado") from err
-                    if not is_allowed_magma_segment_url(next_url):
-                        raise ValueError("Redirect Magma fuera de allowlist") from err
-                    current_url = next_url
-                    continue
-                raise MagmaUnavailableError(f"Segmento Magma HTTP {code}") from err
-
+            resp = pool.open_stream(
+                method_upper,
+                current_url,
+                headers=headers,
+                timeout=timeout,
+                on_socket=on_socket,
+            )
             status = int(getattr(resp, "status", None) or getattr(resp, "code", 200) or 200)
             if status in (301, 302, 303, 307, 308):
                 hdrs = getattr(resp, "headers", None)
@@ -424,13 +502,19 @@ class MagmaResolver:
                         raise ValueError("Redirect Magma fuera de allowlist")
                     current_url = next_url
                     continue
-                raise MagmaUnavailableError(f"Demasiados redirects en segmento Magma (HTTP {status})")
-            if status != 200:
+                raise MagmaUnavailableError(
+                    f"Demasiados redirects en segmento Magma (HTTP {status})",
+                    status_code=status,
+                )
+            if status not in (200, 206):
                 try:
                     resp.close()
                 except Exception:
                     pass
-                raise MagmaUnavailableError(f"Segmento Magma HTTP {status}")
+                raise MagmaUnavailableError(
+                    f"Segmento Magma HTTP {status}",
+                    status_code=status,
+                )
             return resp
 
         raise MagmaUnavailableError("Demasiados redirects en segmento Magma")
@@ -438,3 +522,5 @@ class MagmaResolver:
     def close(self) -> None:
         if self._owns_pool:
             self._http_pool.close()
+        if self._owns_segment_pool and self._segment_pool is not None and self._segment_pool is not self._http_pool:
+            self._segment_pool.close()

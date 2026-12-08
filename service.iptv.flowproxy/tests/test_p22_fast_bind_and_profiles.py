@@ -55,8 +55,8 @@ DISNEY_SESSION_PY = (
 def test_addon_xml_declares_version_2_0_4():
     root = ET.parse(ADDON_XML).getroot()
     assert root.get("id") == "service.iptv.flowproxy"
-    assert root.get("version") == "2.1.3"
-    assert service.ADDON_VERSION == "2.1.3"
+    assert root.get("version") == "2.1.4"
+    assert service.ADDON_VERSION == "2.1.4"
 
 
 # ------------------------------------------------- 2. prewarm_store: atomic I/O
@@ -560,6 +560,7 @@ def test_repair_cold_start_pvr_reloads_on_zero_channels_even_when_unchanged(monk
 def test_repair_cold_start_pvr_changed_unsettled_reloads_while_unchanged_skips(monkeypatch):
     reloaded = []
     seen_timeouts = []
+    settle_result = {"val": None}
 
     class _FakeMonitor:
         def abortRequested(self):  # noqa: N802
@@ -584,19 +585,30 @@ def test_repair_cold_start_pvr_changed_unsettled_reloads_while_unchanged_skips(m
     monkeypatch.setattr(
         service,
         "wait_for_pvr_settle",
-        lambda *a, **kw: seen_timeouts.append(kw.get("timeout")) or None,
+        lambda *a, **kw: seen_timeouts.append(kw.get("timeout")) or settle_result["val"],
     )
     monkeypatch.setattr(service, "reload_iptv_simple", lambda **kw: reloaded.append(kw) or True)
 
     service._stop_event.clear()
-    service._repair_cold_start_pvr(provision_changed=False, monitor=_FakeMonitor())
-    assert seen_timeouts == [75.0]
+    # Existing install (provision_created=False) & settled=None: 75s timeout, NEVER reloads
+    service._repair_cold_start_pvr(provision_changed=False, provision_created=False, monitor=_FakeMonitor())
+    service._repair_cold_start_pvr(provision_changed=True, provision_created=False, monitor=_FakeMonitor())
+    assert seen_timeouts == [75.0, 75.0]
     assert reloaded == []
 
-    service._repair_cold_start_pvr(provision_changed=True, monitor=_FakeMonitor())
-    assert seen_timeouts == [75.0, 15.0]
+    # Clean Kodi (provision_created=True) & settled=None: 20s timeout, single reload
+    service._repair_cold_start_pvr(provision_changed=True, provision_created=True, monitor=_FakeMonitor())
+    assert seen_timeouts == [75.0, 75.0, 20.0]
     assert len(reloaded) == 1
     assert reloaded[0]["require_settled"] is False
+
+    # Populated PVR (channel_count >= 50): reloads only when provision_changed=True
+    reloaded.clear()
+    settle_result["val"] = (True, 50)
+    service._repair_cold_start_pvr(provision_changed=False, provision_created=False, monitor=_FakeMonitor())
+    assert reloaded == []
+    service._repair_cold_start_pvr(provision_changed=True, provision_created=False, monitor=_FakeMonitor())
+    assert len(reloaded) == 1
 
 
 def test_ensure_dependencies_provisions_before_enabling_pvr(monkeypatch):

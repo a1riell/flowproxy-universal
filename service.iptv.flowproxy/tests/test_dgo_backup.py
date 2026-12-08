@@ -163,12 +163,41 @@ def test_sync_dgo_session_snapshot_plain_xor_rejects_refresh_token_and_downgrade
     assert saved["token_generation"] == 2
     assert "refresh_token" not in saved
 
-    # 5) Anti-downgrade rejects older generation (gen 1 < gen 2)
+    # 5) Anti-downgrade rejects older generation (gen 1 < gen 2) when exp is not strictly newer
     src_v1 = tmp_path / "v1.json"
     src_v1.write_text(json.dumps(good_v1), encoding="utf-8")
     assert snapshot_sync.sync_dgo_session_snapshot(tmp_path, str(src_v1)) is False
     assert json.loads((tmp_path / "dgo_session.json").read_text(encoding="utf-8"))["token_generation"] == 2
     assert (tmp_path / "dgo_session.json").stat().st_mode & 0o777 == 0o600
+
+    # 6) Re-enroll: gen resets (r_gen=1 < l_gen=2) but r_exp > l_exp + 300 -> MUST accept
+    id_tok_reenroll = _make_fake_jwt({"iss": "https://dtv-oidc.tbxapis.com", "exp": now + 80000})
+    reenroll_doc = dict(
+        good_v1,
+        id_token=id_tok_reenroll,
+        exp=now + 80000,
+        expires_at=now + 80000,
+        token_generation=1,
+        captured_at=now + 10,
+    )
+    reenroll_src = tmp_path / "reenroll.json"
+    reenroll_src.write_text(json.dumps(reenroll_doc), encoding="utf-8")
+    assert snapshot_sync.sync_dgo_session_snapshot(tmp_path, str(reenroll_src)) is True
+    saved_re = json.loads((tmp_path / "dgo_session.json").read_text(encoding="utf-8"))
+    assert saved_re["id_token"] == id_tok_reenroll
+    assert saved_re["token_generation"] == 1
+
+    # 7) Lower generation with <= 300s exp delta is still rejected
+    small_delta_doc = dict(
+        reenroll_doc,
+        id_token=_make_fake_jwt({"iss": "https://dtv-oidc.tbxapis.com", "exp": now + 80200}),
+        exp=now + 80200,
+        expires_at=now + 80200,
+        token_generation=0,
+    )
+    small_src = tmp_path / "small_delta.json"
+    small_src.write_text(json.dumps(small_delta_doc), encoding="utf-8")
+    assert snapshot_sync.sync_dgo_session_snapshot(tmp_path, str(small_src)) is False
 
 
 def test_sync_dgo_keys_vault_plain_xor_and_rejects_tokens(tmp_path):
@@ -436,8 +465,8 @@ def test_dgo_resolver_device_owner_proactive_renew_24h_margin(tmp_path):
     assert res.renew_device_session(force=False) is False
     assert calls["n"] == 0
 
-    # < 24 h restantes (20 h) -> debe renovar proactivamente aunque queden > 2 h
-    near_tok = _make_fake_jwt({"iss": "https://dtv-oidc.tbxapis.com", "exp": now + 20 * 3600})
+    # < 24 h restantes (20 h) en token de 48 h (con iat) -> debe renovar proactivamente
+    near_tok = _make_fake_jwt({"iss": "https://dtv-oidc.tbxapis.com", "iat": now - 28 * 3600, "exp": now + 20 * 3600})
     creds_path.write_text(
         json.dumps({
             "id_token": near_tok,
@@ -451,6 +480,57 @@ def test_dgo_resolver_device_owner_proactive_renew_24h_margin(tmp_path):
     assert res.renew_device_session(force=False) is True
     assert calls["n"] == 1
     assert json.loads(creds_path.read_text(encoding="utf-8"))["refresh_token"] == "rt-new"
+
+
+def test_dgo_resolver_proportional_margin_and_no_rtc_circuit_cleanup(tmp_path, monkeypatch):
+    now = int(time.time())
+    creds_path = tmp_path / "dgo_device_credentials.json"
+    calls = {"n": 0}
+    fresh_tok = _make_fake_jwt({"iss": "https://dtv-oidc.tbxapis.com", "iat": now, "exp": now + 48 * 3600})
+
+    def _handler(method, url, headers, data):
+        calls["n"] += 1
+        return _FakeResp(200, json.dumps({"id_token": fresh_tok, "refresh_token": "rt-fresh"}).encode("utf-8"))
+
+    res = dgo_resolver.DgoResolver(profile_dir=tmp_path, http_pool=_FakeHttpPool(_handler))
+
+    # 1) 12h TTL token with 10h remaining -> margin=6h -> NO renewal loop
+    short_ok = _make_fake_jwt({"iss": "https://dtv-oidc.tbxapis.com", "iat": now - 2 * 3600, "exp": now + 10 * 3600})
+    creds_path.write_text(json.dumps({
+        "id_token": short_ok, "refresh_token": "rt-1", "device_id": "d1",
+        "oauth_basic_auth": "Basic x", "oauth_api_key": "k",
+    }), encoding="utf-8")
+    assert res.renew_device_session(force=False) is False
+    assert calls["n"] == 0
+
+    # 2) 12h TTL token with 5h remaining (< 6h margin) -> renews
+    short_due = _make_fake_jwt({"iss": "https://dtv-oidc.tbxapis.com", "iat": now - 7 * 3600, "exp": now + 5 * 3600})
+    creds_path.write_text(json.dumps({
+        "id_token": short_due, "refresh_token": "rt-2", "device_id": "d1",
+        "oauth_basic_auth": "Basic x", "oauth_api_key": "k",
+    }), encoding="utf-8")
+    assert res.renew_device_session(force=False) is True
+    assert calls["n"] == 1
+
+    # 3) Missing iat with <= 24h left (20h) uses 7200s margin -> NO renewal loop
+    no_iat_20h = _make_fake_jwt({"iss": "https://dtv-oidc.tbxapis.com", "exp": now + 20 * 3600})
+    creds_path.write_text(json.dumps({
+        "id_token": no_iat_20h, "refresh_token": "rt-3", "device_id": "d1",
+        "oauth_basic_auth": "Basic x", "oauth_api_key": "k",
+    }), encoding="utf-8")
+    assert res.renew_device_session(force=False) is False
+    assert calls["n"] == 1
+
+    # 4) Stale transient circuit when device boots in 1970 (until - now > 3600) is ignored & cleared
+    circuit_path = tmp_path / dgo_resolver.DGO_CIRCUIT_FILENAME
+    circuit_path.write_text(json.dumps({"reauth_required": False, "retry_after": 1_800_000_000.0}), encoding="utf-8")
+    monkeypatch.setattr(dgo_resolver.time, "time", lambda: 120.0)
+    assert res._circuit_state() == (False, False)
+    assert not circuit_path.exists()
+
+    # reauth_required=True is still respected even on clock skew
+    circuit_path.write_text(json.dumps({"reauth_required": True, "retry_after": 1_800_000_000.0}), encoding="utf-8")
+    assert res._circuit_state() == (True, True)
 
 
 def test_handle_license_request_clearkey_and_widevine_fallback_gate(tmp_path):

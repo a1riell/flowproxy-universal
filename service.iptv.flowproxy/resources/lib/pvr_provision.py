@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import time
 import xml.etree.ElementTree as ET
-from typing import Dict, Optional
+from typing import Dict, Optional, Tuple
 
 try:
     from .fs_utils import atomic_write_text, get_kodi_userdata_dir, kodi_major_version
@@ -19,6 +19,7 @@ except ImportError:
 FLOW_INSTANCE_NAME = "Flow IPTV"
 XUPER_INSTANCE_NAME = "Xuper TV"
 _INSTANCE_RE = re.compile(r"^instance-settings-(\d+)\.xml$")
+_RELOAD_SETTING_IDS = frozenset({"m3uUrl", "m3uPathType", "epgUrl", "epgPathType"})
 
 
 @dataclass(frozen=True)
@@ -27,6 +28,7 @@ class ProvisionResult:
     instance_file: Optional[str]
     created: bool
     skipped_reason: Optional[str] = None
+    reload_needed: bool = False
 
 
 @contextmanager
@@ -102,21 +104,28 @@ def _desired(port: int, enable_epg: bool, auto: bool, interval: int) -> Dict[str
     return out
 
 
-def _update(path: Path, desired: Dict[str, str]) -> bool:
-    tree = ET.parse(str(path)); root = tree.getroot(); changed = False
+def _update(path: Path, desired: Dict[str, str]) -> Tuple[bool, bool]:
+    tree = ET.parse(str(path)); root = tree.getroot(); changed = False; reload_needed = False
     for sid, value in desired.items():
         node = root.find(".//setting[@id='%s']" % sid)
         if node is None:
             node = ET.SubElement(root, "setting", id=sid); node.text = value; changed = True
+            if sid in _RELOAD_SETTING_IDS:
+                reload_needed = True
         else:
+            old_text = (node.text or "").strip()
             had_default = node.attrib.pop("default", None) is not None
             if (node.text or "") != value or had_default:
                 node.text = value; changed = True
+            if sid in _RELOAD_SETTING_IDS and old_text != value:
+                reload_needed = True
+            elif sid == "kodi_addon_instance_enabled" and old_text.lower() == "false" and value == "true":
+                reload_needed = True
     if changed:
         try: ET.indent(tree, space="  ")
         except AttributeError: pass
         atomic_write_text(path, ET.tostring(root, encoding="unicode", xml_declaration=True) + "\n")
-    return changed
+    return changed, reload_needed
 
 
 def _new(desired: Dict[str, str]) -> str:
@@ -137,10 +146,14 @@ def provision_pvr(port: int = 18080, *, enable_epg: bool = True, disney_auto_ref
         if major == 19 and not files:
             path = directory / "settings.xml"
             if path.exists() and not is_owned_by_flow(path): return ProvisionResult(False, None, False, "kodi19_foreign_settings")
-            if path.exists(): return ProvisionResult(_update(path, desired), path.name, False)
-            atomic_write_text(path, _new(desired)); return ProvisionResult(True, path.name, True)
+            if path.exists():
+                changed, reload_needed = _update(path, desired)
+                return ProvisionResult(changed, path.name, False, reload_needed=reload_needed)
+            atomic_write_text(path, _new(desired)); return ProvisionResult(True, path.name, True, reload_needed=True)
         for idx in sorted(files):
-            if is_owned_by_flow(files[idx]): return ProvisionResult(_update(files[idx], desired), files[idx].name, False)
+            if is_owned_by_flow(files[idx]):
+                changed, reload_needed = _update(files[idx], desired)
+                return ProvisionResult(changed, files[idx].name, False, reload_needed=reload_needed)
         idx = 1
         while idx in files: idx += 1
-        path = directory / ("instance-settings-%d.xml" % idx); atomic_write_text(path, _new(desired)); return ProvisionResult(True, path.name, True)
+        path = directory / ("instance-settings-%d.xml" % idx); atomic_write_text(path, _new(desired)); return ProvisionResult(True, path.name, True, reload_needed=True)

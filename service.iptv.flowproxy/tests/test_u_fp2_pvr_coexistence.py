@@ -178,3 +178,72 @@ def test_provision_sets_kodi_addon_instance_enabled_true(tmp_path: Path):
 
     res_again = provision_pvr(18080, settings_dir=tmp_path, kodi_major=21)
     assert res_again.changed is False
+    assert res_again.reload_needed is False
+
+
+def test_provision_reload_needed_semantics(tmp_path: Path):
+    # 1) Clean creation -> reload_needed=True
+    res_new = provision_pvr(18080, settings_dir=tmp_path, kodi_major=21)
+    assert res_new.created is True
+    assert res_new.reload_needed is True
+
+    xml_path = tmp_path / "instance-settings-1.xml"
+
+    # 2) Changing m3uRefreshIntervalMins / m3uRefreshMode -> changed=True, reload_needed=False
+    res_refresh = provision_pvr(
+        18080, disney_auto_refresh=True, refresh_interval_mins=60, settings_dir=tmp_path, kodi_major=21
+    )
+    assert res_refresh.changed is True
+    assert res_refresh.created is False
+    assert res_refresh.reload_needed is False
+
+    # 3) Normalizing absent kodi_addon_instance_enabled or default="true" attr -> changed=True, reload_needed=False
+    xml_path.write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<settings version="2">\n'
+        '  <setting id="kodi_addon_instance_name">Flow IPTV</setting>\n'
+        '  <setting id="m3uPathType" default="true">1</setting>\n'
+        '  <setting id="m3uUrl">http://127.0.0.1:18080/playlist.m3u</setting>\n'
+        '  <setting id="m3uCache" default="true">true</setting>\n'
+        '  <setting id="m3uRefreshMode">1</setting>\n'
+        '  <setting id="m3uRefreshIntervalMins">60</setting>\n'
+        '  <setting id="useInputstreamAdaptiveforHls">false</setting>\n'
+        '  <setting id="logoPathType">0</setting>\n'
+        '  <setting id="logoFromEpg">0</setting>\n'
+        '  <setting id="useLogosLocalPathOnly">false</setting>\n'
+        '  <setting id="epgPathType" default="true">1</setting>\n'
+        '  <setting id="epgUrl">http://127.0.0.1:18080/epg.xml.gz</setting>\n'
+        '  <setting id="epgCache">true</setting>\n'
+        '</settings>\n',
+        encoding="utf-8",
+    )
+    res_norm = provision_pvr(
+        18080, disney_auto_refresh=True, refresh_interval_mins=60, settings_dir=tmp_path, kodi_major=21
+    )
+    assert res_norm.changed is True
+    assert res_norm.created is False
+    assert res_norm.reload_needed is False
+
+    # 4) kodi_addon_instance_enabled "false" -> "true" -> reload_needed=True
+    root = ET.parse(str(xml_path)).getroot()
+    root.find(".//setting[@id='kodi_addon_instance_enabled']").text = "false"
+    xml_path.write_text(ET.tostring(root, encoding="unicode", xml_declaration=True) + "\n", encoding="utf-8")
+    res_reenable = provision_pvr(
+        18080, disney_auto_refresh=True, refresh_interval_mins=60, settings_dir=tmp_path, kodi_major=21
+    )
+    assert res_reenable.changed is True
+    assert res_reenable.reload_needed is True
+
+    # 5) Port change (m3uUrl / epgUrl) -> reload_needed=True
+    res_port = provision_pvr(
+        18111, disney_auto_refresh=True, refresh_interval_mins=60, settings_dir=tmp_path, kodi_major=21
+    )
+    assert res_port.changed is True
+    assert res_port.reload_needed is True
+
+    # 6) Disabling EPG (epgPathType 1 -> 0) -> reload_needed=True
+    res_epg_off = provision_pvr(
+        18111, enable_epg=False, disney_auto_refresh=True, refresh_interval_mins=60, settings_dir=tmp_path, kodi_major=21
+    )
+    assert res_epg_off.changed is True
+    assert res_epg_off.reload_needed is True

@@ -130,7 +130,7 @@ def pvr_settle_snapshot(monitor: Any = None) -> Optional[Tuple[bool, int]]:
         props = execute_rpc("PVR.GetProperties", {"properties": ["available"]})
         if "error" in props or not bool((props.get("result") or {}).get("available", False)):
             return None
-        resp = execute_rpc("PVR.GetChannels", {"channelgroupid": "alltv"})
+        resp = execute_rpc("PVR.GetChannels", {"channelgroupid": "alltv", "limits": {"start": 0, "end": 50}})
         if "error" in resp:
             return None
         channels = (resp.get("result") or {}).get("channels") or []

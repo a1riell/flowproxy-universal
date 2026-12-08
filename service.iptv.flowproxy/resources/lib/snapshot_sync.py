@@ -368,7 +368,8 @@ def sync_dgo_session_snapshot(
             and r_exp >= l_exp
             and (not r_cap or not l_cap or r_cap >= l_cap)
         )
-        if same_or_older and not token_changed_and_not_older:
+        strictly_newer_exp = r_exp > (l_exp + 300.0)
+        if same_or_older and not token_changed_and_not_older and not strictly_newer_exp:
             return False
 
     out_doc = dict(data)

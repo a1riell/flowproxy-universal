@@ -62,7 +62,7 @@ _LOGO_NEGATIVE_TTL_SECONDS = 3600.0
 _logo_negative_cache: OrderedDict = OrderedDict()
 _logo_negative_lock = threading.Lock()
 # LRU cap for negative logo cache
-_LOGO_NEGATIVE_MAX_ENTRIES = 256
+_LOGO_NEGATIVE_MAX_ENTRIES = 1024
 _LOGO_REMOTE_TIMEOUT_SECONDS = 2.5
 _LOGO_REMOTE_MAX_CONCURRENT = 2
 _LOGO_REMOTE_ACQUIRE_TIMEOUT = 0.25
@@ -324,7 +324,7 @@ def _repair_playlist_snapshot_async(body: bytes, port: int, channel_count: int) 
 # ---------------------------------------------------------------------------
 # Disney+ (v1.6.0): compuertas locales, sin red ni imports pesados
 # ---------------------------------------------------------------------------
-APP_VERSION = "2.1.3"
+APP_VERSION = "2.1.4"
 DISNEY_BINDING_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_\-]{0,159}$")
 DISNEY_LICENSE_MAX_BYTES = 1024 * 1024
 DGO_LICENSE_MAX_BYTES = 1024 * 1024
@@ -441,7 +441,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
     """Manejador de peticiones HTTP/1.1 para endpoints de Flow."""
 
     protocol_version = "HTTP/1.1"
-    server_version = "FlowProxy/2.1.3"
+    server_version = "FlowProxy/2.1.4"
     timeout = 5.0
     disable_nagle_algorithm = True
     # No se instancia al importar: el resolver se crea de forma perezosa
@@ -1257,10 +1257,12 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 except Exception:  # noqa: BLE001
                     pass
             body = json.dumps(status_doc, separators=(",", ":")).encode("utf-8")
+            self.close_connection = True
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-cache, no-store")
+            self.send_header("Connection", "close")
             self.end_headers()
             if not is_head:
                 self._write_body(body)
@@ -1326,6 +1328,16 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
             flow_referer = urllib.parse.quote("https://portal.app.flow.com.ar/", safe="/")
             flow_headers = f"User-Agent={encoded_ua}&Origin={flow_origin}&Referer={flow_referer}"
             default_group = "[08] ENTRETENIMIENTO Y VARIEDADES"
+            local_logos_only = bool(getattr(resolver, "local_logos_only", False))
+            cached_logo_files: Optional[set] = None
+            if local_logos_only:
+                logos_dir = _get_cached_profile_dir() / "logos"
+                try:
+                    cached_logo_files = {
+                        entry.name for entry in os.scandir(logos_dir) if entry.is_file()
+                    }
+                except OSError:
+                    cached_logo_files = set()
             entries = []
 
             mappings = getattr(resolver, "_slug_mappings", {}) or {}
@@ -1341,7 +1353,9 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                     if query_f and query_f not in f"{slug} {name}".lower():
                         continue
                     hdrs = str(meta.get("stream_headers") or flow_headers)
-                    has_logo = isinstance(meta.get("tvg_logo"), str) and str(meta.get("tvg_logo")).startswith("https://")
+                    has_logo = self._channel_has_logo(
+                        str(slug), meta.get("tvg_logo"), local_logos_only, cached_logo_files
+                    )
                     entries.append({
                         "slug": str(slug),
                         "name": name,
@@ -1369,7 +1383,9 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                         continue
                     if query_f and query_f not in f"{slug} {name}".lower():
                         continue
-                    has_logo = isinstance(meta.get("tvg_logo"), str) and str(meta.get("tvg_logo")).startswith("https://")
+                    has_logo = self._channel_has_logo(
+                        str(slug), meta.get("tvg_logo"), local_logos_only, cached_logo_files
+                    )
                     entries.append({
                         "slug": str(slug),
                         "name": name,
@@ -1400,12 +1416,28 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                         if query_f and query_f not in f"{bid} {name}".lower():
                             continue
                         lslug = _disney_logo_slug(meta, str(bid))
+                        has_disney_logo = lslug is not None
+                        if has_disney_logo and local_logos_only:
+                            d_logo_url = (
+                                mappings.get(lslug, {}).get("tvg_logo")
+                                if isinstance(mappings, dict)
+                                else None
+                            )
+                            d_hash = (
+                                hashlib.sha256(d_logo_url.encode("utf-8")).hexdigest()
+                                if isinstance(d_logo_url, str) and d_logo_url.startswith("https://")
+                                else ""
+                            )
+                            has_disney_logo = cached_logo_files is not None and (
+                                (bool(d_hash) and f"{d_hash}.img" in cached_logo_files)
+                                or f"{lslug}.img" in cached_logo_files
+                            )
                         entries.append({
                             "slug": str(bid),
                             "name": name,
                             "group": grp,
                             "source": "disney",
-                            "logo_url": f"{base_url}/logo/{lslug}" if lslug else "",
+                            "logo_url": f"{base_url}/logo/{lslug}" if has_disney_logo else "",
                             "play_url": f"{base_url}/disney/live/{bid}.m3u8",
                             "manifest_kind": "hls",
                             "license_type": "com.widevine.alpha",
@@ -1436,10 +1468,9 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                             continue
                         lslug = str(meta.get("logo_slug") or meta.get("flow_slug") or "")
                         lmeta = mappings.get(lslug) if lslug and isinstance(mappings, dict) else None
-                        has_logo = (
-                            isinstance(lmeta, dict)
-                            and isinstance(lmeta.get("tvg_logo"), str)
-                            and str(lmeta.get("tvg_logo")).startswith("https://")
+                        dgo_logo_url = lmeta.get("tvg_logo") if isinstance(lmeta, dict) else None
+                        has_logo = bool(lslug) and self._channel_has_logo(
+                            lslug, dgo_logo_url, local_logos_only, cached_logo_files
                         )
                         mtype = str(meta.get("manifest_type") or "dash").lower()
                         entry: Dict[str, Any] = {
@@ -1510,6 +1541,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
 
         # 4. Stream MPD Flow (/kodi/live/{slug}.mpd, /flow/live/{slug}.mpd)
         if "/kodi/live/" in path or "/flow/live/" in path:
+            self.close_connection = True
             prefix = "/kodi/live/" if "/kodi/live/" in path else "/flow/live/"
             raw_slug = path.split(prefix)[-1]
             slug = re.sub(r"\.(mpd|m3u8)$", "", raw_slug, flags=re.IGNORECASE).strip().lower()
@@ -1525,6 +1557,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 self.send_response(302)
                 self.send_header("Location", target_url)
                 self.send_header("Content-Length", "0")
+                self.send_header("Connection", "close")
                 self.send_header("Access-Control-Allow-Origin", "*")
                 self.send_header("Cache-Control", "no-cache, no-store")
                 self.end_headers()
@@ -1536,51 +1569,124 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 self.send_error(503, f"Error resolviendo stream Flow: {err}")
             return
 
-        # 4b-seg. Proxy de segmentos HLS Magma (/kodi/magma/seg?u=<url>)
+        # 4b-seg. Proxy de segmentos HLS Magma (/kodi/magma/seg?u=<url>[&s=<slug>])
         if path == "/kodi/magma/seg":
+            self.close_connection = True
             params = urllib.parse.parse_qs(parsed.query)
             target = str((params.get("u") or [""])[0]).strip()
+            raw_seg_slug = str((params.get("s") or [""])[0]).strip().lower()
+            seg_slug = raw_seg_slug if (raw_seg_slug and VALID_SLUG_RE.match(raw_seg_slug)) else ""
             if not target or not is_allowed_magma_segment_url(target):
                 self.send_error(403, "URL de segmento Magma no permitida")
                 return
-            magma = self.magma_resolver or self.get_magma_resolver()
-            if is_head:
-                self._send_simple(200, b"", "video/mp2t", is_head=True)
+            stop_ev = getattr(self.server, "stop_event", None)
+            if stop_ev is not None and stop_ev.is_set():
+                self.send_error(503, "Servidor cerrándose")
                 return
+            seg_slots = getattr(self.server, "_magma_seg_slots", None)
+            if seg_slots is not None and not seg_slots.acquire(timeout=0.25):
+                self.send_response(503)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Length", "0")
+                self.send_header("Retry-After", "1")
+                self.send_header("Connection", "close")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                return
+
             upstream = None
             headers_sent = False
+            expected_clen: Optional[int] = None
+            bytes_sent = 0
+            registered_socks = []
+            unreg_fn = getattr(self.server, "unregister_upstream_socket", None)
+            reg_fn = getattr(self.server, "register_upstream_socket", None)
+            magma = self.magma_resolver or self.get_magma_resolver()
             try:
-                upstream = magma.open_segment_stream(target)
-                first_chunk = upstream.read(32 * 1024)
-                if not first_chunk:
-                    raise MagmaUnavailableError("Segmento Magma vacío")
+                if stop_ev is not None and stop_ev.is_set():
+                    self.send_error(503, "Servidor cerrándose")
+                    return
+                req_range = self.headers.get("Range") if getattr(self, "headers", None) is not None else None
+
+                def _on_upstream_sock(sock: Any) -> None:
+                    if sock is not None:
+                        registered_socks.append(sock)
+                        if callable(reg_fn):
+                            reg_fn(sock)
+
+                upstream = magma.open_segment_stream(
+                    target,
+                    range_header=req_range,
+                    method="HEAD" if is_head else "GET",
+                    on_socket=_on_upstream_sock,
+                )
+                up_status = int(getattr(upstream, "status", 200) or 200)
                 up_hdrs = getattr(upstream, "headers", None)
                 ctype = (up_hdrs.get("Content-Type") if up_hdrs is not None else None) or "video/mp2t"
-                clen = up_hdrs.get("Content-Length") if up_hdrs is not None else None
-                self.send_response(200)
-                self.send_header("Content-Type", str(ctype))
-                if clen and str(clen).strip().isdigit():
-                    self.send_header("Content-Length", str(clen).strip())
-                else:
-                    self.close_connection = True
+                clen_raw = up_hdrs.get("Content-Length") if up_hdrs is not None else None
+                clen_str = str(clen_raw).strip() if clen_raw is not None else ""
+                crange_raw = up_hdrs.get("Content-Range") if up_hdrs is not None else None
+                accept_ranges_raw = up_hdrs.get("Accept-Ranges") if up_hdrs is not None else None
+                resp_status = 206 if up_status == 206 else 200
+
+                if is_head:
+                    self.send_response(resp_status)
+                    self.send_header("Content-Type", str(ctype))
+                    if clen_str.isdigit():
+                        self.send_header("Content-Length", clen_str)
+                    if resp_status == 206 and crange_raw:
+                        self.send_header("Content-Range", str(crange_raw).strip())
+                    self.send_header(
+                        "Accept-Ranges",
+                        str(accept_ranges_raw).strip() if accept_ranges_raw else "bytes",
+                    )
                     self.send_header("Connection", "close")
+                    self.send_header("Cache-Control", "no-cache, no-store")
+                    self.send_header("Access-Control-Allow-Origin", "*")
+                    self.end_headers()
+                    headers_sent = True
+                    return
+
+                first_chunk = upstream.read(64 * 1024)
+                if not first_chunk:
+                    raise MagmaUnavailableError("Segmento Magma vacío")
+                if clen_str.isdigit() and int(clen_str) >= len(first_chunk):
+                    expected_clen = int(clen_str)
+
+                self.send_response(resp_status)
+                self.send_header("Content-Type", str(ctype))
+                if expected_clen is not None:
+                    self.send_header("Content-Length", str(expected_clen))
+                if resp_status == 206 and crange_raw:
+                    self.send_header("Content-Range", str(crange_raw).strip())
+                self.send_header(
+                    "Accept-Ranges",
+                    str(accept_ranges_raw).strip() if accept_ranges_raw else "bytes",
+                )
+                self.send_header("Connection", "close")
                 self.send_header("Cache-Control", "no-cache, no-store")
                 self.send_header("Access-Control-Allow-Origin", "*")
                 self.end_headers()
                 headers_sent = True
                 if not self._write_body(first_chunk):
                     return
+                bytes_sent += len(first_chunk)
                 while True:
-                    chunk = upstream.read(32 * 1024)
+                    if stop_ev is not None and stop_ev.is_set():
+                        break
+                    chunk = upstream.read(64 * 1024)
                     if not chunk:
                         break
                     if not self._write_body(chunk):
                         break
+                    bytes_sent += len(chunk)
             except CLIENT_DISCONNECT_ERRORS:
                 self.close_connection = True
                 if not headers_sent:
                     self.send_error(502, "Timeout o desconexión en segmento Magma")
             except MagmaUnavailableError as err:
+                if seg_slug and getattr(err, "status_code", None) in (403, 404, 410):
+                    magma.evict_cache(seg_slug)
                 if not headers_sent:
                     self.send_error(503, str(err))
                 else:
@@ -1597,15 +1703,28 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 else:
                     self.close_connection = True
             finally:
+                if headers_sent and not is_head and expected_clen and bytes_sent != expected_clen:
+                    client_sock = getattr(self, "connection", None)
+                    if client_sock is not None:
+                        try:
+                            client_sock.shutdown(socket.SHUT_RDWR)
+                        except OSError:
+                            pass
+                if callable(unreg_fn):
+                    for sock in registered_socks:
+                        unreg_fn(sock)
                 if upstream is not None:
                     try:
                         upstream.close()
                     except Exception:
                         pass
+                if seg_slots is not None:
+                    seg_slots.release()
             return
 
         # 4b. Stream HLS Magma on-demand (/kodi/magma/{slug}.m3u8)
         if "/kodi/magma/" in path:
+            self.close_connection = True
             raw_slug = path.split("/kodi/magma/")[-1]
             slug = re.sub(r"\.(mpd|m3u8)$", "", raw_slug, flags=re.IGNORECASE).strip().lower()
             if not VALID_SLUG_RE.match(slug):
@@ -1624,6 +1743,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                     playlist_text.encode("utf-8"),
                     "application/vnd.apple.mpegurl; charset=utf-8",
                     is_head=is_head,
+                    extra={"Connection": "close"},
                 )
             except ValueError as err:
                 log_warn(f"Stream Magma no encontrado ({slug}): {err}")
@@ -2112,6 +2232,21 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         return lines
 
     @staticmethod
+    def _channel_has_logo(
+        slug: str,
+        logo_url: Any,
+        local_logos_only: bool,
+        cached_logo_files: Optional[set],
+    ) -> bool:
+        has_logo = isinstance(logo_url, str) and logo_url.startswith("https://")
+        if has_logo and local_logos_only and cached_logo_files is not None:
+            url_hash = hashlib.sha256(logo_url.encode("utf-8")).hexdigest()
+            return (f"{url_hash}.img" in cached_logo_files) or (f"{slug}.img" in cached_logo_files)
+        if not has_logo and cached_logo_files is not None and f"{slug}.img" in cached_logo_files:
+            return True
+        return has_logo
+
+    @staticmethod
     def _build_m3u_payload(
         base_url: str,
         mappings: dict,
@@ -2141,14 +2276,9 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
             return (group_title, canonical.casefold(), slug)
 
         def _has_channel_logo(slug: str, meta: dict) -> bool:
-            logo_url = meta.get("tvg_logo")
-            has_logo = isinstance(logo_url, str) and logo_url.startswith("https://")
-            if has_logo and local_logos_only and cached_logo_files is not None:
-                url_hash = hashlib.sha256(logo_url.encode("utf-8")).hexdigest()
-                has_logo = (f"{url_hash}.img" in cached_logo_files) or (f"{slug}.img" in cached_logo_files)
-            elif not has_logo and cached_logo_files is not None and f"{slug}.img" in cached_logo_files:
-                has_logo = True
-            return has_logo
+            return FlowProxyHandler._channel_has_logo(
+                slug, meta.get("tvg_logo"), local_logos_only, cached_logo_files
+            )
 
         for slug, meta in sorted(mappings.items(), key=_sort_key):
             if slug.startswith("clear:"):
@@ -2754,6 +2884,12 @@ def close_http_pools() -> None:
                 pool.close()
             except Exception:
                 pass
+        seg_pool = getattr(inst, "_segment_pool", None) if inst is not None else None
+        if seg_pool is not None and seg_pool is not pool and getattr(inst, "_owns_segment_pool", False):
+            try:
+                seg_pool.close()
+            except Exception:
+                pass
     _clear_epg_gzip_cache()
 
 
@@ -2777,6 +2913,7 @@ class ThreadedHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
         self.stop_event = threading.Event()
         self._active_lock = threading.Lock()
         self._active_sockets: set = set()
+        self._active_upstream_sockets: set = set()
         if max_workers is not None:
             self.max_workers = max(1, int(max_workers))
         elif type(self).max_workers != ThreadedHTTPServer.max_workers:
@@ -2788,6 +2925,7 @@ class ThreadedHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
             except (ImportError, TypeError, ValueError, AttributeError):
                 self.max_workers = type(self).max_workers
         self._worker_slots = threading.BoundedSemaphore(self.max_workers)
+        self._magma_seg_slots = threading.BoundedSemaphore(max(2, min(4, self.max_workers - 3)))
         super().__init__(server_address, RequestHandlerClass, bind_and_activate=bind_and_activate)
 
     @staticmethod
@@ -2863,11 +3001,26 @@ class ThreadedHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
             return
         super().handle_error(request, client_address)
 
-    def close_active_sockets(self) -> None:
-        """Interrumpe y cierra todos los sockets de clientes activos."""
+    def register_upstream_socket(self, sock: Any) -> None:
+        """Registra un socket upstream activo para interrumpirlo en shutdown."""
+        if sock is None:
+            return
         with self._active_lock:
-            sockets = list(self._active_sockets)
+            self._active_upstream_sockets.add(sock)
+
+    def unregister_upstream_socket(self, sock: Any) -> None:
+        """Elimina un socket upstream del registro activo."""
+        if sock is None:
+            return
+        with self._active_lock:
+            self._active_upstream_sockets.discard(sock)
+
+    def close_active_sockets(self) -> None:
+        """Interrumpe y cierra todos los sockets de clientes y upstreams activos."""
+        with self._active_lock:
+            sockets = list(self._active_sockets) + list(self._active_upstream_sockets)
             self._active_sockets.clear()
+            self._active_upstream_sockets.clear()
         for sock in sockets:
             try:
                 sock.shutdown(socket.SHUT_RDWR)

@@ -666,7 +666,11 @@ class DgoResolver:
             if bool(doc.get("reauth_required")):
                 return True, True
             until = max(float(doc.get("retry_after") or 0.0), float(doc.get("transient_until") or 0.0))
-            return until > time.time(), False
+            now = time.time()
+            if (until - now) > 3600.0:
+                self._clear_circuit()
+                return False, False
+            return until > now, False
 
     def _trip_reauth(self, reason: str) -> None:
         with self._circuit_lock:
@@ -790,9 +794,24 @@ class DgoResolver:
             rt, dev_id = str(creds.get("refresh_token") or "").strip(), str(creds.get("device_id") or "").strip()
             if not rt or not dev_id:
                 return False
-            if not force and self._session_exp(creds) > (self._now() + 86400.0):
-                return False
             claims = extract_jwt_claims(str(creds.get("id_token") or ""))
+            now = self._now()
+            exp = self._session_exp(creds)
+            try:
+                iat = float(claims.get("iat") or 0.0)
+            except (TypeError, ValueError):
+                iat = 0.0
+            try:
+                jwt_exp = float(claims.get("exp") or exp or 0.0)
+            except (TypeError, ValueError):
+                jwt_exp = float(exp or 0.0)
+            if iat > 0.0 and jwt_exp > iat:
+                token_ttl = jwt_exp - iat
+                margin = min(86400.0, max(1800.0, token_ttl * 0.5))
+            else:
+                margin = 86400.0 if (exp - now) > 86400.0 else 7200.0
+            if not force and exp > (now + margin):
+                return False
             uses_mso = "sm-dgo.vrioservices.com" in str(claims.get("iss") or "").lower() or str(creds.get("token_endpoint") or "").strip().lower() == MSO_TOKEN_ENDPOINT.lower()
             if uses_mso and claims.get("deviceId"):
                 dev_id = str(claims["deviceId"]).strip()

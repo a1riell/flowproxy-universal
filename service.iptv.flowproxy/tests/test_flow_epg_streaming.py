@@ -351,6 +351,7 @@ def test_download_cooldown_120s_and_force(epg_env, monkeypatch):
 
 def test_schedule_refresh_is_single_flight(epg_env, monkeypatch):
     flow_epg = _m("resources.lib.flow_epg")
+    _patch_epg_source(monkeypatch)
     provider = flow_epg.FlowEPGProvider()
     entered, release = threading.Event(), threading.Event()
     calls = []
@@ -508,3 +509,83 @@ def test_download_returns_none_without_urlopen_when_epg_source_and_fallback_empt
     assert provider.epg_source == ""
     assert provider._download_epg_fallback(force=True) is None
     assert urlopen_calls == []
+
+
+def test_schedule_refresh_noop_without_source_skips_thread_and_gc(epg_env, monkeypatch):
+    flow_epg = _m("resources.lib.flow_epg")
+    _patch_epg_source(monkeypatch, url="")
+    gc_calls = []
+    thread_calls = []
+    monkeypatch.setattr(flow_epg.gc, "collect", lambda: gc_calls.append(True) or 0)
+    monkeypatch.setattr(
+        flow_epg.threading,
+        "Thread",
+        lambda *a, **kw: thread_calls.append((a, kw)) or SimpleNamespace(start=lambda: None),
+    )
+    provider = flow_epg.FlowEPGProvider()
+    assert provider._schedule_epg_refresh() is False
+    assert provider._schedule_epg_refresh(force=True) is False
+    assert thread_calls == []
+    assert gc_calls == []
+
+
+def test_download_accepts_trailing_bytes_within_512b_tail_window_and_skips_fsync(epg_env, monkeypatch):
+    flow_epg = _m("resources.lib.flow_epg")
+    _patch_epg_source(monkeypatch)
+    xml = _make_xmltv(70_000) + b"<!-- " + b"x" * 300 + b" -->\n"
+    _patch_urlopen(monkeypatch, _FakeResponse(xml))
+    fsync_calls = []
+    monkeypatch.setattr(flow_epg.os, "fsync", lambda fd: fsync_calls.append(fd))
+
+    provider = flow_epg.FlowEPGProvider(strip_remote_icons=False)
+    out = provider._download_epg_fallback(force=True)
+    assert out == epg_env.profile / "epg.xml"
+    assert fsync_calls == []
+
+
+def test_cleanup_stale_epg_temps_on_init_and_before_download(epg_env, monkeypatch):
+    flow_epg = _m("resources.lib.flow_epg")
+    stale_xml = epg_env.profile / ".epg.xml.tmp-999-1"
+    stale_gz = epg_env.profile / ".epg.xml.gz.tmp-999-2"
+    fresh_tmp = epg_env.profile / ".epg.xml.tmp-999-3"
+    other_file = epg_env.profile / "epg.xml"
+    for p in (stale_xml, stale_gz, fresh_tmp, other_file):
+        p.write_bytes(b"data")
+    old = time.time() - 4000.0
+    os.utime(stale_xml, (old, old))
+    os.utime(stale_gz, (old, old))
+
+    flow_epg.FlowEPGProvider()
+    assert not stale_xml.exists()
+    assert not stale_gz.exists()
+    assert fresh_tmp.exists()
+    assert other_file.exists()
+
+    # Also cleans before download
+    _patch_epg_source(monkeypatch)
+    stale_before_dl = epg_env.profile / ".epg.xml.tmp-888-1"
+    stale_before_dl.write_bytes(b"old")
+    os.utime(stale_before_dl, (old, old))
+    _patch_urlopen(monkeypatch, _FakeResponse(_make_xmltv(70_000)))
+    prov = flow_epg.FlowEPGProvider(strip_remote_icons=False)
+    assert prov._download_epg_fallback(force=True) is not None
+    assert not stale_before_dl.exists()
+
+
+def test_download_and_sanitize_mutually_exclusive_under_refresh_in_flight(epg_env, monkeypatch):
+    flow_epg = _m("resources.lib.flow_epg")
+    _patch_epg_source(monkeypatch)
+    xml_path = epg_env.profile / "epg.xml"
+    xml_path.write_bytes(_make_xmltv_with_icons(min_bytes=60_000))
+    provider = flow_epg.FlowEPGProvider(strip_remote_icons=True)
+
+    # Simulate download in flight -> sanitize must skip cleanly without blocking
+    with provider._refresh_lock:
+        provider._refresh_in_flight = True
+    try:
+        assert provider.sanitize_existing_epg_files() is False
+        assert provider.schedule_sanitize_background() is False
+        assert provider._download_epg_fallback(force=True) is None
+    finally:
+        with provider._refresh_lock:
+            provider._refresh_in_flight = False

@@ -17,7 +17,7 @@ import socket
 import ssl
 import threading
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 import urllib.parse
 import urllib.request
 
@@ -148,6 +148,133 @@ class HttpResponse:
             for key, value in self.headers.items():
                 msg[str(key)] = str(value)
             self.headers = msg
+
+
+def _read_resp_header(resp: Any, name: str) -> Optional[str]:
+    """Lee una cabecera HTTP de manera case-insensitive sobre HTTPResponse o dicts."""
+    getter = getattr(resp, "getheader", None)
+    if callable(getter):
+        return getter(name)
+    hdrs = getattr(resp, "headers", None)
+    if hdrs is None:
+        return None
+    val = hdrs.get(name)
+    if val is not None:
+        return val
+    low = name.lower()
+    for k, v in hdrs.items():
+        if str(k).lower() == low:
+            return v
+    return None
+
+
+class _PooledStreamResponse:
+    """Stream wrapper sobre HttpKeepAlivePool que reutiliza socket solo en EOF limpio."""
+
+    def __init__(
+        self,
+        pool: "HttpKeepAlivePool",
+        key: Tuple[str, str, int],
+        conn: http.client.HTTPConnection,
+        resp: http.client.HTTPResponse,
+        method: str,
+    ) -> None:
+        self._pool = pool
+        self._key = key
+        self._conn = conn
+        self._resp = resp
+        self._method = method.upper()
+        self.status = int(resp.status)
+        self.headers = resp.headers
+        self.reason = getattr(resp, "reason", "") or ""
+        raw_clen = _read_resp_header(resp, "Content-Length")
+        clen_str = str(raw_clen).strip() if raw_clen is not None else ""
+        self._content_length: Optional[int] = int(clen_str) if clen_str.isdigit() else None
+        conn_hdr = str(_read_resp_header(resp, "Connection") or "").lower()
+        self._will_close = bool(getattr(resp, "will_close", False)) or ("close" in conn_hdr)
+        self._bytes_read = 0
+        self._eof = self._method == "HEAD"
+        self._error = False
+        self._closed = False
+        self._close_lock = threading.Lock()
+
+    def read(self, n: int = -1) -> bytes:
+        """Lee hasta ``n`` bytes del stream, marcando EOF limpio si corresponde."""
+        if self._closed:
+            return b""
+        if self._method == "HEAD":
+            self._eof = True
+            return b""
+        try:
+            amt = None if (n is None or n < 0) else n
+            data = self._resp.read(amt)
+        except Exception:
+            self._error = True
+            raise
+        self._bytes_read += len(data)
+        resp_closed = bool(getattr(self._resp, "isclosed", lambda: False)())
+        if self._content_length is not None:
+            if self._bytes_read == self._content_length and resp_closed:
+                self._eof = True
+            elif not data and self._bytes_read < self._content_length:
+                self._error = True
+        elif resp_closed:
+            self._eof = True
+        return data
+
+    def close(self) -> None:
+        """Cierra el stream y devuelve la conexión al pool solo si alcanzó EOF limpio."""
+        with self._close_lock:
+            if self._closed:
+                return
+            self._closed = True
+
+        if (self._method == "HEAD" or self._content_length == 0) and not self._error:
+            try:
+                if self._method == "HEAD" or not bool(getattr(self._resp, "isclosed", lambda: False)()):
+                    leftover = self._resp.read()
+                    if leftover:
+                        self._bytes_read += len(leftover)
+                if self._method == "HEAD" or self._bytes_read == self._content_length:
+                    self._eof = True
+            except Exception:
+                self._error = True
+
+        resp_closed = bool(getattr(self._resp, "isclosed", lambda: False)())
+        truncated = (
+            self._method != "HEAD"
+            and self._content_length is not None
+            and self._bytes_read != self._content_length
+        )
+        can_reuse = (
+            not self._error
+            and not self._will_close
+            and not truncated
+            and (self._eof or resp_closed)
+            and getattr(self._conn, "sock", None) is not None
+        )
+        try:
+            self._resp.close()
+        except Exception:
+            pass
+        if can_reuse:
+            self._pool._release(self._key, self._conn)
+        else:
+            self._pool._close_quietly(self._conn)
+
+    def __enter__(self) -> "_PooledStreamResponse":
+        return self
+
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
+        if exc_type is not None:
+            self._error = True
+        self.close()
+
+    def __del__(self) -> None:
+        try:
+            self.close()
+        except Exception:
+            pass
 
 
 class HttpKeepAlivePool:
@@ -412,6 +539,66 @@ class HttpKeepAlivePool:
 
         resp.final_url = current_url
         return resp
+
+    def open_stream(
+        self,
+        method: str,
+        url: str,
+        headers: Optional[Dict[str, str]] = None,
+        timeout: float = 5.0,
+        on_socket: Optional[Callable[[Any], None]] = None,
+    ) -> _PooledStreamResponse:
+        """Abre un stream HTTP/HTTPS sobre el pool sin cargar el cuerpo en RAM."""
+        parts = urllib.parse.urlsplit(url)
+        scheme = (parts.scheme or "").lower()
+        if scheme not in ("http", "https") or not parts.hostname:
+            raise ValueError(f"URL HTTP inválida: {url}")
+
+        host = parts.hostname
+        port = parts.port or (443 if scheme == "https" else 80)
+        req_path = parts.path or "/"
+        if parts.query:
+            req_path = f"{req_path}?{parts.query}"
+
+        key = (scheme, host, port)
+        req_headers = dict(headers) if headers else {}
+        if not any(k.lower() == "connection" for k in req_headers):
+            req_headers["Connection"] = "keep-alive"
+
+        method_upper = method.upper()
+        for attempt in range(2):
+            conn, reused = self._acquire(key, timeout)
+            try:
+                if not reused:
+                    self._ensure_nodelay(conn)
+                if on_socket is not None:
+                    sock = getattr(conn, "sock", None)
+                    if sock is not None:
+                        on_socket(sock)
+                conn.request(method_upper, req_path, headers=req_headers)
+                resp = conn.getresponse()
+                if method_upper == "HEAD":
+                    try:
+                        resp.read()
+                    except Exception:
+                        pass
+                return _PooledStreamResponse(
+                    pool=self,
+                    key=key,
+                    conn=conn,
+                    resp=resp,
+                    method=method_upper,
+                )
+            except self._RETRYABLE_ERRORS:
+                self._close_quietly(conn)
+                if reused and attempt == 0:
+                    continue
+                raise
+            except Exception:
+                self._close_quietly(conn)
+                raise
+
+        raise RuntimeError(f"Fallo inesperado abriendo stream {method_upper} {host}")
 
     def close(self) -> None:
         """Cierra todas las conexiones activas del pool."""

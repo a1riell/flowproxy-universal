@@ -1,9 +1,9 @@
-# Flow IPTV Universal v2.1.3 (`service.iptv.flowproxy`)
+# Flow IPTV Universal v2.1.4 (`service.iptv.flowproxy`)
 
 **Proxy IPTV local, autónomo y multi-dispositivo para Kodi 19, 20 y 21.**
 Resuelve **Flow Telecom Argentina**, la categoría **\[17\] MAGMA**, **\[18\]/\[19\] Disney+ / ESPN en Vivo** y la categoría opt-in **\[20\] DGO BACKUP**, sirve la **guía EPG oficial de Flow** y ofrece **TV en Vivo directa a 1 clic** sin exigir PVR. Funciona en Windows, Linux, macOS, Android/Android TV, CoreELEC/LibreELEC y Raspberry Pi, y convive sin conflictos con **Xuper TV**.
 
-> **Versión:** 2.1.3 · **ID:** `service.iptv.flowproxy` · **Nombre visible:** Flow IPTV Universal
+> **Versión:** 2.1.4 · **ID:** `service.iptv.flowproxy` · **Nombre visible:** Flow IPTV Universal
 > **Compatibilidad:** Kodi 19 (Matrix), Kodi 20 (Nexus), Kodi 21 (Omega) · Python 3.8 – 3.14
 
 ---

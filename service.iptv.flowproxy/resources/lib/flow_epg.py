@@ -163,6 +163,31 @@ def _resolve_strip_remote_icons(explicit: Optional[bool] = None) -> bool:
     return bool(resolve_bool_with_profile(raw, default))
 
 
+def _cleanup_stale_epg_temps(
+    profile_dir: Optional[Path] = None, max_age_seconds: float = 3600.0
+) -> int:
+    """Elimina archivos temporales huérfanos ``.epg.xml*.tmp-*`` con antigüedad > max_age_seconds."""
+    try:
+        target_dir = Path(profile_dir) if profile_dir is not None else get_addon_profile_dir()
+        if not target_dir.is_dir():
+            return 0
+    except OSError:
+        return 0
+    cutoff = time.time() - max(0.0, float(max_age_seconds))
+    removed = 0
+    try:
+        for entry in target_dir.glob(".epg.xml*.tmp-*"):
+            try:
+                if entry.is_file() and entry.stat().st_mtime < cutoff:
+                    entry.unlink()
+                    removed += 1
+            except OSError:
+                continue
+    except OSError:
+        pass
+    return removed
+
+
 def _atomic_write_bytes(target: Path, payload: bytes) -> None:
     """Escribe bytes de forma atómica mediante archivo .tmp y os.replace."""
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -196,7 +221,6 @@ class FlowEPGProvider:
             validate_not_forbidden_epg(self.epg_source)
         self.strip_remote_icons = _resolve_strip_remote_icons(strip_remote_icons)
         self._sanitized_checked: bool = False
-        self._sanitize_in_flight: bool = False
         self._cache_lock = threading.Lock()
         self._cached_xml: Optional[bytes] = None
         self._cached_gz: Optional[bytes] = None
@@ -214,7 +238,9 @@ class FlowEPGProvider:
         self._channels_file = Path(__file__).resolve().parent / "flow_channels.json"
         self._refresh_lock = threading.Lock()
         self._refresh_in_flight: bool = False
+        self._refresh_thread_id: Optional[int] = None
         self._last_download_attempt: Optional[float] = None
+        _cleanup_stale_epg_temps()
 
     def refresh_settings(self) -> None:
         """Relee ajustes EPG (enable_epg, epg_source, local_logos_only) en caliente."""
@@ -298,11 +324,29 @@ class FlowEPGProvider:
         ssl_context: Optional[ssl.SSLContext] = None,
         min_bytes: Optional[int] = None,
         stop_event: Optional[threading.Event] = None,
+        fsync: bool = False,
     ) -> Optional[Path]:
         """Descarga EPG XMLTV en streaming de chunks hacia .tmp y lo reemplaza atómicamente."""
+        source_url = self.epg_source if self.epg_source.lower().startswith("https://") else REMOTE_EPG_FALLBACK_URL
+        if not source_url:
+            return None
+
         now_mono = time.monotonic()
+        owns_flight = False
         with self._refresh_lock:
+            owns_flight = (
+                self._refresh_in_flight
+                and self._refresh_thread_id == threading.get_ident()
+            )
+            if not owns_flight:
+                if self._refresh_in_flight:
+                    return None
+                self._refresh_in_flight = True
+                self._refresh_thread_id = threading.get_ident()
             if self._in_cooldown_locked(now_mono, force):
+                if not owns_flight:
+                    self._refresh_in_flight = False
+                    self._refresh_thread_id = None
                 return None
             self._last_download_attempt = now_mono
 
@@ -314,11 +358,10 @@ class FlowEPGProvider:
         try:
             if stop_event is not None and stop_event.is_set():
                 return None
-            source_url = self.epg_source if self.epg_source.lower().startswith("https://") else REMOTE_EPG_FALLBACK_URL
-            if not source_url:
-                return None
             if source_url.lower().startswith("http://"):
                 raise ValueError("La fuente EPG debe usar HTTPS")
+            profile_dir = get_addon_profile_dir()
+            _cleanup_stale_epg_temps(profile_dir)
             req = urllib.request.Request(
                 source_url,
                 headers={
@@ -373,7 +416,7 @@ class FlowEPGProvider:
                     combined = tail_window + clean_chunk
                     if not has_tv_open and b"<tv" in combined:
                         has_tv_open = True
-                    tail_window = combined[-32:]
+                    tail_window = combined[-512:]
                     total_xml_bytes += len(clean_chunk)
                     xml_fh.write(clean_chunk)
                     if comp is not None:
@@ -444,11 +487,12 @@ class FlowEPGProvider:
                             gz_fh.write(gz_tail)
                     xml_fh.flush()
                     gz_fh.flush()
-                    try:
-                        os.fsync(xml_fh.fileno())
-                        os.fsync(gz_fh.fileno())
-                    except OSError:
-                        pass
+                    if fsync:
+                        try:
+                            os.fsync(xml_fh.fileno())
+                            os.fsync(gz_fh.fileno())
+                        except OSError:
+                            pass
 
                 atomic_replace_file(tmp_xml, xml_path)
                 tmp_xml = None
@@ -488,19 +532,28 @@ class FlowEPGProvider:
                             tmp_file.unlink()
                     except OSError:
                         pass
+            if not owns_flight:
+                with self._refresh_lock:
+                    self._refresh_in_flight = False
+                    self._refresh_thread_id = None
             gc.collect()
 
     def _schedule_epg_refresh(
         self, force: bool = False, stop_event: Optional[threading.Event] = None
     ) -> bool:
         """Programa como máximo una descarga en segundo plano concurrente (single-flight)."""
+        if not self.epg_source and not REMOTE_EPG_FALLBACK_URL:
+            return False
         now_mono = time.monotonic()
         with self._refresh_lock:
             if self._refresh_in_flight or self._in_cooldown_locked(now_mono, force):
                 return False
             self._refresh_in_flight = True
+            self._refresh_thread_id = None
 
         def _worker() -> None:
+            with self._refresh_lock:
+                self._refresh_thread_id = threading.get_ident()
             try:
                 try:
                     self._download_epg_fallback(force=force, stop_event=stop_event)
@@ -511,6 +564,7 @@ class FlowEPGProvider:
                 log_warn(f"Error en refresco EPG en segundo plano: {exc}")
             finally:
                 with self._refresh_lock:
+                    self._refresh_thread_id = None
                     self._refresh_in_flight = False
 
         try:
@@ -523,6 +577,7 @@ class FlowEPGProvider:
             return True
         except Exception as exc:
             with self._refresh_lock:
+                self._refresh_thread_id = None
                 self._refresh_in_flight = False
             log_warn(f"No se pudo iniciar hilo de refresco EPG: {exc}")
             return False
@@ -626,6 +681,19 @@ class FlowEPGProvider:
         gz_path = profile_dir / "epg.xml.gz"
 
         with self._refresh_lock:
+            owns_flight = (
+                self._refresh_in_flight
+                and self._refresh_thread_id == threading.get_ident()
+            )
+            if not owns_flight:
+                if self._refresh_in_flight:
+                    return False
+                self._refresh_in_flight = True
+                self._refresh_thread_id = threading.get_ident()
+
+        tmp_xml: Optional[Path] = None
+        tmp_gz: Optional[Path] = None
+        try:
             xml_ok = xml_path.is_file() and xml_path.stat().st_size > 0
             gz_ok = gz_path.is_file() and gz_path.stat().st_size > 0
             if not xml_ok and not gz_ok:
@@ -653,64 +721,67 @@ class FlowEPGProvider:
             pending_icons = b""
             gz_hasher = hashlib.sha256()
 
-            try:
-                with opener(src_path, "rb") as src_fh, open(
-                    tmp_xml, "wb", buffering=EPG_SANITIZE_CHUNK_SIZE
-                ) as xml_fh, open(tmp_gz, "wb", buffering=EPG_SANITIZE_CHUNK_SIZE) as gz_fh:
-                    while True:
-                        chunk = src_fh.read(EPG_SANITIZE_CHUNK_SIZE)
-                        if not chunk:
-                            break
-                        clean, pending_icons = strip_remote_epg_icons(chunk, pending_icons)
-                        if clean:
-                            xml_fh.write(clean)
-                            gz_out = comp.compress(clean)
-                            if gz_out:
-                                gz_hasher.update(gz_out)
-                                gz_fh.write(gz_out)
+            with opener(src_path, "rb") as src_fh, open(
+                tmp_xml, "wb", buffering=EPG_SANITIZE_CHUNK_SIZE
+            ) as xml_fh, open(tmp_gz, "wb", buffering=EPG_SANITIZE_CHUNK_SIZE) as gz_fh:
+                while True:
+                    chunk = src_fh.read(EPG_SANITIZE_CHUNK_SIZE)
+                    if not chunk:
+                        break
+                    clean, pending_icons = strip_remote_epg_icons(chunk, pending_icons)
+                    if clean:
+                        xml_fh.write(clean)
+                        gz_out = comp.compress(clean)
+                        if gz_out:
+                            gz_hasher.update(gz_out)
+                            gz_fh.write(gz_out)
 
-                    if pending_icons:
-                        tail = flush_remote_epg_icons(pending_icons)
-                        if tail:
-                            xml_fh.write(tail)
-                            gz_out = comp.compress(tail)
-                            if gz_out:
-                                gz_hasher.update(gz_out)
-                                gz_fh.write(gz_out)
+                if pending_icons:
+                    tail = flush_remote_epg_icons(pending_icons)
+                    if tail:
+                        xml_fh.write(tail)
+                        gz_out = comp.compress(tail)
+                        if gz_out:
+                            gz_hasher.update(gz_out)
+                            gz_fh.write(gz_out)
 
-                    gz_tail = comp.flush()
-                    if gz_tail:
-                        gz_hasher.update(gz_tail)
-                        gz_fh.write(gz_tail)
-                    xml_fh.flush()
-                    gz_fh.flush()
+                gz_tail = comp.flush()
+                if gz_tail:
+                    gz_hasher.update(gz_tail)
+                    gz_fh.write(gz_tail)
+                xml_fh.flush()
+                gz_fh.flush()
+                try:
+                    os.fsync(xml_fh.fileno())
+                    os.fsync(gz_fh.fileno())
+                except OSError:
+                    pass
+
+            atomic_replace_file(tmp_xml, xml_path)
+            tmp_xml = None
+            atomic_replace_file(tmp_gz, gz_path)
+            tmp_gz = None
+            update_epg_snapshot_meta(
+                str(profile_dir),
+                etag_epg=f'"{gz_hasher.hexdigest()[:32]}"',
+                saved_at=time.time(),
+                fsync=False,
+            )
+        except Exception as exc:
+            log_warn(f"Error sanitizando EPG existente en disco: {exc}")
+            return False
+        finally:
+            for tmp_file in (tmp_xml, tmp_gz):
+                if tmp_file is not None:
                     try:
-                        os.fsync(xml_fh.fileno())
-                        os.fsync(gz_fh.fileno())
+                        if tmp_file.exists():
+                            tmp_file.unlink()
                     except OSError:
                         pass
-
-                atomic_replace_file(tmp_xml, xml_path)
-                tmp_xml = None
-                atomic_replace_file(tmp_gz, gz_path)
-                tmp_gz = None
-                update_epg_snapshot_meta(
-                    str(profile_dir),
-                    etag_epg=f'"{gz_hasher.hexdigest()[:32]}"',
-                    saved_at=time.time(),
-                    fsync=False,
-                )
-            except Exception as exc:
-                log_warn(f"Error sanitizando EPG existente en disco: {exc}")
-                return False
-            finally:
-                for tmp_file in (tmp_xml, tmp_gz):
-                    if tmp_file is not None:
-                        try:
-                            if tmp_file.exists():
-                                tmp_file.unlink()
-                        except OSError:
-                            pass
+            if not owns_flight:
+                with self._refresh_lock:
+                    self._refresh_in_flight = False
+                    self._refresh_thread_id = None
 
         with self._cache_lock:
             self._cached_xml = None
@@ -736,18 +807,22 @@ class FlowEPGProvider:
         if not self.strip_remote_icons or self._sanitized_checked:
             return False
         with self._refresh_lock:
-            if self._sanitized_checked or self._sanitize_in_flight:
+            if self._sanitized_checked or self._refresh_in_flight:
                 return False
-            self._sanitize_in_flight = True
+            self._refresh_in_flight = True
+            self._refresh_thread_id = None
 
         def _worker() -> None:
+            with self._refresh_lock:
+                self._refresh_thread_id = threading.get_ident()
             try:
                 self._maybe_sanitize_existing_epg_once()
             except Exception as exc:  # noqa: BLE001
                 log_warn(f"Error sanitizando EPG en segundo plano: {exc}")
             finally:
                 with self._refresh_lock:
-                    self._sanitize_in_flight = False
+                    self._refresh_thread_id = None
+                    self._refresh_in_flight = False
 
         try:
             threading.Thread(
@@ -758,7 +833,8 @@ class FlowEPGProvider:
             return True
         except Exception:
             with self._refresh_lock:
-                self._sanitize_in_flight = False
+                self._refresh_thread_id = None
+                self._refresh_in_flight = False
             return False
 
     def get_epg_stream(

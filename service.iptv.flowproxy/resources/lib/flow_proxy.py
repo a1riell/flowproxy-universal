@@ -242,8 +242,8 @@ class FlowProxyResolver:
     SAFETY_MARGIN_SECONDS = 300.0
     MAX_TOKEN_LIFETIME_SECONDS = 7 * 24 * 3600
     FALLBACK_TTL_SECONDS = 900.0
-    FHD_NEGATIVE_TTL_SECONDS = 300.0
-    FHD_POSITIVE_TTL_SECONDS = 300.0
+    FHD_NEGATIVE_TTL_SECONDS = 900.0
+    FHD_POSITIVE_TTL_SECONDS = 1800.0
     FHD_PROBE_MAX_BYTES = 65536
     FHD_INIT_PROBE_MAX_BYTES = 256
     FHD_CACHE_MAX_ENTRIES = FHD_CACHE_MAX_ENTRIES
@@ -514,6 +514,9 @@ class FlowProxyResolver:
         if m_base and m_base.group(1).strip():
             base_url = urllib.parse.urljoin(manifest_url, html.unescape(m_base.group(1).strip()))
 
+        manifest_host = (urllib.parse.urlsplit(manifest_url).hostname or "").lower().rstrip(".")
+        base_host = (urllib.parse.urlsplit(base_url).hostname or "").lower().rstrip(".")
+
         def _resolve_block(block: str) -> Optional[str]:
             m_init = re.search(
                 r'\b(?:initialization|sourceURL)\s*=\s*"([^"]+)"',
@@ -542,7 +545,24 @@ class FlowProxyResolver:
                     tpl = tpl.replace("$Bandwidth$", html.unescape(m_bw.group(1).strip()))
             if "$" in tpl:
                 return None
-            return urllib.parse.urljoin(base_url, tpl)
+            joined = urllib.parse.urljoin(base_url, tpl)
+            try:
+                parsed = urllib.parse.urlsplit(joined)
+            except Exception:
+                return None
+            if parsed.scheme.lower() not in ("http", "https"):
+                return None
+            host = (parsed.hostname or "").lower().rstrip(".")
+            if not host:
+                return None
+            same_origin = bool(manifest_host) and host == manifest_host and (not base_host or base_host == manifest_host)
+            flow_domain = any(
+                host == suffix or host.endswith(f".{suffix}")
+                for suffix in ("cvattv.com.ar", "flow.com.ar")
+            )
+            if not (same_origin or flow_domain):
+                return None
+            return joined
 
         blocks = list(
             re.finditer(
@@ -567,7 +587,7 @@ class FlowProxyResolver:
             resolved = _resolve_block(body)
             if not resolved:
                 continue
-            marker = (attrs + " " + body[:512]).lower()
+            marker = (attrs + " " + body).lower()
             if any(k in marker for k in ("video", "avc1", "hvc1", "height=")):
                 return resolved
             if fallback_url is None:

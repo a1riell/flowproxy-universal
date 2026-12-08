@@ -42,6 +42,9 @@ _SECRET_RE = re.compile(
     rb"(?<![A-Za-z_])auth\s*=|"
     rb"pass(?:word|wd|phrase)?\s*=|\|Authorization=|authorization\s*=|sig\s*=)", re.I
 )
+_HARD_SECRET_RE = re.compile(
+    rb"(eyJ[A-Za-z0-9_-]{10,}|\b[0-9a-fA-F]{32}:[0-9a-fA-F]{32}\b)", re.I
+)
 # Líneas KODIPROP legítimas que no deben invalidar el snapshot:
 #  - ClearKey W3C inyectada por la bóveda local o endpoint local DGO.
 #  - Licencia Widevine servida por el propio proxy local (Disney+ / DGO).
@@ -128,6 +131,10 @@ def _playlist_safe(data: bytes, allow_public_direct_urls: bool = True) -> bool:
         ):
             # Sólo se permiten las variantes locales/ClearKey allowlisted.
             return False
+        if line.startswith(b"#EXTINF"):
+            if _HARD_SECRET_RE.search(line):
+                return False
+            continue
         if _SECRET_RE.search(line):
             return False
         if line.startswith(b"#"):

@@ -7,8 +7,11 @@ sintéticos (sin sockets).  Los módulos bajo test se importan de forma diferida
 from __future__ import annotations
 
 import hashlib
+import http.server
 import importlib
 import json
+import socket
+import ssl
 import sys
 import threading
 from collections import OrderedDict
@@ -46,10 +49,13 @@ def _json(name):
 class RecordingPool:
     """Pool falso con respuestas encoladas y hook de sincronización."""
 
-    def __init__(self, responses=None, on_request=None):
+    def __init__(self, responses=None, on_request=None, stream_responses=None, on_stream=None):
         self.calls = []
+        self.stream_calls = []
         self._responses = list(responses or [])
+        self._stream_responses = list(stream_responses or [])
         self._on_request = on_request
+        self._on_stream = on_stream
         self.closed = False
 
     def request(self, method, url, headers=None, timeout=None, max_bytes=None,
@@ -63,6 +69,16 @@ class RecordingPool:
         if self._responses:
             return self._responses.pop(0)
         return _response(200, SIGNED_URL.encode("utf-8"))
+
+    def open_stream(self, method, url, headers=None, timeout=None, on_socket=None):
+        self.stream_calls.append(SimpleNamespace(
+            method=method, url=url, headers=dict(headers or {}), timeout=timeout, on_socket=on_socket,
+        ))
+        if self._on_stream is not None:
+            return self._on_stream(method, url, headers, timeout, on_socket)
+        if self._stream_responses:
+            return self._stream_responses.pop(0)
+        raise AssertionError("No hay stream encolado en RecordingPool")
 
     def close(self):
         self.closed = True
@@ -369,10 +385,13 @@ def test_magma_stream_endpoint_get_and_head_return_200_rewritten_m3u8(monkeypatc
             exp_abs = urllib.parse.quote("http://edge.m3uts.xyz/live/seg_002.ts?tok=abc", safe="")
             exp_key = urllib.parse.quote("http://tv.m3uts.xyz/stream/secure/tok_offline/keys/k1.key", safe="")
             exp_map = urllib.parse.quote("https://cdn.tvcluboficial.com/init.mp4", safe="")
-            assert f"http://127.0.0.1:18080/kodi/magma/seg?u={exp_rel}" in body
-            assert f"http://127.0.0.1:18080/kodi/magma/seg?u={exp_abs}" in body
-            assert f'URI="http://127.0.0.1:18080/kodi/magma/seg?u={exp_key}"' in body
-            assert f'URI="http://127.0.0.1:18080/kodi/magma/seg?u={exp_map}"' in body
+            exp_s = urllib.parse.quote(LOGO_SLUG, safe="")
+            assert f"http://127.0.0.1:18080/kodi/magma/seg?u={exp_rel}&s={exp_s}" in body
+            assert f"http://127.0.0.1:18080/kodi/magma/seg?u={exp_abs}&s={exp_s}" in body
+            assert f'URI="http://127.0.0.1:18080/kodi/magma/seg?u={exp_key}&s={exp_s}"' in body
+            assert f'URI="http://127.0.0.1:18080/kodi/magma/seg?u={exp_map}&s={exp_s}"' in body
+            assert handler.close_connection is True
+            assert cap.headers["Connection"] == "close"
         else:
             assert cap.body.getvalue() == b""
 
@@ -421,8 +440,7 @@ def test_magma_segment_allowlist_and_ssrf_403(monkeypatch):
 def test_magma_segment_proxy_streams_chunks_and_closes_upstream(monkeypatch):
     import urllib.parse
 
-    magma_module = _m("resources.lib.magma_resolver")
-    payload = b"TSPKT" * 10000  # > 32 KiB
+    payload = b"TSPKT" * 15000  # > 64 KiB
     closed = []
 
     class _FakeStream:
@@ -437,15 +455,8 @@ def test_magma_segment_proxy_streams_chunks_and_closes_upstream(monkeypatch):
         def close(self):
             closed.append(True)
 
-    seen_reqs = []
-
-    class _FakeOpener:
-        def open(self, req, timeout=None):
-            seen_reqs.append((req.full_url, dict(req.header_items()), timeout))
-            return _FakeStream(payload)
-
-    monkeypatch.setattr(magma_module.urllib.request, "build_opener", lambda *a, **k: _FakeOpener())
-    resolver = _resolver(monkeypatch=monkeypatch)
+    pool = RecordingPool(stream_responses=[_FakeStream(payload)])
+    resolver = _resolver(pool, monkeypatch=monkeypatch)
     seg_url = "http://edge.m3uts.xyz/live/seg_001.ts?tok=1"
     handler, cap = _plain_handler(
         f"/kodi/magma/seg?u={urllib.parse.quote(seg_url, safe='')}", resolver
@@ -453,11 +464,13 @@ def test_magma_segment_proxy_streams_chunks_and_closes_upstream(monkeypatch):
     handler._handle_request()
     assert cap.status == 200
     assert cap.headers["Content-Type"] == "video/mp2t"
+    assert cap.headers["Connection"] == "close"
+    assert handler.close_connection is True
     assert cap.body.getvalue() == payload
     assert len(cap.writes) >= 2
     assert closed == [True]
-    assert seen_reqs and seen_reqs[0][0] == seg_url
-    hdrs_lower = {k.lower(): v for k, v in seen_reqs[0][1].items()}
+    assert pool.stream_calls and pool.stream_calls[0].url == seg_url
+    hdrs_lower = {k.lower(): v for k, v in pool.stream_calls[0].headers.items()}
     assert hdrs_lower["user-agent"] == "Magma Player/10"
     assert hdrs_lower["x-app"] == "ps"
 
@@ -465,7 +478,7 @@ def test_magma_segment_proxy_streams_chunks_and_closes_upstream(monkeypatch):
 def test_magma_segment_redirect_to_blocked_marker_returns_503(monkeypatch):
     import urllib.parse
 
-    magma_module = _m("resources.lib.magma_resolver")
+    closed = []
 
     class _RedirectStream:
         def __init__(self, status, loc):
@@ -473,26 +486,24 @@ def test_magma_segment_redirect_to_blocked_marker_returns_503(monkeypatch):
             self.headers = {"Location": loc}
 
         def close(self):
-            pass
+            closed.append(True)
 
-    class _FakeOpener:
-        def open(self, req, timeout=None):
-            return _RedirectStream(302, "http://tv.m3uts.xyz/videos/magma_expired/msg.ts")
-
-    monkeypatch.setattr(magma_module.urllib.request, "build_opener", lambda *a, **k: _FakeOpener())
-    resolver = _resolver(monkeypatch=monkeypatch)
+    pool = RecordingPool(
+        stream_responses=[_RedirectStream(302, "http://tv.m3uts.xyz/videos/magma_expired/msg.ts")]
+    )
+    resolver = _resolver(pool, monkeypatch=monkeypatch)
     seg_url = "http://tv.m3uts.xyz/live/seg_001.ts"
     handler, cap = _plain_handler(
         f"/kodi/magma/seg?u={urllib.parse.quote(seg_url, safe='')}", resolver
     )
     handler._handle_request()
     assert cap.status == 503
+    assert closed == [True]
 
 
 def test_magma_segment_post_header_disconnect_ignored_cleanly(monkeypatch):
     import urllib.parse
 
-    magma_module = _m("resources.lib.magma_resolver")
     closed = []
 
     class _FakeStream:
@@ -510,12 +521,8 @@ def test_magma_segment_post_header_disconnect_ignored_cleanly(monkeypatch):
         def close(self):
             closed.append(True)
 
-    class _FakeOpener:
-        def open(self, req, timeout=None):
-            return _FakeStream()
-
-    monkeypatch.setattr(magma_module.urllib.request, "build_opener", lambda *a, **k: _FakeOpener())
-    resolver = _resolver(monkeypatch=monkeypatch)
+    pool = RecordingPool(stream_responses=[_FakeStream()])
+    resolver = _resolver(pool, monkeypatch=monkeypatch)
     seg_url = "http://tv.m3uts.xyz/live/seg_002.ts"
     handler, cap = _plain_handler(
         f"/kodi/magma/seg?u={urllib.parse.quote(seg_url, safe='')}", resolver
@@ -720,3 +727,370 @@ def test_sync_reloads_magma_and_clears_url_cache(monkeypatch):
     assert cap.status == 200
     assert resolver._url_cache == {}
     assert flow._channel_cache == {}
+
+
+# ── Endurecimiento v2.1.4: open_stream, retry, Range/HEAD, slots, logos, prewarm ──
+
+def test_http_pool_open_stream_reuses_only_clean_eof_and_invokes_on_socket():
+    utils = _m("resources.lib.utils")
+    mode = ["ok"]
+
+    class _StreamServerHandler(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, format, *args):
+            pass
+
+        def do_GET(self):
+            if mode[0] == "ok":
+                body = b"0123456789"
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            elif mode[0] == "truncated":
+                self.send_response(200)
+                self.send_header("Content-Length", "100")
+                self.end_headers()
+                self.wfile.write(b"short")
+                self.close_connection = True
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), _StreamServerHandler)
+    port = srv.server_address[1]
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    pool = utils.HttpKeepAlivePool(max_hosts=2, max_per_host=2)
+    try:
+        socks = []
+        with pool.open_stream("GET", f"http://127.0.0.1:{port}/a", on_socket=socks.append) as r1:
+            assert r1.status == 200
+            assert r1.read(4) == b"0123"
+            assert r1.read(16) == b"456789"
+            assert r1.read(16) == b""
+        assert len(socks) == 1
+        key = ("http", "127.0.0.1", port)
+        assert len(pool._pool.get(key, [])) == 1  # devuelto al pool tras EOF limpio
+
+        # Cierre temprano antes de EOF -> NO vuelve al pool
+        with pool.open_stream("GET", f"http://127.0.0.1:{port}/b", on_socket=socks.append) as r2:
+            assert r2.read(2) == b"01"
+        assert len(pool._pool.get(key, [])) == 0
+
+        # Truncado respecto a Content-Length -> NO vuelve al pool
+        mode[0] = "truncated"
+        with pool.open_stream("GET", f"http://127.0.0.1:{port}/c") as r3:
+            assert r3.read(64) == b"short"
+            assert r3.read(64) == b""
+        assert len(pool._pool.get(key, [])) == 0
+    finally:
+        pool.close()
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_magma_resolver_uses_verified_ssl_pool_by_default_and_for_unverified_injected(monkeypatch):
+    magma_module = _m("resources.lib.magma_resolver")
+    utils = _m("resources.lib.utils")
+    monkeypatch.setattr(magma_module, "get_addon_setting", lambda key, default="": default)
+
+    own = magma_module.MagmaResolver(http_pool=None)
+    try:
+        assert own._http_pool.ssl_context.verify_mode != ssl.CERT_NONE
+        assert own._segment_pool is None
+    finally:
+        own.close()
+
+    insecure_pool = utils.HttpKeepAlivePool(ssl_context=utils.create_insecure_ssl_context())
+    wrapped = magma_module.MagmaResolver(http_pool=insecure_pool)
+    try:
+        assert wrapped._segment_pool is not None
+        assert wrapped._segment_pool is not insecure_pool
+        assert wrapped._segment_pool.ssl_context.verify_mode != ssl.CERT_NONE
+    finally:
+        wrapped.close()
+        insecure_pool.close()
+
+
+@pytest.mark.parametrize("fail_resp", [
+    _response(401, b"unauth"),
+    _response(403, b"forbidden"),
+    _response(404, b"not found"),
+    _response(410, b"gone"),
+    _response(200, b""),
+    _response(200, b"#EXTM3U\n#EXTINF:5.0,\nhttp://tv.m3uts.xyz/videos/magma_expired/x.ts\n"),
+    _response(200, b"#EXTM3U\n#EXTINF:5.0,\nhttp://tv.m3uts.xyz/videos/magma_playstore/x.ts\n"),
+])
+def test_fetch_playlist_retries_once_when_cached_url_fails(monkeypatch, fail_resp):
+    fresh_url = "http://tv.m3uts.xyz/stream/secure/fresh_tok/635.m3u8"
+    pool = RecordingPool([
+        _response(200, SIGNED_URL.encode("utf-8")),  # resolve 1 (puebla caché)
+        fail_resp,                                  # GET desde caché falla
+        _response(200, fresh_url.encode("utf-8")),  # resolve 2 tras evict_cache
+        _response(200, SAMPLE_M3U8),                # GET reintento OK
+    ])
+    resolver = _resolver(pool, monkeypatch=monkeypatch)
+    assert resolver.resolve_stream(LOGO_SLUG) == SIGNED_URL
+
+    out = resolver.fetch_playlist(LOGO_SLUG, "http://127.0.0.1:18080/kodi/magma/seg?u=")
+    assert "http://127.0.0.1:18080/kodi/magma/seg?u=" in out
+    assert [c.method for c in pool.calls] == ["POST", "GET", "POST", "GET"]
+
+
+def test_fetch_playlist_gives_up_after_single_retry(monkeypatch):
+    magma_module = _m("resources.lib.magma_resolver")
+    fresh_url = "http://tv.m3uts.xyz/stream/secure/fresh_tok/635.m3u8"
+    pool = RecordingPool([
+        _response(200, SIGNED_URL.encode("utf-8")),
+        _response(403, b"expired"),
+        _response(200, fresh_url.encode("utf-8")),
+        _response(403, b"still expired"),
+    ])
+    resolver = _resolver(pool, monkeypatch=monkeypatch)
+    resolver.resolve_stream(LOGO_SLUG)
+    with pytest.raises(magma_module.MagmaUnavailableError):
+        resolver.fetch_playlist(LOGO_SLUG)
+    assert [c.method for c in pool.calls] == ["POST", "GET", "POST", "GET"]
+    assert resolver._url_cache == {}
+
+
+def test_magma_segment_truncated_content_length_forces_connection_close_and_shutdown(monkeypatch):
+    import urllib.parse
+
+    shutdown_calls = []
+
+    class _FakeStream:
+        def __init__(self):
+            self.status = 200
+            self.headers = {"Content-Type": "video/mp2t", "Content-Length": "1000"}
+            self._reads = 0
+
+        def read(self, n=-1):
+            self._reads += 1
+            return b"partial-data" if self._reads == 1 else b""
+
+        def close(self):
+            pass
+
+    pool = RecordingPool(stream_responses=[_FakeStream()])
+    resolver = _resolver(pool, monkeypatch=monkeypatch)
+    seg_url = "http://tv.m3uts.xyz/live/seg_trunc.ts"
+    handler, cap = _plain_handler(
+        f"/kodi/magma/seg?u={urllib.parse.quote(seg_url, safe='')}", resolver
+    )
+    handler.connection = SimpleNamespace(
+        shutdown=lambda how: shutdown_calls.append(how),
+    )
+    handler._handle_request()
+    assert cap.status == 200
+    assert cap.headers["Connection"] == "close"
+    assert cap.headers["Content-Length"] == "1000"
+    assert handler.close_connection is True
+    assert shutdown_calls == [socket.SHUT_RDWR]
+
+
+def test_magma_segment_range_206_head_and_403_cache_eviction(monkeypatch):
+    import urllib.parse
+
+    class _RangeStream:
+        def __init__(self):
+            self.status = 206
+            self.headers = {
+                "Content-Type": "video/mp2t",
+                "Content-Length": "5",
+                "Content-Range": "bytes 0-4/100",
+                "Accept-Ranges": "bytes",
+            }
+            self._done = False
+
+        def read(self, n=-1):
+            if self._done:
+                return b""
+            self._done = True
+            return b"12345"
+
+        def close(self):
+            pass
+
+    class _HeadStream:
+        def __init__(self):
+            self.status = 200
+            self.headers = {"Content-Type": "video/mp2t", "Content-Length": "100"}
+
+        def read(self, n=-1):
+            raise AssertionError("HEAD no debe leer cuerpo")
+
+        def close(self):
+            pass
+
+    class _ForbiddenStream:
+        def __init__(self):
+            self.status = 403
+            self.headers = {}
+
+        def close(self):
+            pass
+
+    pool = RecordingPool(
+        responses=[_response(200, SIGNED_URL.encode("utf-8"))],
+        stream_responses=[_RangeStream(), _HeadStream(), _ForbiddenStream()],
+    )
+    resolver = _resolver(pool, monkeypatch=monkeypatch)
+    resolver.resolve_stream(LOGO_SLUG)
+    assert resolver._url_cache
+
+    seg_url = "http://tv.m3uts.xyz/live/seg_range.ts"
+    q = f"/kodi/magma/seg?u={urllib.parse.quote(seg_url, safe='')}&s={LOGO_SLUG}"
+
+    h1, cap1 = _plain_handler(q, resolver, headers={"Host": "127.0.0.1:18080", "Range": "bytes=0-4"})
+    h1._handle_request()
+    assert cap1.status == 206
+    assert cap1.headers["Content-Range"] == "bytes 0-4/100"
+    assert cap1.headers["Accept-Ranges"] == "bytes"
+    assert cap1.headers["Connection"] == "close"
+    assert cap1.body.getvalue() == b"12345"
+    assert pool.stream_calls[0].headers["Range"] == "bytes=0-4"
+
+    h2, cap2 = _plain_handler(q, resolver, command="HEAD")
+    h2._handle_request(is_head=True)
+    assert cap2.status == 200
+    assert cap2.headers["Content-Length"] == "100"
+    assert cap2.body.getvalue() == b""
+    assert pool.stream_calls[1].method == "HEAD"
+
+    h3, cap3 = _plain_handler(q, resolver)
+    h3._handle_request()
+    assert cap3.status == 503
+    assert resolver._url_cache == {}
+
+
+def test_magma_seg_slots_saturate_503_while_control_endpoints_stay_responsive(monkeypatch):
+    import urllib.parse
+
+    http_server = _m("resources.lib.http_server")
+    srv, port = http_server.create_flow_server(0)
+    entered = threading.Event()
+    release = threading.Event()
+    seg_slots_cap = max(2, min(4, srv.max_workers - 3))
+    assert srv.max_workers - seg_slots_cap >= 3
+
+    class _BlockingStream:
+        status = 200
+        headers = {"Content-Type": "video/mp2t"}
+
+        def read(self, n=-1):
+            entered.set()
+            release.wait(timeout=4.0)
+            return b""
+
+        def close(self):
+            pass
+
+    pool = RecordingPool(on_stream=lambda *a, **k: _BlockingStream())
+    resolver = _resolver(pool, monkeypatch=monkeypatch)
+    prev_magma = http_server.FlowProxyHandler.magma_resolver
+    prev_res = http_server.FlowProxyHandler.resolver
+    http_server.FlowProxyHandler.magma_resolver = resolver
+    http_server.FlowProxyHandler.resolver = SimpleNamespace(
+        _slug_mappings={}, local_logos_only=False, get_auth_status=lambda: {"ok": True}
+    )
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        # Ocupar todos los slots de segmento en el servidor
+        for _ in range(seg_slots_cap):
+            assert srv._magma_seg_slots.acquire(timeout=0.5)
+
+        seg_url = urllib.parse.quote("http://tv.m3uts.xyz/live/seg_busy.ts", safe="")
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/kodi/magma/seg?u={seg_url}")
+        with pytest.raises(urllib.error.HTTPError) as exc_info:
+            urllib.request.urlopen(req, timeout=2.0)
+        assert exc_info.value.code == 503
+        exc_info.value.close()
+
+        # /status sigue respondiendo aunque los slots de segmento estén saturados
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/status", timeout=2.0) as resp:
+            assert resp.status == 200
+            assert resp.headers.get("Connection") == "close"
+            doc = json.loads(resp.read().decode("utf-8"))
+            assert doc["version"] == "2.1.4"
+    finally:
+        release.set()
+        for _ in range(seg_slots_cap):
+            try:
+                srv._magma_seg_slots.release()
+            except ValueError:
+                pass
+        http_server.FlowProxyHandler.magma_resolver = prev_magma
+        http_server.FlowProxyHandler.resolver = prev_res
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_connection_close_enforced_on_status_health_and_kodi_live(monkeypatch):
+    http_server = _m("resources.lib.http_server")
+    flow = SimpleNamespace(
+        _slug_mappings={"telefe": {"canonical_name": "Telefe"}},
+        local_logos_only=False,
+        resolve_stream=lambda slug: "https://edge.example.invalid/live/telefe.mpd",
+    )
+    for path in ("/status", "/health", "/kodi/live/telefe.mpd"):
+        h, cap = _plain_handler(path, _resolver(monkeypatch=monkeypatch), flow=flow)
+        h._handle_request()
+        assert h.close_connection is True
+        assert cap.headers.get("Connection") == "close"
+
+
+def test_api_channels_respects_local_logos_only_and_negative_cache_cap(monkeypatch, tmp_path):
+    http_server = _m("resources.lib.http_server")
+    assert http_server._LOGO_NEGATIVE_MAX_ENTRIES == 1024
+
+    profile = _prepare_logo_env(monkeypatch, tmp_path)
+    logos_dir = profile / "logos"
+    logos_dir.mkdir(parents=True, exist_ok=True)
+    cached_url = "https://cdn.example.invalid/cached.png"
+    url_hash = hashlib.sha256(cached_url.encode("utf-8")).hexdigest()
+    (logos_dir / f"{url_hash}.img").write_bytes(PNG_BYTES)
+
+    flow = SimpleNamespace(
+        _slug_mappings={
+            "ch-cached": {"canonical_name": "Cached", "tvg_logo": cached_url},
+            "ch-missing": {"canonical_name": "Missing", "tvg_logo": "https://cdn.example.invalid/missing.png"},
+        },
+        local_logos_only=True,
+    )
+    magma = _resolver(monkeypatch=monkeypatch)
+    monkeypatch.setattr(http_server, "disney_active", lambda force=False: False)
+    monkeypatch.setattr(http_server, "_dgo_setting_enabled", lambda: False)
+
+    h, cap = _plain_handler("/api/channels", magma, flow=flow)
+    h._handle_request()
+    assert cap.status == 200
+    payload = json.loads(cap.body.getvalue().decode("utf-8"))
+    by_slug = {item["slug"]: item for item in payload["channels"]}
+    assert by_slug["ch-cached"]["logo_url"] == "http://127.0.0.1:18080/logo/ch-cached"
+    assert by_slug["ch-missing"]["logo_url"] == ""
+    assert by_slug[LOGO_SLUG]["logo_url"] == ""
+
+
+def test_prewarm_playlist_safe_allows_extinf_metadata_words_but_blocks_real_secrets():
+    prewarm_store = _m("resources.lib.prewarm_store")
+    safe_m3u = (
+        b"#EXTM3U\n"
+        b'#EXTINF:-1 tvg-id="ev1",Especial key=vivo token=gratis auth=ok sig=1 pass=libre\n'
+        b"http://127.0.0.1:18080/kodi/live/ev1.mpd\n"
+    )
+    assert prewarm_store._playlist_safe(safe_m3u) is True
+
+    extinf_jwt = (
+        b"#EXTM3U\n"
+        b'#EXTINF:-1 tvg-id="ev2",Evento eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\n'
+        b"http://127.0.0.1:18080/kodi/live/ev2.mpd\n"
+    )
+    assert prewarm_store._playlist_safe(extinf_jwt) is False
+
+    url_token = (
+        b"#EXTM3U\n"
+        b'#EXTINF:-1 tvg-id="ev3",Evento normal\n'
+        b"http://127.0.0.1:18080/kodi/live/ev3.mpd?token=secreto\n"
+    )
+    assert prewarm_store._playlist_safe(url_token) is False

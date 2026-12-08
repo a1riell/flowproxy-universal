@@ -1,4 +1,4 @@
-"""Background service entrypoint for Kodi: service.iptv.flowproxy v2.1.3 Universal."""
+"""Background service entrypoint for Kodi: service.iptv.flowproxy v2.1.4 Universal."""
 
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ from resources.lib.utils import (
 )
 
 ADDON_ID = "service.iptv.flowproxy"
-ADDON_VERSION = "2.1.3"
+ADDON_VERSION = "2.1.4"
 DEFAULT_PORT = 18080
 DISNEY_CATALOG_POLL_INTERVAL = 60.0
 DISNEY_SNAPSHOT_PULL_INTERVAL = 600.0
@@ -378,12 +378,14 @@ def _tick_dgo_maintenance(
     esperar 30 min; al desactivarlo en caliente cierra el resolver DGO.
     """
     global _dgo_was_enabled
+    if not _dgo_was_enabled and now < next_check:
+        return next_check
     enabled = _is_bool_setting("enable_dgo_backup", False)
     if not enabled:
         _dgo_was_enabled = False
         if getattr(FlowProxyHandler, "dgo_resolver", None) is not None:
             FlowProxyHandler.close_dgo_resolver()
-        return now
+        return now + 15.0
     just_enabled = not _dgo_was_enabled
     if not just_enabled and now < next_check:
         return next_check
@@ -407,6 +409,7 @@ def _tick_dgo_maintenance(
 
 def _repair_cold_start_pvr(
     provision_changed: bool = False,
+    provision_created: bool = False,
     timeout: float = 75.0,
     poll_interval: float = 1.0,
     empty_confirm_samples: int = 5,
@@ -428,7 +431,7 @@ def _repair_cold_start_pvr(
     if _aborted(safe_monitor):
         return
 
-    effective_timeout = min(float(timeout), 15.0) if provision_changed else float(timeout)
+    effective_timeout = min(float(timeout), 20.0) if provision_created else float(timeout)
 
     with _PVR_REPAIR_LOCK:
         settled = wait_for_pvr_settle(
@@ -440,7 +443,7 @@ def _repair_cold_start_pvr(
         )
         if _aborted(safe_monitor):
             return
-        if settled is None and not provision_changed:
+        if settled is None and not provision_created:
             return
         if should_wait_for_selector() and _active_tvstack_mode() in ("xuper", "gateway"):
             return
@@ -448,7 +451,7 @@ def _repair_cold_start_pvr(
             return
         if settled is None:
             log_info(
-                "PVR aún no disponible tras cambio de provisión "
+                "PVR aún no disponible tras provisión inicial "
                 f"({effective_timeout:.1f}s); ejecutando recarga única de pvr.iptvsimple"
             )
             reload_iptv_simple(monitor=safe_monitor, require_settled=False)
@@ -716,7 +719,11 @@ def main() -> None:
         if hasattr(xbmc, "executeJSONRPC") and not _aborted(monitor):
             threading.Thread(
                 target=_repair_cold_start_pvr,
-                kwargs={"provision_changed": prov_res.changed, "monitor": monitor},
+                kwargs={
+                    "provision_changed": prov_res.reload_needed,
+                    "provision_created": prov_res.created,
+                    "monitor": monitor,
+                },
                 name="flowproxy-pvr-repair",
                 daemon=True,
             ).start()

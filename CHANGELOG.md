@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.1.4] - 2026-12-08
+
+Endurecimiento anti-SIGABRT de ciclo de vida PVR (P0-A), resiliencia de sesión y reloj DGO (P1-B), probing FHD Flow (P1-C) y streaming EPG de bajo I/O (P1-D).
+
+### Changed
+
+- **PVR anti-SIGABRT y bootstrap limpio — P0-A (`resources/lib/pvr_provision.py`, `resources/lib/kodi_rpc.py`, `service.py`):**
+  - `ProvisionResult` incorpora `reload_needed: bool = False`, activo únicamente cuando `created=True`, cambia `m3uUrl`/`m3uPathType`/`epgUrl`/`epgPathType`, o `kodi_addon_instance_enabled` pasa de `"false"` a `"true"` (normalizar etiquetas ausentes/atributos `default` o cambiar `m3uRefreshIntervalMins` mantiene `reload_needed=False`).
+  - `kodi_rpc.pvr_settle_snapshot()` acota `PVR.GetChannels` con `"limits": {"start": 0, "end": 50}` para evitar serializar >1.600 canales en cada sondeo.
+  - `_repair_cold_start_pvr()` recibe `provision_changed=prov_res.reload_needed` y `provision_created=prov_res.created`: en instalaciones existentes (`provision_created=False`) respeta `timeout=75.0` y retorna sin recargar si `wait_for_pvr_settle()` devuelve `None`; en Kodi limpio (`provision_created=True`) usa `timeout=20.0` y permite la recarga única si `settled is None` sin reproducción activa ni abort.
+  - `_tick_dgo_maintenance()` retorna `now + 15.0` (y omite sondear `xbmcaddon.Addon()` en cada ciclo de 2 s) cuando `enable_dgo_backup` es `False`.
+- **DGO sesión, circuit breaker y snapshot sync — P1-B (`resources/lib/dgo_resolver.py`, `resources/lib/snapshot_sync.py`):**
+  - `renew_device_session()` calcula margen proporcional al TTL real del JWT (`iat`/`exp`): `min(86400.0, max(1800.0, token_ttl * 0.5))` (y si falta `iat`, usa `86400.0` solo cuando `exp - now > 24 h`, o `7200.0` en caso contrario).
+  - `_circuit_state()` ignora y limpia circuitos `transient` obsoletos cuando `(until - now) > 3600.0` (dispositivos sin RTC arrancando en 1970 antes de NTP).
+  - `sync_dgo_session_snapshot()` acepta snapshots remotos con `r_exp > l_exp + 300` tras re-enroll aunque `r_gen < l_gen`.
+- **Flow FHD probing — P1-C (`resources/lib/flow_proxy.py`):**
+  - `FHD_POSITIVE_TTL_SECONDS = 1800.0` y `FHD_NEGATIVE_TTL_SECONDS = 900.0` (conservando el fallback inmediato ante `403` en `fetch_manifest_with_clearkey()`).
+  - `_extract_mpd_probe_init_url()` inspecciona el bloque `<AdaptationSet>` completo para priorizar el segmento `initialization` de video sobre audio aunque `<cenc:pssh>` supere 512 bytes.
+- **EPG streaming y concurrencia — P1-D (`resources/lib/flow_epg.py`):**
+  - `_schedule_epg_refresh()` retorna `False` inmediato sin lanzar hilo ni `gc.collect()` cuando `epg_source` y `REMOTE_EPG_FALLBACK_URL` están vacíos.
+  - Ventana `tail_window` ampliada de `32` a `512` bytes, escritura periódica sin `os.fsync` bloqueante en eMMC (`fsync=False`), limpieza de temporales huérfanos `.epg.xml*.tmp-*` (`> 3600 s`) al inicializar y antes de descargar, y exclusión mutua unificada entre `_download_epg_fallback` y `sanitize_existing_epg_files` bajo `_refresh_in_flight`.
+
 ## [2.1.3] - 2026-12-08
 
 Actualización de estabilidad, privacidad de repositorio (P1-4), bootstrap PVR en Kodi limpio (P3-4), proxy Magma con nuevos canales Cine 24/7 y mitigación DGO `422 SCLPC`.

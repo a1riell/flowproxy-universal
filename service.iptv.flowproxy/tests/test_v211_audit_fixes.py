@@ -993,16 +993,32 @@ def test_fp0_5_and_fp1_11_warmup_refreshes_drm_and_sanitizes_epg(monkeypatch):
 
 
 def test_fp1_9_dgo_hot_enable_immediate_tick_and_magma_disabled_in_m3u(monkeypatch):
-    # Hot-enabling enable_dgo_backup triggers immediate tick without waiting 30 min
+    # Hot-enabling enable_dgo_backup triggers immediate tick without waiting 30 min,
+    # and disabled DGO backs off 15s without polling xbmcaddon.Addon() every 2s.
     started = []
+    poll_calls = []
+    dgo_flag = {"val": False}
     monkeypatch.setattr(service_mod, "should_wait_for_selector", lambda: False)
     monkeypatch.setattr(service_mod, "_dgo_was_enabled", False)
-    monkeypatch.setattr(service_mod, "_is_bool_setting", lambda k, default=True: False if k == "enable_dgo_backup" else default)
-    nxt = service_mod._tick_dgo_maintenance(100.0, 115.0)
-    assert nxt == 100.0
 
-    # Flip enable_dgo_backup -> True at t=102 (even if next_check was far in future, e.g. 1900.0)
-    monkeypatch.setattr(service_mod, "_is_bool_setting", lambda k, default=True: True if k == "enable_dgo_backup" else default)
+    def _fake_bool_setting(k, default=True):
+        if k == "enable_dgo_backup":
+            poll_calls.append(True)
+            return dgo_flag["val"]
+        return default
+
+    monkeypatch.setattr(service_mod, "_is_bool_setting", _fake_bool_setting)
+    nxt = service_mod._tick_dgo_maintenance(100.0, 100.0)
+    assert nxt == 115.0
+    assert len(poll_calls) == 1
+
+    # Within the 15s backoff window, _is_bool_setting is NOT polled again
+    nxt_mid = service_mod._tick_dgo_maintenance(104.0, nxt)
+    assert nxt_mid == 115.0
+    assert len(poll_calls) == 1
+
+    # Flip enable_dgo_backup -> True and reach next_check -> triggers immediate tick
+    dgo_flag["val"] = True
 
     class _FakeThread:
         def __init__(self, target=None, **kw):
@@ -1013,9 +1029,9 @@ def test_fp1_9_dgo_hot_enable_immediate_tick_and_magma_disabled_in_m3u(monkeypat
             service_mod._dgo_maint_inflight.release()
 
     monkeypatch.setattr(service_mod.threading, "Thread", _FakeThread)
-    nxt2 = service_mod._tick_dgo_maintenance(102.0, 1900.0)
+    nxt2 = service_mod._tick_dgo_maintenance(115.0, nxt_mid)
     assert len(started) == 1
-    assert nxt2 > 102.0
+    assert nxt2 > 115.0
 
     # magma_enabled=false respected in _serve_m3u and re-read in magma.reload()
     state = {"magma": "true"}
@@ -1330,8 +1346,8 @@ def test_v212_fhd_cache_key_isolates_edges_and_extracts_baseurl_init():
     k2 = r._fhd_cache_key("https://edge-mix02-mus.cvattv.com.ar/tok_xyz/live/c7eds/TyCSport/SA_Live_dash_enc_wl/TyCSport.mpd")
     assert k1 != k2
     assert "tok_abc" not in k1 and "tok_xyz" not in k2
-    assert r.FHD_POSITIVE_TTL_SECONDS == 300.0
-    assert r.FHD_NEGATIVE_TTL_SECONDS == 300.0
+    assert r.FHD_POSITIVE_TTL_SECONDS == 1800.0
+    assert r.FHD_NEGATIVE_TTL_SECONDS == 900.0
 
     mpd_with_base = (
         b'<MPD><BaseURL>sub/path/</BaseURL>'
@@ -1342,6 +1358,25 @@ def test_v212_fhd_cache_key_isolates_edges_and_extracts_baseurl_init():
     )
     init_u = r._extract_mpd_probe_init_url(mpd_with_base, "https://edge.invalid/tok_1/live/c/x.mpd")
     assert init_u == "https://edge.invalid/tok_1/live/c/sub/path/seg-v1080-5000000.mp4?a=1&b=2"
+
+    # Large <cenc:pssh> (>512 bytes) before <SegmentTemplate>/<Representation>: must still pick video over audio
+    large_pssh = "A" * 700
+    mpd_large_pssh = (
+        f'<MPD>'
+        f'<AdaptationSet mimeType="audio/mp4">'
+        f'<SegmentTemplate initialization="audio-$RepresentationID$-init.mp4"/>'
+        f'<Representation id="a1" bandwidth="128000"/>'
+        f'</AdaptationSet>'
+        f'<AdaptationSet>'
+        f'<ContentProtection schemeIdUri="urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed">'
+        f'<cenc:pssh>{large_pssh}</cenc:pssh></ContentProtection>'
+        f'<SegmentTemplate initialization="video-$RepresentationID$-init.mp4"/>'
+        f'<Representation id="v1080" codecs="avc1.640028" height="1080" bandwidth="5000000"/>'
+        f'</AdaptationSet>'
+        f'</MPD>'
+    ).encode("utf-8")
+    init_large = r._extract_mpd_probe_init_url(mpd_large_pssh, "https://edge.invalid/tok_1/live/c/x.mpd")
+    assert init_large == "https://edge.invalid/tok_1/live/c/video-v1080-init.mp4"
 
 
 def test_v212_fetch_manifest_with_clearkey_retries_base_enc_on_wl_403():
@@ -1434,23 +1469,106 @@ def test_v213_p3_4_repair_cold_start_pvr_clean_kodi_unsettled_reloads_and_respec
     )
 
     service_mod._stop_event.clear()
-    # 1) Clean Kodi: provision_changed=True & settled=None -> bounded 15s timeout & single reload
-    service_mod._repair_cold_start_pvr(provision_changed=True, monitor=_FakeMon())
-    assert timeouts == [15.0]
+    # 1) Clean Kodi: provision_created=True & settled=None -> bounded 20s timeout & single reload
+    service_mod._repair_cold_start_pvr(provision_changed=True, provision_created=True, monitor=_FakeMon())
+    assert timeouts == [20.0]
     assert len(reloaded) == 1
     assert reloaded[0]["require_settled"] is False
 
-    # 2) Player active -> skip reload even if provision_changed=True and settled=None
+    # 2) Player active -> skip reload even if provision_created=True and settled=None
     reloaded.clear()
     state["playing"] = True
-    service_mod._repair_cold_start_pvr(provision_changed=True, monitor=_FakeMon())
+    service_mod._repair_cold_start_pvr(provision_changed=True, provision_created=True, monitor=_FakeMon())
     assert reloaded == []
 
-    # 3) provision_changed=False & settled=None -> conservative skip
+    # 3) Existing install (provision_created=False), even if provision_changed=True & settled=None -> 75s timeout, NO reload (anti-SIGABRT)
     state["playing"] = False
     timeouts.clear()
-    service_mod._repair_cold_start_pvr(provision_changed=False, monitor=_FakeMon())
+    service_mod._repair_cold_start_pvr(provision_changed=True, provision_created=False, monitor=_FakeMon())
     assert timeouts == [75.0]
     assert reloaded == []
+
+    # 4) provision_changed=False & provision_created=False & settled=None -> conservative skip
+    timeouts.clear()
+    service_mod._repair_cold_start_pvr(provision_changed=False, provision_created=False, monitor=_FakeMon())
+    assert timeouts == [75.0]
+    assert reloaded == []
+
+
+def test_v214_p0a_pvr_get_channels_uses_limits_50(monkeypatch):
+    rpc_calls = []
+    monkeypatch.setattr(kodi_rpc, "IN_KODI", True)
+    monkeypatch.setattr(kodi_rpc, "_abort_requested", lambda m=None: False)
+
+    def _fake_rpc(method, params=None):
+        rpc_calls.append((method, params))
+        if method == "PVR.GetProperties":
+            return {"result": {"available": True}}
+        if method == "PVR.GetChannels":
+            return {"result": {"channels": [{"channelid": i} for i in range(50)]}}
+        return {}
+
+    monkeypatch.setattr(kodi_rpc, "execute_rpc", _fake_rpc)
+    snap = kodi_rpc.pvr_settle_snapshot()
+    assert snap == (True, 50)
+    assert ("PVR.GetChannels", {"channelgroupid": "alltv", "limits": {"start": 0, "end": 50}}) in rpc_calls
+
+
+def test_v214_pooled_stream_response_del_closes_safely():
+    closed = []
+    pool = SimpleNamespace(
+        _release=lambda k, c: closed.append(("release", k, c)),
+        _close_quietly=lambda c: closed.append(("close_quietly", c)),
+    )
+    conn = SimpleNamespace(sock=object())
+    resp = SimpleNamespace(
+        status=200,
+        headers={"Content-Length": "4"},
+        reason="OK",
+        will_close=False,
+        isclosed=lambda: False,
+        read=lambda amt=None: b"",
+        close=lambda: closed.append(("resp_close",)),
+    )
+    stream = utils._PooledStreamResponse(pool, ("https", "cdn.cvattv.com.ar", 443), conn, resp, "GET")
+    stream.__del__()
+    assert stream._closed is True
+    assert ("resp_close",) in closed
+    assert ("close_quietly", conn) in closed
+
+    # __del__ on partially initialized / broken instance must never raise
+    broken = object.__new__(utils._PooledStreamResponse)
+    broken.__del__()
+
+
+def test_v214_extract_mpd_probe_init_url_anti_ssrf():
+    r = flow_proxy.FlowProxyResolver(prefer_fhd_wl=True)
+    manifest = "https://cdn.cvattv.com.ar/live/c7eds/TyC/SA_Live_dash_enc_wl/TyC.mpd"
+
+    # Allowed: same host (relative), subdomain of cvattv.com.ar, subdomain of flow.com.ar
+    for init_attr, expected in [
+        ("seg-init.mp4", "https://cdn.cvattv.com.ar/live/c7eds/TyC/SA_Live_dash_enc_wl/seg-init.mp4"),
+        ("https://edge-mix01.cvattv.com.ar/init.mp4", "https://edge-mix01.cvattv.com.ar/init.mp4"),
+        ("https://cdn.bo.flow.com.ar/init.mp4", "https://cdn.bo.flow.com.ar/init.mp4"),
+    ]:
+        mpd = (
+            f'<MPD><AdaptationSet mimeType="video/mp4">'
+            f'<SegmentTemplate initialization="{init_attr}"/>'
+            f'<Representation id="v1" bandwidth="5000000" height="1080"/>'
+            f'</AdaptationSet></MPD>'
+        ).encode("utf-8")
+        assert r._extract_mpd_probe_init_url(mpd, manifest) == expected
+
+    # Blocked: non-http schemes, metadata IP, external domain, suffix-spoofed domain, BaseURL SSRF
+    blocked_cases = [
+        ('<MPD><AdaptationSet mimeType="video/mp4"><SegmentTemplate initialization="file:///etc/passwd"/></AdaptationSet></MPD>', manifest),
+        ('<MPD><AdaptationSet mimeType="video/mp4"><SegmentTemplate initialization="http://169.254.169.254/latest/meta-data/"/></AdaptationSet></MPD>', manifest),
+        ('<MPD><AdaptationSet mimeType="video/mp4"><SegmentTemplate initialization="https://cvattv.com.ar.evil.com/init.mp4"/></AdaptationSet></MPD>', manifest),
+        ('<MPD><AdaptationSet mimeType="video/mp4"><SegmentTemplate initialization="https://cdn.cvattv.com.ar@evil.com/init.mp4"/></AdaptationSet></MPD>', manifest),
+        ('<MPD><BaseURL>http://127.0.0.1:8080/internal/</BaseURL><AdaptationSet mimeType="video/mp4"><SegmentTemplate initialization="secret.mp4"/></AdaptationSet></MPD>', manifest),
+    ]
+    for mpd_xml, m_url in blocked_cases:
+        assert r._extract_mpd_probe_init_url(mpd_xml.encode("utf-8"), m_url) is None
+
 
 
