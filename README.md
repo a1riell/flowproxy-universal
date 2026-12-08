@@ -1,9 +1,9 @@
-# Flow IPTV Universal v2.0.0 (`service.iptv.flowproxy`)
+# Flow IPTV Universal v2.1.3 (`service.iptv.flowproxy`)
 
 **Proxy IPTV local, autónomo y multi-dispositivo para Kodi 19, 20 y 21.**
-Resuelve **Flow Telecom Argentina**, la categoría **\[17\] MAGMA** y **\[18\]/\[19\] Disney+ / ESPN en Vivo**, sirve la **guía EPG oficial de Flow** y ofrece **TV en Vivo directa a 1 clic** sin exigir PVR. Funciona en Windows, Linux, macOS, Android/Android TV, CoreELEC/LibreELEC y Raspberry Pi, y convive sin conflictos con **Xuper TV**.
+Resuelve **Flow Telecom Argentina**, la categoría **\[17\] MAGMA**, **\[18\]/\[19\] Disney+ / ESPN en Vivo** y la categoría opt-in **\[20\] DGO BACKUP**, sirve la **guía EPG oficial de Flow** y ofrece **TV en Vivo directa a 1 clic** sin exigir PVR. Funciona en Windows, Linux, macOS, Android/Android TV, CoreELEC/LibreELEC y Raspberry Pi, y convive sin conflictos con **Xuper TV**.
 
-> **Versión:** 2.0.0 · **ID:** `service.iptv.flowproxy` · **Nombre visible:** Flow IPTV Universal
+> **Versión:** 2.1.3 · **ID:** `service.iptv.flowproxy` · **Nombre visible:** Flow IPTV Universal
 > **Compatibilidad:** Kodi 19 (Matrix), Kodi 20 (Nexus), Kodi 21 (Omega) · Python 3.8 – 3.14
 
 ---
@@ -30,8 +30,9 @@ Flow IPTV Universal es un **servicio + add-on de video** que se ejecuta dentro d
 | Fuente | Categoría | Tecnología | Estado |
 |---|---|---|---|
 | **Flow Telecom Argentina** | `[01]` a `[16]` | DASH + **ClearKey** con bóveda externa | 360 canales únicos |
-| **MAGMA** | `[17]` | HLS **sin DRM** | 51 canales |
+| **MAGMA** | `[17]` | HLS **sin DRM** | 53 canales activos (`63` en catálogo, `10` caídos deshabilitados) |
 | **Disney+ / ESPN** | `[18]` lineales · `[19]` eventos | HLS + **Widevine** | Catálogo dinámico |
+| **DGO BACKUP** *(opt-in)* | `[20]` | DASH **ClearKey-first** + FAST HLS | 107 canales (`89` DASH + `18` HLS) |
 | **Guía EPG** | — | XMLTV oficial de Flow | Streaming por bloques |
 
 #### Flow Telecom Argentina — 360 canales únicos
@@ -45,9 +46,9 @@ Flow IPTV Universal es un **servicio + add-on de video** que se ejecuta dentro d
 
 > **Bóveda ClearKey externa:** las claves **no viven en el repositorio ni dentro del ZIP**. Se importan en tiempo de ejecución desde un archivo local o una URL HTTPS y se guardan en el perfil privado del add-on. El paquete distribuible excluye explícitamente `flow_keys_vault.json` y cualquier material sensible.
 
-#### \[17\] MAGMA — 51 canales HLS sin DRM
+#### \[17\] MAGMA — 53 canales activos HLS sin DRM
 
-- 51 canales de entretenimiento, series, infantil y música, servidos por **HLS**.
+- 53 canales activos (incluidos 12 Cine 24/7; 10 señales caídas deshabilitadas) de entretenimiento, series, infantil y música, servidos por **HLS**.
 - No requieren Widevine ni ClearKey.
 - Se pueden desactivar desde **Ajustes → Canales y Calidad → Habilitar categoría \[17\] MAGMA**.
 - La ruta **`/kodi/magma/<slug>.m3u8`** responde con `302` al manifiesto HLS resuelto.
@@ -77,7 +78,7 @@ Con el servicio activo en el puerto configurado (por defecto `18080`):
 
 | Ruta | Método | Comportamiento |
 |---|---|---|
-| `/status` · `/health` | GET | Estado, versión, puerto, perfil, DRM y contadores |
+| `/status` · `/health` | GET | Estado, versión, puerto, perfil, DRM, contadores y `flow_auth` (sesión M11 / `cdntoken v2`) |
 | `/playlist.m3u` | GET | Lista M3U con Flow + MAGMA + Disney+ si hay sesión; `ETag`/`304` |
 | `/api/channels` | GET | Catálogo JSON de canales |
 | `/epg.xml` · `/epg.xml.gz` · `/epg` | GET | XMLTV oficial de Flow en streaming; `ETag`/`304` |
@@ -112,6 +113,14 @@ El menú principal del add-on ofrece:
 
 La reproducción se invoca de forma nativa con `plugin://service.iptv.flowproxy/?action=play&source=flow|magma|disney&id=<slug>`. **No se necesita PVR para ver TV en Vivo**: el menú del add-on lista y reproduce los canales directamente.
 
+### 1.4 Novedades de v2.0.8
+
+- **Saneamiento de `<icon>` remotos en EPG (`flow_epg.py`):** helpers de streaming `strip_remote_epg_icons()` / `flush_remote_epg_icons()` y `_resolve_strip_remote_icons()` que eliminan `<icon src="http(s)://...` cuando `local_logos_only=True` (incluida recompresión gzip en `_download_epg_fallback()`), más `sanitize_existing_epg_files()` para sanear en disco en chunks de 64 KiB con reemplazo atómico e invalidación de caché.
+- **Fallback local `{slug}.img` en M3U (`http_server.py`):** `_build_m3u_payload()` emite `tvg-logo` apuntando al caché local cuando existe `{slug}.img` en `logos/`, incluso si el canal (Flow o MAGMA) no tiene URL `tvg_logo` remota en sus metadatos.
+- **Base heredada de v2.0.7:** conserva normalización ClearKey/perfil (`SA_Live_dash_cenc*` → `SA_Live_dash_enc`, promoción `prefer_fhd_wl`), ranking por frescura e índice `channel_id` CDN en `flow_keys.py`, invalidación automática de snapshot en `prewarm_store.py`, caché atómica `0o600` de `session_jwt` (`flow_session_cache.json`) + `cdntoken v2` en `flow_cdntoken.py`, y `resources/lib/disney/*` intacto (`SECRETS_CHECK=0_HITS`).
+- **Suite de pruebas:** **`345 passed`** (`5.64 s`).
+- **Artefacto certificado:** `dist/service.iptv.flowproxy-2.0.8.zip` · `150,208 B` (`33` files · `ZIP_CLEAN=OK`) · SHA-256 `edd39e788ff4c7e334f2d6e4c4d8ef4b25ac5912554567bccdec21a01e3cbed6`.
+
 ---
 
 ## 2. Plataformas y perfiles de hardware
@@ -136,17 +145,19 @@ El add-on detecta **RAM total/disponible, arquitectura, bits, CMA y plataforma**
 | Perfil | Cuándo se elige | Resolución Disney+ | Bitrate máx. | Workers HTTP | Logos simultáneos | Caché FHD / M3U |
 |---|---|---|---|---|---|---|
 | **Auto** | Analiza el hardware y selecciona Light, Balanced o High | Según perfil | Según perfil | Según perfil | Según perfil | Según perfil |
-| **Light** | ≤ 1,5 GiB de RAM, ARM 32 bits, sticks de 1 GiB o CMA < 256 MiB | 720p | 4,5 Mbps | 6 | 2 | 256 / 6 |
+| **Light Android** | ≤ 1,5 GiB de RAM, ARM 32 bits, sticks Android de 1 GiB o CMA < 256 MiB | 720p | 4,5 Mbps | 6 | 2 | 256 / 6 |
+| **Light Linux (`light_linux`)** | CoreELEC/LibreELEC o Linux embebido con ~1 GiB (≤ 1,5 GiB; RAM disponible ≥ 400 MiB o Linux embebido) | 1080p | 8 Mbps | 8 | 3 | 256 / 10 |
 | **Balanced** | 2–4 GiB en Android TV/ARM; equipos sin clasificación específica | 720p | 8 Mbps | 10 | 3 | 512 / 12 |
 | **High** | Más de 4 GiB y 64 bits (PC, mini PC, Apple Silicon) | 1080p | 16 Mbps | 16 | 6 | 1024 / 24 |
 
 Ajustes asociados al perfil:
 
-- **Light:** prioriza logos locales, 2 descargas de logos simultáneas, 512 KB por logo, 2 llamadas Disney+ concurrentes y pool Flow de 12 hosts / 4 por host.
+- **Light Android:** prioriza logos locales, 2 descargas de logos simultáneas, 512 KB por logo, 2 llamadas Disney+ concurrentes y pool Flow de 12 hosts / 4 por host.
+- **Light Linux (`light_linux`):** detecta CoreELEC/LibreELEC por `/etc/os-release` o `/storage/.kodi`, permite logos remotos, usa 3 logos simultáneos de 1 MB, 2 llamadas Disney+ concurrentes y pool de 12 hosts / 4 por host.
 - **Balanced:** permite FHD por perfil, 3 logos simultáneos, 1 MB por logo, 2 llamadas Disney+ concurrentes y pool de 16 hosts / 5 por host.
 - **High:** 1080p por defecto, 6 logos simultáneos, 2 MB por logo, 4 llamadas Disney+ concurrentes y pool de 24 hosts / 8 por host.
 
-La detección también contempla **RAM falsificada** en dispositivos de 32 bits que reportan más de 4 GiB; en ese caso se aplica el perfil **Light** para proteger la estabilidad.
+La detección también contempla **RAM falsificada** en dispositivos de 32 bits que reportan más de 4 GiB; en ese caso se aplica el perfil **Light** para proteger la estabilidad. El subperfil `light_linux` solo se activa en modo **Auto**; si el usuario fuerza `Light`, se respeta el perfil restrictivo de Android.
 
 ---
 
@@ -164,7 +175,7 @@ La detección también contempla **RAM falsificada** en dispositivos de 32 bits 
 El paquete distribuible es:
 
 ```
-dist/service.iptv.flowproxy-2.0.0.zip
+dist/service.iptv.flowproxy-2.0.8.zip
 ```
 
 Si aún no está habilitado, active los orígenes desconocidos en Kodi:
@@ -177,7 +188,7 @@ Luego abra:
 
 #### Windows
 
-1. Copie `service.iptv.flowproxy-2.0.0.zip` a una carpeta accesible, por ejemplo `Descargas` o `C:\Kodi`.
+1. Copie `service.iptv.flowproxy-2.0.8.zip` a una carpeta accesible, por ejemplo `Descargas` o `C:\Kodi`.
 2. En **Instalar desde archivo .zip**, navegue hasta esa carpeta y seleccione el ZIP.
 3. Espere la notificación de instalación y habilite el add-on.
 
@@ -260,6 +271,7 @@ Flujo recomendado:
 
 - Importa credenciales adicionales de Flow si el escenario lo requiere.
 - Se guardan en el perfil privado del add-on con permisos restringidos.
+- Soporta origen local o URL HTTPS (`flow_credentials_source`); el wizard persiste el origen elegido en `flow_credentials_source` y guarda las credenciales en `flow_credentials.json` con permisos restringidos.
 - Este paso es opcional y puede omitirse.
 
 #### Paso 4 — Guía EPG oficial de Flow
@@ -312,14 +324,14 @@ Acciones disponibles:
 
 ## 4. Convivencia cero-conflictos con Xuper TV
 
-Flow IPTV Universal está diseñado para ejecutarse **al mismo tiempo** que `plugin.video.xuper` v2.0.1, sin pisar puertos, instancias PVR, listas ni sesiones.
+Flow IPTV Universal está diseñado para ejecutarse **al mismo tiempo** que `plugin.video.xuper` v2.0.3, sin pisar puertos, instancias PVR, listas ni sesiones.
 
 ### 4.1 Puertos y servicios
 
 | Servicio | Add-on | Instancia PVR | Puerto preferido | Fallback | Puertos reservados |
 |---|---|---|---|---|---|
-| **Flow IPTV** | `service.iptv.flowproxy` 2.0.0 | `Flow IPTV` | `18080` | `18110` – `18130` | No usa `18082` |
-| **Xuper TV** | `plugin.video.xuper` 2.0.1 | `Xuper TV` | `18082` | Gestión propia | — |
+| **Flow IPTV** | `service.iptv.flowproxy` 2.0.8 | `Flow IPTV` | `18080` | `18110` – `18130` | No usa `18082` |
+| **Xuper TV** | `plugin.video.xuper` 2.0.3 | `Xuper TV` | `18082` | Gestión propia | — |
 
 - Si `18080` está ocupado, FlowProxy prueba de forma secuencial **`18110` a `18130`**.
 - El add-on **nunca** toma `18082`, el puerto de Xuper TV, ni los puertos reservados `80`, `443`, `8080`, `9090`, `9777`, `18081` y `18083`–`18102`.
@@ -363,17 +375,20 @@ python3 -m pytest
 Resultado de referencia de la suite completa:
 
 ```
-252 passed
+345 passed
 ```
 
 La suite cubre, entre otros:
 
-- Perfiles de hardware y detección de DRM.
-- Rutas Flow, MAGMA y Disney+.
+- Perfiles de hardware y detección de DRM, incluido el subperfil `light_linux` y su exposición en `/status`.
+- Bind temprano, snapshots de prewarm atómicos `0o600`, `direct_url` públicos limpios y consistencia de `_META_LOCK` entre payload y metadatos.
+- `_SECRET_RE` sin falsos positivos en «Pass» y rechazo estricto de JWT, ClearKey, tokens y credenciales.
+- `BoundedSemaphore(max_workers)` en el servidor HTTP y caché RAM gzip para `/epg.xml.gz`.
+- Rutas Flow (con `cdntoken v2` y autenticación CDN vía `flow_cdntoken`), MAGMA y Disney+.
 - Bóveda ClearKey y generación de MPD sin `ContentProtection`.
 - EPG en streaming y validación de fuentes permitidas.
-- Sesión Disney+ con roles **Escritor Único** y **Lector de Snapshot**.
-- Coexistencia PVR multi-instancia.
+- Sesión Disney+ con roles **Escritor Único** y **Lector de Snapshot** (sin rotación en `snapshot_reader`).
+- Coexistencia PVR multi-instancia y ausencia de doble reload redundante.
 - Portabilidad de E/S atómica y compatibilidad Python 3.8–3.14.
 - Asistente guiado, UI nativa e i18n (`es_ES` / `en_GB`).
 - Ausencia de secretos y de acoplamientos heredados.
@@ -394,7 +409,7 @@ python3 scripts/build_zip.py
 
 El script:
 
-- Lee `id` y `version` desde `addon.xml` y genera `dist/service.iptv.flowproxy-2.0.0.zip`.
+- Lee `id` y `version` desde `addon.xml` y genera `dist/service.iptv.flowproxy-2.0.8.zip`.
 - Incluye todo bajo la raíz `service.iptv.flowproxy/`.
 - Excluye `tests/`, `__pycache__/`, `.pytest_cache/`, `*.pyc`, `*.pyo`, `*.bak`, `*.safe`, `*.tmp*`, `.DS_Store`, `Thumbs.db` y listas M3U estáticas.
 - Excluye archivos sensibles: `flow_keys_vault.json`, `disney_session.json`, `disney_bindings.json`, `disney_session.lock`, `flow_credentials.json` y `active_port.json`.
@@ -402,24 +417,36 @@ El script:
 - Valida que no haya patrones de secretos (claves ClearKey, JWT, rutas fijas de dispositivo) ni acoplamientos prohibidos.
 - Imprime cantidad de archivos, tamaño, **SHA-256** y `STATUS: OK`.
 
-### 5.3 Suites E2E
+### 5.3 Artefacto certificado
+
+| Campo | Valor |
+|---|---|
+| Add-on | `service.iptv.flowproxy` v2.0.8 |
+| ZIP | `dist/service.iptv.flowproxy-2.0.8.zip` |
+| Tamaño | 150,208 B (33 files) |
+| SHA-256 | `edd39e788ff4c7e334f2d6e4c4d8ef4b25ac5912554567bccdec21a01e3cbed6` |
+| Pruebas | 345 passed (`5.64 s`) |
+
+### 5.4 Suites E2E
 
 #### PC — Kodi 21.3 y coexistencia dual
 
 ```bash
 python3 scripts/e2e/e2e_coexistence_pc.py \
-  --flow-zip dist/service.iptv.flowproxy-2.0.0.zip \
-  --xuper-zip /ruta/a/plugin.video.xuper-2.0.1.zip \
+  --flow-zip dist/service.iptv.flowproxy-2.0.8.zip \
+  --xuper-zip /ruta/a/plugin.video.xuper-2.0.5.zip \
   --report-out dist/e2e_pc_coexistence_report.json
 ```
+
+> Los resultados tabulados corresponden a la **certificación base** (FlowProxy v2.0.0 + Xuper v2.0.1). La release v2.0.8 conserva los mismos contratos y añade la suite de 345 pruebas, saneamiento en streaming y en disco de `<icon src="http(s)://...` en EPG (`flow_epg.py`) cuando `local_logos_only=True`, soporte local `{slug}.img` en `_build_m3u_payload()` (`http_server.py`), normalización ClearKey/perfil, caché atómica de `session_jwt` (`flow_session_cache.json`) y reporte `"2.0.8"` en `/status`.
 
 Resultado certificado: **19/19 PASS**.
 
 | Verificación | Resultado |
 |---|---|
 | Kodi 21.3 activo, arranque limpio | PASS |
-| FlowProxy `2.0.0` en `:18080` | PASS |
-| Xuper TV `2.0.1` en `:18082` | PASS |
+| FlowProxy `2.0.0` en `:18080` (base certificada) | PASS |
+| Xuper TV `2.0.1` en `:18082` (base certificada) | PASS |
 | PVR dual `Flow IPTV` + `Xuper TV` + instancia ajena intacta | PASS |
 | `/playlist.m3u`: 360 Flow + 51 MAGMA + Disney+ | PASS |
 | `/epg.xml.gz` oficial de Flow, sin fuentes prohibidas | PASS |
@@ -465,7 +492,7 @@ Resultado certificado: **15/15 PASS**.
 
 Reporte completo: `dist/e2e_zte_b866v2_report.json`.
 
-### 5.4 Integración continua
+### 5.5 Integración continua
 
 El workflow de GitHub Actions ejecuta la suite en matriz de sistemas y versiones de Python (Linux, Windows y macOS; Python 3.8, 3.9, 3.11 y 3.14), con y sin `pycryptodomex`, y valida el empaquetado con `scripts/build_zip.py`.
 
@@ -515,8 +542,10 @@ flowproxy-universal/
 │   │       ├── flow_proxy.py
 │   │       ├── flow_keys.py
 │   │       ├── flow_epg.py
+│   │       ├── flow_cdntoken.py
 │   │       ├── magma_resolver.py
 │   │       ├── pvr_provision.py
+│   │       ├── prewarm_store.py
 │   │       ├── device_profile.py
 │   │       ├── fs_utils.py
 │   │       └── disney/
@@ -527,7 +556,7 @@ flowproxy-universal/
 │       ├── e2e_coexistence_pc.py
 │       └── e2e_zte_b866v2_adb.py
 ├── dist/
-│   ├── service.iptv.flowproxy-2.0.0.zip
+│   ├── service.iptv.flowproxy-2.0.8.zip
 │   ├── e2e_pc_coexistence_report.json
 │   └── e2e_zte_b866v2_report.json
 └── README.md
@@ -539,6 +568,8 @@ flowproxy-universal/
 
 - **Cero secretos en el repositorio y en el ZIP:** no se incluyen claves ClearKey, tokens, JWT, credenciales ni sesiones.
 - **Bóveda ClearKey externa:** se importa en el perfil privado del add-on y se excluye del empaquetado.
+- **Credenciales Flow (`flow_credentials.json`):** origen local o URL HTTPS (`flow_credentials_source`); escritura con permisos restringidos y archivo excluido del ZIP.
+- **Auth CDN Flow (`cdntoken v2`):** sesión M11 + `cdntoken v2` para `cdn.cvattv.com.ar` / `chromecast.cvattv.com.ar`; `resources/lib/disney/*` intacto.
 - **Sesión Disney+ externa:** `disney_session.json` se escribe con permisos restringidos, bloqueo interproceso y reemplazo atómico; nunca se registra en logs.
 - **Estado sanitizado:** `/disney/status` solo expone estado, rol, expiración y contadores; jamás tokens.
 - **Validación de empaquetado:** `scripts/build_zip.py` falla si detecta patrones de secretos, rutas fijas de dispositivo o acoplamientos prohibidos.
@@ -549,7 +580,7 @@ flowproxy-universal/
 ---
 
 <p align="center">
-  <strong>Flow IPTV Universal v2.0.0</strong><br>
+  <strong>Flow IPTV Universal v2.0.8</strong><br>
   Multi-dispositivo · Multi-SO · Kodi 19–21 · Python 3.8–3.14<br>
   Flow · MAGMA · Disney+ / ESPN · EPG oficial de Flow
 </p>

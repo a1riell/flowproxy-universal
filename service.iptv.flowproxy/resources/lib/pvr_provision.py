@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 import re
+import time
 import xml.etree.ElementTree as ET
 from typing import Dict, Optional
 
@@ -29,41 +30,57 @@ class ProvisionResult:
 
 
 @contextmanager
-def _lock(path: Path):
+def _lock(path: Path, timeout: float = 3.0):
+    """Lock interproceso best-effort con deadline (nunca bloquea infinito).
+
+    Usa ``LOCK_EX | LOCK_NB`` en un bucle corto. Si el deadline expira se
+    continúa sin lock para no colgar el arranque/apagado del servicio.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     handle = open(str(path), "a+b")
     locked_win = False
+    locked_posix = False
+    deadline = time.monotonic() + max(0.0, float(timeout))
     try:
         try:
             import fcntl
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            while True:
+                try:
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    locked_posix = True
+                    break
+                except OSError:
+                    if time.monotonic() >= deadline:
+                        break
+                    time.sleep(0.05)
         except ImportError:
             try:
                 import msvcrt
-                import time as _t
-                for _ in range(50):
+                while time.monotonic() < deadline:
                     try:
                         handle.seek(0)
                         msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
                         locked_win = True
                         break
                     except OSError:
-                        _t.sleep(0.1)
+                        time.sleep(0.1)
             except ImportError:
                 pass
         yield
     finally:
-        try:
-            import fcntl
-            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
-        except (ImportError, OSError):
-            if locked_win:
-                try:
-                    import msvcrt
-                    handle.seek(0)
-                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-                except (ImportError, OSError):
-                    pass
+        if locked_posix:
+            try:
+                import fcntl
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+            except (ImportError, OSError):
+                pass
+        if locked_win:
+            try:
+                import msvcrt
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            except (ImportError, OSError):
+                pass
         handle.close()
 
 
@@ -78,7 +95,7 @@ def is_owned_by_flow(xml_path: Path) -> bool:
 
 
 def _desired(port: int, enable_epg: bool, auto: bool, interval: int) -> Dict[str, str]:
-    out = {"kodi_addon_instance_name": FLOW_INSTANCE_NAME, "m3uPathType": "1", "m3uUrl": "http://127.0.0.1:%d/playlist.m3u" % int(port), "m3uCache": "true", "m3uRefreshMode": "1" if auto else "0", "useInputstreamAdaptiveforHls": "true", "logoPathType": "0", "logoFromEpg": "0", "useLogosLocalPathOnly": "false"}
+    out = {"kodi_addon_instance_enabled": "true", "kodi_addon_instance_name": FLOW_INSTANCE_NAME, "m3uPathType": "1", "m3uUrl": "http://127.0.0.1:%d/playlist.m3u" % int(port), "m3uCache": "true", "m3uRefreshMode": "1" if auto else "0", "useInputstreamAdaptiveforHls": "false", "logoPathType": "0", "logoFromEpg": "0", "useLogosLocalPathOnly": "false"}
     if auto: out["m3uRefreshIntervalMins"] = str(max(5, int(interval)))
     if enable_epg: out.update({"epgPathType": "1", "epgUrl": "http://127.0.0.1:%d/epg.xml.gz" % int(port), "epgCache": "true"})
     else: out["epgPathType"] = "0"
@@ -89,8 +106,12 @@ def _update(path: Path, desired: Dict[str, str]) -> bool:
     tree = ET.parse(str(path)); root = tree.getroot(); changed = False
     for sid, value in desired.items():
         node = root.find(".//setting[@id='%s']" % sid)
-        if node is None: node = ET.SubElement(root, "setting", id=sid); node.text = value; changed = True
-        elif (node.text or "") != value: node.text = value; changed = True
+        if node is None:
+            node = ET.SubElement(root, "setting", id=sid); node.text = value; changed = True
+        else:
+            had_default = node.attrib.pop("default", None) is not None
+            if (node.text or "") != value or had_default:
+                node.text = value; changed = True
     if changed:
         try: ET.indent(tree, space="  ")
         except AttributeError: pass
@@ -104,7 +125,7 @@ def _new(desired: Dict[str, str]) -> str:
     return ET.tostring(root, encoding="unicode", xml_declaration=True) + "\n"
 
 
-def provision_pvr(port: int = 18080, *, enable_epg: bool = True, disney_auto_refresh: bool = False, refresh_interval_mins: int = 15, settings_dir: Optional[Path] = None, kodi_major: Optional[int] = None) -> ProvisionResult:
+def provision_pvr(port: int = 18080, *, enable_epg: bool = True, disney_auto_refresh: bool = False, refresh_interval_mins: int = 120, settings_dir: Optional[Path] = None, kodi_major: Optional[int] = None) -> ProvisionResult:
     if settings_dir is None and is_in_kodi() and not is_addon_installed("pvr.iptvsimple"):
         return ProvisionResult(False, None, False, skipped_reason="pvr_missing")
     directory = Path(settings_dir) if settings_dir else get_kodi_userdata_dir() / "addon_data" / "pvr.iptvsimple"

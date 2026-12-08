@@ -1,11 +1,12 @@
 """test_no_forbidden_providers_or_secrets.py - Static scan for forbidden providers/secrets.
 
 Coverage:
-- Escaneo estático sobre todos los .py/.xml/.po/.json/.m3u verificando 0 menciones de playme, sensa, telecentro, claro, dgo, epgshare01
-- 0 claves ClearKey hexadecimales literales
+- Escaneo estático sobre todos los .py/.xml/.po/.json/.m3u verificando 0 menciones de playme, sensa, telecentro, claro, epgshare01
+- Excepción acotada únicamente para el backup opt-in de DGO (v2.1.0) en rutas allowlisted exactas
+- 0 claves ClearKey hexadecimales literales, 0 secretos/constantes heredadas DGO, defaults vacíos en settings.xml
 - 0 comentarios '<!-- ClearKey:' en cualquier archivo
 - 0 rutas fijas '/home/fer' o '/storage/emulated/0'
-- validate_not_forbidden_epg rechazando epgshare01 en runtime
+- validate_not_forbidden_epg rechazando epgshare01 y dgo en runtime
 """
 
 from __future__ import annotations
@@ -23,73 +24,60 @@ from resources.lib.utils import validate_not_forbidden_epg
 
 # ── Forbidden provider strings scan ────────────────────────────────────────
 
-FORBIDDEN_PROVIDER_STRINGS = frozenset({"playme", "sensa", "telecentro", "claro", "dgo", "epgshare01"})
+FORBIDDEN_PROVIDER_STRINGS = frozenset({"playme", "sensa", "telecentro", "claro", "epgshare01"})
+
+# Excepción acotada aprobada SOLO para "dgo" (backup opt-in v2.1.0).
+# Los demás proveedores siguen prohibidos en todo el árbol.
+DGO_ALLOWED_RELATIVE_PATHS = frozenset(
+    {
+        "addon.xml",
+        "default.py",
+        "service.py",
+        "resources/settings.xml",
+        "resources/language/resource.language.es_es/strings.po",
+        "resources/language/resource.language.en_gb/strings.po",
+        "resources/lib/dgo_resolver.py",
+        "resources/lib/dgo_channels.json",
+        "resources/lib/http_server.py",
+        "resources/lib/prewarm_store.py",
+        "resources/lib/snapshot_sync.py",
+    }
+)
 
 
-def _scan_file_for_forbidden_strings(filepath: Path) -> list:
+def _scan_file_for_forbidden_strings(filepath: Path, package_dir: Path | None = None) -> list:
     """Scan a file for forbidden provider strings in code, comments, etc."""
     issues = []
-    text = filepath.read_text(encoding="utf-8", errors="replace").lower()
-    for forbidden in FORBIDDEN_PROVIDER_STRINGS:
-        # Search for the forbidden string as a whole word or in strings
-        # We need to be careful about false positives in variable names, etc.
-        # Check for the string appearing in the text
-        if forbidden in text.lower():
-            # Find line numbers
-            lines = filepath.read_text(encoding="utf-8", errors="replace").split("\n")
+    raw_text = filepath.read_text(encoding="utf-8", errors="replace")
+    lower_text = raw_text.lower()
+    rel = filepath.relative_to(package_dir).as_posix() if package_dir is not None else filepath.name
+    tokens = set(FORBIDDEN_PROVIDER_STRINGS)
+    if rel not in DGO_ALLOWED_RELATIVE_PATHS:
+        tokens.add("dgo")
+    lines = None
+    for forbidden in sorted(tokens):
+        if forbidden in lower_text:
+            if lines is None:
+                lines = raw_text.split("\n")
             for i, line in enumerate(lines, 1):
                 if forbidden in line.lower():
-                    # Avoid false positives by checking context isn't just a variable name like "not_epgshare01"
-                    # But the test should catch actual violations
                     issues.append((forbidden, i, line.strip()[:80]))
     return issues
 
 
 def _scan_all_files() -> dict:
     """Scan all relevant files for forbidden provider strings."""
-    package_dir = Path(__file__).resolve().parent.parent / "service.iptv.flowproxy"
+    package_dir = Path(__file__).resolve().parent.parent
     results = {}
-    
-    # Scan .py files
-    for py_file in sorted(package_dir.rglob("*.py")):
-        if py_file.name.startswith("test_"):
-            continue
-        issues = _scan_file_for_forbidden_strings(py_file)
-        if issues:
-            results[str(py_file)] = issues
-    
-    # Scan .xml files
-    for xml_file in sorted(package_dir.rglob("*.xml")):
-        if xml_file.name.startswith("test_"):
-            continue
-        issues = _scan_file_for_forbidden_strings(xml_file)
-        if issues:
-            results[str(xml_file)] = issues
-    
-    # Scan .po files
-    for po_file in sorted(package_dir.rglob("*.po")):
-        if po_file.name.startswith("test_"):
-            continue
-        issues = _scan_file_for_forbidden_strings(po_file)
-        if issues:
-            results[str(po_file)] = issues
-    
-    # Scan .json files
-    for json_file in sorted(package_dir.rglob("*.json")):
-        if json_file.name.startswith("test_"):
-            continue
-        issues = _scan_file_for_forbidden_strings(json_file)
-        if issues:
-            results[str(json_file)] = issues
-    
-    # Scan .m3u files
-    for m3u_file in sorted(package_dir.rglob("*.m3u")):
-        if m3u_file.name.startswith("test_"):
-            continue
-        issues = _scan_file_for_forbidden_strings(m3u_file)
-        if issues:
-            results[str(m3u_file)] = issues
-    
+
+    for ext in ("*.py", "*.xml", "*.po", "*.json", "*.m3u"):
+        for candidate in sorted(package_dir.rglob(ext)):
+            if candidate.name.startswith("test_") or "tests" in candidate.relative_to(package_dir).parts:
+                continue
+            issues = _scan_file_for_forbidden_strings(candidate, package_dir=package_dir)
+            if issues:
+                results[str(candidate)] = issues
+
     return results
 
 
@@ -271,3 +259,67 @@ def test_validate_not_forbidden_epg_other_forbidden():
             )
         except ValueError:
             pass  # Expected
+
+
+def test_dgo_no_hardcoded_secrets_or_nonempty_defaults():
+    """DGO files must never contain hardcoded TBX/XOR secrets, Gist IDs, or non-empty secret defaults."""
+    import xml.etree.ElementTree as ET
+
+    package_dir = Path(__file__).resolve().parent.parent
+    dgo_resolver_py = (package_dir / "resources" / "lib" / "dgo_resolver.py").read_text(encoding="utf-8")
+    for forbidden_symbol in ("BOOTSTRAP_SECRET_KEY", "TBX_BASIC_AUTH", "TBX_API_KEY", "9c1db121"):
+        assert forbidden_symbol not in dgo_resolver_py, f"Hardcoded symbol {forbidden_symbol} in dgo_resolver.py"
+    assert not re.search(r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.", dgo_resolver_py)
+    assert not re.search(r"\b[0-9a-fA-F]{32}:[0-9a-fA-F]{32}\b", dgo_resolver_py)
+
+    # Verify disney/* has 0 DGO references
+    disney_dir = package_dir / "resources" / "lib" / "disney"
+    for py_file in sorted(disney_dir.rglob("*.py")):
+        assert "dgo" not in py_file.read_text(encoding="utf-8", errors="replace").lower(), (
+            f"Unexpected DGO mention in untouched disney file: {py_file.name}"
+        )
+
+    # Verify all DGO secret/source settings default to empty string and opt-in toggles default to false
+    settings_root = ET.parse(package_dir / "resources" / "settings.xml").getroot()
+    for sid in ("dgo_session_source", "dgo_session_key", "dgo_keys_source", "dgo_keys_key"):
+        node = settings_root.find(f".//setting[@id='{sid}']")
+        assert node is not None, f"Missing setting {sid}"
+        attr_def = str(node.attrib.get("default", "")).strip()
+        child_def = node.find("default")
+        child_txt = str(child_def.text or "").strip() if child_def is not None else ""
+        assert attr_def == "" and child_txt == "", f"Non-empty default for {sid}"
+
+    for toggle_id in ("enable_dgo_backup", "dgo_widevine_fallback"):
+        node = settings_root.find(f".//setting[@id='{toggle_id}']")
+        assert node is not None, f"Missing toggle {toggle_id}"
+        val = (node.findtext("default") or node.attrib.get("default") or "").strip().lower()
+        assert val == "false", f"Toggle {toggle_id} must default to false, got {val!r}"
+
+
+def test_no_personal_gist_urls_or_ids_and_empty_epg_fallback():
+    """Source files under service.iptv.flowproxy/ (excl. tests/) must not contain personal Gist IDs/URLs."""
+    package_dir = Path(__file__).resolve().parent.parent
+    if str(package_dir) not in sys.path:
+        sys.path.insert(0, str(package_dir))
+
+    from resources.lib import flow_epg
+
+    assert flow_epg.REMOTE_EPG_FALLBACK_URL == ""
+
+    forbidden_patterns = (
+        "9c1db121",
+        "gist.githubusercontent.com",
+        "api.github.com/gists/",
+    )
+    hits = []
+    for filepath in sorted(package_dir.rglob("*")):
+        if not filepath.is_file():
+            continue
+        rel_parts = filepath.relative_to(package_dir).parts
+        if "tests" in rel_parts or "__pycache__" in rel_parts or filepath.suffix == ".pyc":
+            continue
+        text = filepath.read_text(encoding="utf-8", errors="replace").lower()
+        for pat in forbidden_patterns:
+            if pat in text:
+                hits.append((filepath.relative_to(package_dir).as_posix(), pat))
+    assert not hits, f"Forbidden Gist IDs/URLs found in source files: {hits}"

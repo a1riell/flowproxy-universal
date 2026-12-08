@@ -22,6 +22,48 @@ except ImportError:
 
 _LOG = logging.getLogger("flowproxy.kodi_rpc")
 _LOCAL_LOCK = threading.Lock()
+_ABORT_EVENT: Optional[threading.Event] = None
+
+
+def set_abort_event(event: Optional[threading.Event]) -> None:
+    """Registra el evento de parada del servicio para abortar esperas rápido."""
+    global _ABORT_EVENT
+    _ABORT_EVENT = event
+
+
+def _abort_requested(monitor: Any = None) -> bool:
+    """True si el servicio o Kodi pidieron apagado."""
+    if _ABORT_EVENT is not None:
+        try:
+            if _ABORT_EVENT.is_set():
+                return True
+        except Exception:
+            pass
+    if monitor is not None:
+        try:
+            if monitor.abortRequested():
+                return True
+        except Exception:
+            pass
+    return False
+
+
+def _abortable_sleep(seconds: float, monitor: Any = None, step: float = 0.1) -> bool:
+    """Duerme en tramos cortos; devuelve True si se pidió abortar."""
+    deadline = time.monotonic() + max(0.0, float(seconds))
+    while True:
+        if _abort_requested(monitor):
+            return True
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return False
+        if monitor is not None:
+            wait_fn = getattr(monitor, "waitForAbort", None)
+            if callable(wait_fn):
+                if wait_fn(min(step, remaining)):
+                    return True
+                continue
+        time.sleep(min(step, remaining))
 
 
 def is_in_kodi() -> bool:
@@ -82,7 +124,7 @@ def pvr_settle_snapshot(monitor: Any = None) -> Optional[Tuple[bool, int]]:
     """Return (True, channel_count) once CPVRManager reports available=True, else None."""
     if not IN_KODI:
         return None
-    if monitor is not None and getattr(monitor, "abortRequested", lambda: False)():
+    if _abort_requested(monitor):
         return None
     try:
         props = execute_rpc("PVR.GetProperties", {"properties": ["available"]})
@@ -111,7 +153,7 @@ def wait_for_pvr_settle(
     last_snapshot: Optional[Tuple[bool, int]] = None
 
     while time.monotonic() < deadline:
-        if monitor is not None and getattr(monitor, "abortRequested", lambda: False)():
+        if _abort_requested(monitor):
             return None
         snap = pvr_settle_snapshot(monitor)
         if snap is not None:
@@ -141,6 +183,8 @@ def wait_for_pvr_settle(
 
 def reload_iptv_simple(monitor: Any = None, require_settled: bool = True) -> bool:
     """Safely reload pvr.iptvsimple with interprocess lock and active-playback guard."""
+    if _abort_requested(monitor):
+        return False
     if not IN_KODI or is_player_active() or not is_addon_installed("pvr.iptvsimple"):
         return False
     if require_settled and monitor is not None:
@@ -152,14 +196,26 @@ def reload_iptv_simple(monitor: Any = None, require_settled: bool = True) -> boo
     with _LOCAL_LOCK:
         handle = open(str(lock_path), "a+b")
         locked_win = False
+        locked_posix = False
+        disabled = False
         try:
             try:
                 import fcntl
-                fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+                deadline = time.monotonic() + 3.0
+                while True:
+                    try:
+                        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        locked_posix = True
+                        break
+                    except OSError:
+                        if _abort_requested(monitor) or time.monotonic() >= deadline:
+                            break
+                        time.sleep(0.05)
             except ImportError:
                 try:
                     import msvcrt
-                    for _ in range(50):
+                    deadline = time.monotonic() + 3.0
+                    while not _abort_requested(monitor) and time.monotonic() < deadline:
                         try:
                             handle.seek(0)
                             msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
@@ -169,32 +225,46 @@ def reload_iptv_simple(monitor: Any = None, require_settled: bool = True) -> boo
                             time.sleep(0.1)
                 except ImportError:
                     pass
+
+            if _abort_requested(monitor):
+                return False
             if is_player_active():
                 return False
             if not set_addon_enabled("pvr.iptvsimple", False):
                 return False
-            if xbmc is not None:
-                xbmc.sleep(2500)
-            else:
-                time.sleep(2.5)
+            disabled = True
+            if _abortable_sleep(2.5, monitor):
+                return False
             if is_addon_enabled("pvr.iptvsimple"):
                 _LOG.warning("pvr.iptvsimple did not confirm disabled state; aborting reload")
                 return False
-            if xbmc is not None:
-                xbmc.sleep(1000)
-            else:
-                time.sleep(1.0)
-            return set_addon_enabled("pvr.iptvsimple", True)
+            if _abortable_sleep(1.0, monitor):
+                return False
+            ok = set_addon_enabled("pvr.iptvsimple", True)
+            if ok:
+                disabled = False
+            return ok
         finally:
-            try:
-                import fcntl
-                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
-            except (ImportError, OSError):
-                if locked_win:
-                    try:
-                        import msvcrt
-                        handle.seek(0)
-                        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-                    except (ImportError, OSError):
-                        pass
+            # Si el reload falló antes de terminar y Kodi NO se está apagando,
+            # restaurar PVR habilitado; en shutdown omitir para evitar SIGABRT en CPVRManager.
+            if disabled and not _abort_requested(monitor):
+                try:
+                    if set_addon_enabled("pvr.iptvsimple", True):
+                        disabled = False
+                except Exception as exc:  # noqa: BLE001
+                    _LOG.warning("No se pudo restaurar pvr.iptvsimple: %s", exc)
+            if locked_posix:
+                try:
+                    import fcntl
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+                except (ImportError, OSError):
+                    pass
+            if locked_win:
+                try:
+                    import msvcrt
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+                except (ImportError, OSError):
+                    pass
             handle.close()
+

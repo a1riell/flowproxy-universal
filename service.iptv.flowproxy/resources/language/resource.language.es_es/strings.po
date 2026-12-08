@@ -299,3 +299,56 @@ msgstr "Sin cambios pendientes en PVR"
 msgctxt "#32135"
 msgid "Flow IPTV Universal"
 msgstr "Flow IPTV Universal"
+
+msgctxt "#32136"
+msgid "Flow credentials decode key (optional)"
+msgstr "Clave de decodificación Flow (opcional)"
+
+msgctxt "#32137"
+msgid "Disney+ snapshot decode key (optional)"
+msgstr "Clave de decodificación snapshot Disney+ (opcional)"
+
+msgctxt "#32138"
+msgid "DGO Backup (opt-in)"
+msgstr "DGO Backup (opt-in)"
+
+msgctxt "#32139"
+msgid "Enable [20] DGO BACKUP category"
+msgstr "Habilitar categoría [20] DGO BACKUP"
+
+msgctxt "#32140"
+msgid "DGO public session snapshot path or HTTPS URL (dgo_session.json)"
+msgstr "Ruta o URL HTTPS de snapshot público DGO (dgo_session.json)"
+
+msgctxt "#32141"
+msgid "DGO session snapshot decode key (optional)"
+msgstr "Clave de decodificación snapshot DGO (opcional)"
+
+msgctxt "#32142"
+msgid "DGO ClearKey vault path or HTTPS URL (dgo_keys_vault.json)"
+msgstr "Ruta o URL HTTPS de bóveda ClearKey DGO (dgo_keys_vault.json)"
+
+msgctxt "#32143"
+msgid "DGO ClearKey vault decode key (optional)"
+msgstr "Clave de decodificación bóveda DGO (opcional)"
+
+msgctxt "#32144"
+msgid "Enable Widevine fallback for DGO channels without ClearKey"
+msgstr "Habilitar fallback Widevine en canales DGO sin ClearKey"
+
+msgctxt "#32145"
+msgid "DGO snapshot sync interval (min)"
+msgstr "Intervalo de sincronización de snapshots DGO (min)"
+
+msgctxt "#32146"
+msgid "DGO Backup"
+msgstr "DGO Backup"
+
+msgctxt "#32147"
+msgid "DGO: active=%s | role=%s | channels=%s"
+msgstr "DGO: activo=%s | rol=%s | canales=%s"
+
+msgctxt "#32148"
+msgid "DGO disabled (opt-in in Settings)"
+msgstr "DGO deshabilitado (opt-in en Ajustes)"
+

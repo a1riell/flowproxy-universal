@@ -61,6 +61,7 @@ def test_empty_dir_creates_instance_1_with_flow_iptv_name(tmp_path: Path):
     xml_path = tmp_path / "instance-settings-1.xml"
     assert xml_path.is_file()
     vals = _read_settings_map(xml_path)
+    assert vals["kodi_addon_instance_enabled"] == "true"
     assert vals["kodi_addon_instance_name"] == "Flow IPTV"
     assert vals["m3uUrl"] == "http://127.0.0.1:18080/playlist.m3u"
     assert vals["epgUrl"] == "http://127.0.0.1:18080/epg.xml.gz"
@@ -117,6 +118,7 @@ def test_update_in_place_and_strict_mtime_idempotency(tmp_path: Path):
     assert vals["kodi_addon_instance_name"] == FLOW_INSTANCE_NAME
     assert vals["m3uUrl"] == "http://127.0.0.1:18110/playlist.m3u"
     assert vals["epgUrl"] == "http://127.0.0.1:18110/epg.xml.gz"
+    assert vals["useInputstreamAdaptiveforHls"] == "false"
 
 
 def test_disney_auto_refresh_toggles_m3u_refresh_mode(tmp_path: Path):
@@ -163,3 +165,16 @@ def test_pvr_missing_when_in_kodi(monkeypatch):
     res = provision_pvr(18080, settings_dir=None, kodi_major=21)
     assert res.changed is False
     assert res.skipped_reason == "pvr_missing"
+
+
+def test_provision_sets_kodi_addon_instance_enabled_true(tmp_path: Path):
+    xml_path = tmp_path / "instance-settings-1.xml"
+    _write_instance_xml(xml_path, FLOW_INSTANCE_NAME, "http://127.0.0.1:18080/playlist.m3u")
+    res = provision_pvr(18080, settings_dir=tmp_path, kodi_major=21)
+    assert res.changed is True
+    assert res.created is False
+    vals = _read_settings_map(xml_path)
+    assert vals["kodi_addon_instance_enabled"] == "true"
+
+    res_again = provision_pvr(18080, settings_dir=tmp_path, kodi_major=21)
+    assert res_again.changed is False

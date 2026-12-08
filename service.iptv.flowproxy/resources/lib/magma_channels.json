@@ -277,42 +277,42 @@
     "canonical_name": "Samurai X",
     "group_title": "[17] MAGMA",
     "tvg_logo": "https://i.tvcluboficial.com/samuraix.png",
-    "enabled": true
+    "enabled": false
   },
   "magma-neon-genesis-evangelion": {
     "lava_id": "716",
     "canonical_name": "Neon Genesis Evangelion",
     "group_title": "[17] MAGMA",
     "tvg_logo": "https://i.tvcluboficial.com/neongenesis.png",
-    "enabled": true
+    "enabled": false
   },
   "magma-greys-anatomy": {
     "lava_id": "505",
     "canonical_name": "Greys Anatomy",
     "group_title": "[17] MAGMA",
     "tvg_logo": "https://i.tvcluboficial.com/greysanatomy.png",
-    "enabled": true
+    "enabled": false
   },
   "magma-fear-the-walking-dead": {
     "lava_id": "415",
     "canonical_name": "Fear The Walking Dead",
     "group_title": "[17] MAGMA",
     "tvg_logo": "https://i.tvcluboficial.com/fearthewalkingdead.png",
-    "enabled": true
+    "enabled": false
   },
   "magma-south-park": {
     "lava_id": "820",
     "canonical_name": "South Park",
     "group_title": "[17] MAGMA",
     "tvg_logo": "https://i.tvcluboficial.com/southpark.png",
-    "enabled": true
+    "enabled": false
   },
   "magma-dr-house": {
     "lava_id": "299",
     "canonical_name": "Dr. House",
     "group_title": "[17] MAGMA",
     "tvg_logo": "https://i.tvcluboficial.com/drhouse.png",
-    "enabled": true
+    "enabled": false
   },
   "magma-el-pajaro-loco": {
     "lava_id": "355",
@@ -326,34 +326,118 @@
     "canonical_name": "El Pajaro Loco",
     "group_title": "[17] MAGMA",
     "tvg_logo": "https://i.tvcluboficial.com/maxsteel.png",
-    "enabled": true
+    "enabled": false
   },
   "magma-breaking-bad": {
     "lava_id": "98",
     "canonical_name": "Breaking Bad",
     "group_title": "[17] MAGMA",
     "tvg_logo": "https://i.tvcluboficial.com/breakingbad.png",
-    "enabled": true
+    "enabled": false
   },
   "magma-futurama": {
     "lava_id": "473",
     "canonical_name": "Futurama",
     "group_title": "[17] MAGMA",
     "tvg_logo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Futurama_1999_logo.svg/1280px-Futurama_1999_logo.svg.png?utm_source=es.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
-    "enabled": true
+    "enabled": false
   },
   "magma-la-vaca-y-elpollito": {
     "lava_id": "606",
     "canonical_name": "La Vaca y ElPollito",
     "group_title": "[17] MAGMA",
     "tvg_logo": "https://i.tvcluboficial.com/lavacayelpollito.png",
-    "enabled": true
+    "enabled": false
   },
   "magma-sky-sports-la-liga": {
     "lava_id": "1079",
     "canonical_name": "Sky Sports: La Liga",
     "group_title": "[17] MAGMA",
     "tvg_logo": "https://i.tvcluboficial.com/skysports.png",
+    "enabled": true
+  },
+  "magma-marvel": {
+    "lava_id": "176",
+    "canonical_name": "Marvel",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/cine247.png",
+    "enabled": true
+  },
+  "magma-accion": {
+    "lava_id": "158",
+    "canonical_name": "Accion",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/cine247.png",
+    "enabled": true
+  },
+  "magma-infantil": {
+    "lava_id": "170",
+    "canonical_name": "Infantil",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/cine247.png",
+    "enabled": true
+  },
+  "magma-comedia-2": {
+    "lava_id": "163",
+    "canonical_name": "Comedia 2",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/cine247.png",
+    "enabled": true
+  },
+  "magma-infantil-sagas": {
+    "lava_id": "172",
+    "canonical_name": "Infantil Sagas",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/cine247.png",
+    "enabled": true
+  },
+  "magma-accion-sagas": {
+    "lava_id": "159",
+    "canonical_name": "Accion Sagas",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/cine247.png",
+    "enabled": true
+  },
+  "magma-comedia": {
+    "lava_id": "161",
+    "canonical_name": "Comedia",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/cine247.png",
+    "enabled": true
+  },
+  "magma-zombies": {
+    "lava_id": "184",
+    "canonical_name": "Zombies",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/cine247.png",
+    "enabled": true
+  },
+  "magma-romance": {
+    "lava_id": "179",
+    "canonical_name": "Romance",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/cine247.png",
+    "enabled": true
+  },
+  "magma-ficcion-fantasia": {
+    "lava_id": "166",
+    "canonical_name": "Ficcion / Fantasia",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/cine247.png",
+    "enabled": true
+  },
+  "magma-cine-de-terror": {
+    "lava_id": "181",
+    "canonical_name": "Cine De Terror",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/cine247.png",
+    "enabled": true
+  },
+  "magma-zona-accion-24-7-sagas": {
+    "lava_id": "160",
+    "canonical_name": "ZONA ACCION 24/7 SAGAS",
+    "group_title": "[17] MAGMA",
+    "tvg_logo": "https://i.tvcluboficial.com/cine247.png",
     "enabled": true
   }
 }

@@ -10,6 +10,7 @@ import base64
 from collections import OrderedDict
 import datetime
 import email.utils
+import html
 import http.client
 import json
 import logging
@@ -18,7 +19,7 @@ import re
 import sys
 import threading
 import time
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple
 import urllib.parse
 import xml.etree.ElementTree as ET
 
@@ -27,6 +28,8 @@ try:
 except ImportError:
     xbmcaddon = None  # type: ignore[assignment]
 
+from .flow_cdntoken import FlowCdnTokenManager
+from .snapshot_sync import decode_snapshot_payload
 from .flow_keys import get_default_vault
 from .fs_utils import atomic_write_bytes
 from .utils import (HttpKeepAlivePool, create_insecure_ssl_context,
@@ -51,12 +54,25 @@ _SKEW_FALLBACK_TTL_SECONDS = 300.0
 _ORIGIN_HEADER = "https://portal.app.flow.com.ar"
 _REFERER_HEADER = "https://portal.app.flow.com.ar/"
 FHD_CACHE_MAX_ENTRIES = 512
+# R9: la caché de canales nunca debe superar 5 min para que una recarga de
+# MPD vuelva a pasar por el proxy local y obtenga un JWT fresco a tiempo.
+_CHANNEL_CACHE_MAX_TTL_SECONDS = 300.0
+_SEED_FORBIDDEN_COOLDOWN_SECONDS = 30.0
+_MAX_MPD_BYTES = 4 * 1024 * 1024
 
 
-def import_flow_credentials_from_source(source: str, target_dir: Optional[Path] = None) -> Path:
+def import_flow_credentials_from_source(
+    source: str, target_dir: Optional[Path] = None, dat_key: str = ""
+) -> Path:
     """Validate and atomically store optional Flow credentials without logging them."""
     data = fetch_external_asset(source, max_bytes=512 * 1024, verify_tls=True)
-    parsed = json.loads(data.decode("utf-8"))
+    effective_key = str(dat_key or "").strip()
+    if not effective_key:
+        try:
+            effective_key = str(get_addon_setting("flow_credentials_key", "") or "").strip()
+        except Exception:
+            effective_key = ""
+    parsed = decode_snapshot_payload(data, dat_key=effective_key) if effective_key else json.loads(data.decode("utf-8"))
     if not isinstance(parsed, dict):
         raise ValueError("Credenciales Flow inválidas")
     destination = Path(target_dir) if target_dir else get_addon_profile_dir()
@@ -86,6 +102,18 @@ def strip_content_protection(mpd_bytes: bytes, remote_url: str) -> bytes:
 
     # Mantener el namespace DASH por defecto (sin prefijos ns0:) al serializar.
     ET.register_namespace("", _DASH_NAMESPACE)
+    for _prefix, _uri in (
+        ("cenc", "urn:mpeg:cenc:2013"),
+        ("mspr", "urn:microsoft:playready"),
+        ("xsi", "http://www.w3.org/2001/XMLSchema-instance"),
+        ("xlink", "http://www.w3.org/1999/xlink"),
+    ):
+        ET.register_namespace(_prefix, _uri)
+    for _p, _u in re.findall(rb'xmlns:([A-Za-z0-9_.-]+)=["\']([^"\']+)["\']', mpd_bytes):
+        _prefix = _p.decode("ascii", "ignore")
+        _uri = _u.decode("utf-8", "ignore")
+        if _prefix and _uri:
+            ET.register_namespace(_prefix, _uri)
 
     for parent in root.iter():
         for child in list(parent):
@@ -111,6 +139,87 @@ def strip_content_protection(mpd_bytes: bytes, remote_url: str) -> bytes:
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
+def _manifest_base_dir(manifest_url: str) -> str:
+    """Directorio absoluto del manifiesto (URL con '/' final)."""
+    try:
+        return urllib.parse.urljoin(manifest_url, ".")
+    except Exception:
+        return manifest_url
+
+
+def rewrite_live_manifest_baseurl(mpd_text, manifest_url: str):
+    """Relaya un MPD vivo sin que Kodi vuelva directo al CDN.
+
+    - Elimina ``<Location>`` (evita que la recarga del manifiesto salte al CDN).
+    - Conserva ``<ContentProtection>`` intacto (ClearKey/Widevine).
+    - Absolutiza los ``<BaseURL>`` existentes o inyecta uno en la raíz con el
+      directorio del manifiesto original, de modo que los segmentos relativos
+      sigan resolviéndose contra el CDN.
+
+    Acepta ``str`` o ``bytes`` y devuelve el mismo tipo recibido.
+    """
+    is_text = isinstance(mpd_text, str)
+    raw = mpd_text.encode("utf-8") if is_text else bytes(mpd_text or b"")
+    base_dir = _manifest_base_dir(manifest_url)
+
+    try:
+        root = ET.fromstring(raw)
+    except ET.ParseError:
+        # Fallback tolerante: quitar Location e inyectar BaseURL tras <MPD ...>.
+        text = raw.decode("utf-8", errors="ignore")
+        text = re.sub(
+            r"<(?:\w+:)?Location\b[^>]*>.*?</(?:\w+:)?Location>",
+            "",
+            text,
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+        text = re.sub(
+            r"(<MPD\b[^>]*>)",
+            lambda m: m.group(1) + f"<BaseURL>{base_dir}</BaseURL>",
+            text,
+            count=1,
+            flags=re.IGNORECASE,
+        )
+        return text if is_text else text.encode("utf-8")
+
+    ET.register_namespace("", _DASH_NAMESPACE)
+    for _prefix, _uri in (
+        ("cenc", "urn:mpeg:cenc:2013"),
+        ("mspr", "urn:microsoft:playready"),
+        ("xsi", "http://www.w3.org/2001/XMLSchema-instance"),
+        ("xlink", "http://www.w3.org/1999/xlink"),
+    ):
+        ET.register_namespace(_prefix, _uri)
+    for _p, _u in re.findall(rb'xmlns:([A-Za-z0-9_.-]+)=["\']([^"\']+)["\']', raw):
+        _prefix = _p.decode("ascii", "ignore")
+        _uri = _u.decode("utf-8", "ignore")
+        if _prefix and _uri:
+            ET.register_namespace(_prefix, _uri)
+
+    for parent in root.iter():
+        for child in list(parent):
+            if child.tag.rsplit("}", 1)[-1] == "Location":
+                parent.remove(child)
+
+    base_elements = [
+        elem for elem in root.iter()
+        if elem.tag.rsplit("}", 1)[-1] == "BaseURL"
+    ]
+    if base_elements:
+        for elem in base_elements:
+            text = (elem.text or "").strip()
+            elem.text = urllib.parse.urljoin(manifest_url, text) if text else base_dir
+    else:
+        ns_match = re.match(r"^\{(.+)\}$", root.tag)
+        base_tag = f"{{{ns_match.group(1)}}}BaseURL" if ns_match else "BaseURL"
+        base_elem = ET.Element(base_tag)
+        base_elem.text = base_dir
+        root.insert(0, base_elem)
+
+    serialized = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    return serialized.decode("utf-8") if is_text else serialized
+
+
 def _cdn_now_from_headers(headers) -> Optional[float]:
     """Extrae un epoch UTC de la cabecera Date de la CDN, si es válida."""
     raw = headers.get("Date") if headers else None
@@ -130,12 +239,13 @@ def _cdn_now_from_headers(headers) -> Optional[float]:
 class FlowProxyResolver:
     """Resuelve dinámicamente streams de Flow negociando tokens JWT contra el CDN."""
 
-    SAFETY_MARGIN_SECONDS = 180.0
+    SAFETY_MARGIN_SECONDS = 300.0
     MAX_TOKEN_LIFETIME_SECONDS = 7 * 24 * 3600
     FALLBACK_TTL_SECONDS = 900.0
-    FHD_NEGATIVE_TTL_SECONDS = 1800.0
-    FHD_POSITIVE_TTL_SECONDS = 6 * 3600.0
+    FHD_NEGATIVE_TTL_SECONDS = 300.0
+    FHD_POSITIVE_TTL_SECONDS = 300.0
     FHD_PROBE_MAX_BYTES = 65536
+    FHD_INIT_PROBE_MAX_BYTES = 256
     FHD_CACHE_MAX_ENTRIES = FHD_CACHE_MAX_ENTRIES
 
     DEFAULT_CACHE_TTL_HOURS = 1.0
@@ -145,6 +255,7 @@ class FlowProxyResolver:
         cache_ttl_seconds: Optional[float] = None,
         prefer_fhd_wl: Optional[bool] = None,
         local_logos_only: Optional[bool] = None,
+        cdntoken_provider: Optional[Callable[[str], Optional[str]]] = None,
     ):
         self._explicit_cache_ttl: Optional[float] = (
             float(cache_ttl_seconds) if cache_ttl_seconds is not None else None
@@ -169,11 +280,18 @@ class FlowProxyResolver:
         self.device_profile = get_device_profile() if get_device_profile else None
         # slug -> (target_url, deadline_monotonic)
         self._channel_cache: Dict[str, Tuple[str, float]] = {}
+        self._cache_lock = threading.Lock()
         # path -> (es_fhd, deadline_monotonic) con evicción LRU
         self._fhd_cache: OrderedDict[str, Tuple[bool, float]] = OrderedDict()
         self._fhd_lock = threading.Lock()
         self._slug_locks: Dict[str, threading.Lock] = {}
         self._slug_locks_guard = threading.Lock()
+        self._seed_backoff_until: float = 0.0
+        self._slug_backoff_until: Dict[str, float] = {}
+
+        self._cdntoken_provider = cdntoken_provider
+        # El gestor sólo lee credenciales locales al construirse: cero red.
+        self._cdntoken_manager = FlowCdnTokenManager()
 
         self.ssl_ctx = create_insecure_ssl_context()
         self._http_pool = HttpKeepAlivePool(
@@ -229,6 +347,22 @@ class FlowProxyResolver:
             self.FHD_CACHE_MAX_ENTRIES = max(1, int(getattr(profile, "fhd_cache_max_entries", 512)))
             self._http_pool.max_hosts = max(1, int(getattr(profile, "flow_pool_max_hosts", 10)))
             self._http_pool.max_per_host = max(1, int(getattr(profile, "flow_pool_max_per_host", 4)))
+
+    def reload_credentials(self) -> bool:
+        """Invalida caché de canales y recarga credenciales/sesión Flow."""
+        with self._cache_lock:
+            self._channel_cache.clear()
+            self._slug_backoff_until.clear()
+        self._seed_backoff_until = 0.0
+        return bool(self._cdntoken_manager.reload())
+
+    def get_auth_status(self) -> Dict[str, Any]:
+        """Estado público (sin secretos) de la autenticación Flow M11/CDN."""
+        return self._cdntoken_manager.get_status()
+
+    def maybe_keepalive_flow(self) -> bool:
+        """Ejecuta keepalive periódico de la sesión Flow M11 si corresponde."""
+        return bool(self._cdntoken_manager.maybe_keepalive())
 
     def load_mappings(self) -> None:
         mappings_file = Path(__file__).resolve().parent / "slug_mappings.json"
@@ -349,13 +483,98 @@ class FlowProxyResolver:
     @staticmethod
     def _fhd_cache_key(url: str) -> str:
         try:
+            parts = urllib.parse.urlsplit(url)
+            host = (parts.hostname or "").lower()
             segments = [
-                s for s in urllib.parse.urlsplit(url).path.split("/")
+                s for s in parts.path.split("/")
                 if s and not s.startswith("tok_")
             ]
-            return "/".join(segments) or url
+            path_part = "/".join(segments)
+            if host and path_part:
+                return f"{host}/{path_part}"
+            return path_part or url
         except Exception:
             return url
+
+    @staticmethod
+    def _extract_mpd_probe_init_url(mpd_bytes: bytes, manifest_url: str) -> Optional[str]:
+        """Extrae la URL del primer segmento ``initialization`` del MPD para validar HTTP 200/206.
+
+        Prioriza un ``AdaptationSet`` de video; si el MPD no declara ``initialization=``
+        (p. ej. manifiestos mínimos sintéticos), retorna ``None``.
+        """
+        if not mpd_bytes:
+            return None
+        text = mpd_bytes.decode("utf-8", errors="ignore")
+        if "initialization=" not in text.lower() and "sourceurl=" not in text.lower():
+            return None
+
+        base_url = manifest_url
+        m_base = re.search(r"<(?:[A-Za-z0-9_.-]+:)?BaseURL\b[^>]*>([^<]+)</", text, re.IGNORECASE)
+        if m_base and m_base.group(1).strip():
+            base_url = urllib.parse.urljoin(manifest_url, html.unescape(m_base.group(1).strip()))
+
+        def _resolve_block(block: str) -> Optional[str]:
+            m_init = re.search(
+                r'\b(?:initialization|sourceURL)\s*=\s*"([^"]+)"',
+                block,
+                re.IGNORECASE,
+            )
+            if not m_init:
+                return None
+            tpl = html.unescape(m_init.group(1).strip())
+            if not tpl:
+                return None
+            if "$RepresentationID$" in tpl or "$Bandwidth$" in tpl:
+                m_rep = re.search(r"<(?:[A-Za-z0-9_.-]+:)?Representation\b([^>]*)>", block, re.IGNORECASE)
+                if not m_rep:
+                    return None
+                rep_attrs = m_rep.group(1)
+                m_id = re.search(r'\bid\s*=\s*"([^"]+)"', rep_attrs, re.IGNORECASE)
+                if "$RepresentationID$" in tpl:
+                    if not m_id:
+                        return None
+                    tpl = tpl.replace("$RepresentationID$", html.unescape(m_id.group(1).strip()))
+                if "$Bandwidth$" in tpl:
+                    m_bw = re.search(r'\bbandwidth\s*=\s*"([^"]+)"', rep_attrs, re.IGNORECASE)
+                    if not m_bw:
+                        return None
+                    tpl = tpl.replace("$Bandwidth$", html.unescape(m_bw.group(1).strip()))
+            if "$" in tpl:
+                return None
+            return urllib.parse.urljoin(base_url, tpl)
+
+        blocks = list(
+            re.finditer(
+                r"<(?:[A-Za-z0-9_.-]+:)?AdaptationSet\b([^>]*)>(.*?)</(?:[A-Za-z0-9_.-]+:)?AdaptationSet>",
+                text,
+                re.IGNORECASE | re.DOTALL,
+            )
+        )
+        # Incluir un último AdaptationSet truncado por el límite de 64 KiB si existiera
+        tail_start = blocks[-1].end() if blocks else 0
+        m_trunc = re.search(
+            r"<(?:[A-Za-z0-9_.-]+:)?AdaptationSet\b([^>]*)>(.*)$",
+            text[tail_start:],
+            re.IGNORECASE | re.DOTALL,
+        )
+        candidates = [(m.group(1), m.group(2)) for m in blocks]
+        if m_trunc:
+            candidates.append((m_trunc.group(1), m_trunc.group(2)))
+
+        fallback_url: Optional[str] = None
+        for attrs, body in candidates:
+            resolved = _resolve_block(body)
+            if not resolved:
+                continue
+            marker = (attrs + " " + body[:512]).lower()
+            if any(k in marker for k in ("video", "avc1", "hvc1", "height=")):
+                return resolved
+            if fallback_url is None:
+                fallback_url = resolved
+        if fallback_url:
+            return fallback_url
+        return _resolve_block(text)
 
     def _probe_fhd_variant(self, fhd_url: str) -> bool:
         path_key = self._fhd_cache_key(fhd_url)
@@ -371,13 +590,16 @@ class FlowProxyResolver:
 
         is_fhd = False
         try:
+            probe_headers = {
+                "User-Agent": USER_AGENT,
+                "Origin": _ORIGIN_HEADER,
+                "Referer": _REFERER_HEADER,
+                "Range": f"bytes=0-{self.FHD_PROBE_MAX_BYTES - 1}",
+            }
             resp = self._http_pool.request(
                 "GET",
                 fhd_url,
-                headers={
-                    "User-Agent": USER_AGENT,
-                    "Range": f"bytes=0-{self.FHD_PROBE_MAX_BYTES - 1}",
-                },
+                headers=probe_headers,
                 timeout=3.0,
                 max_bytes=self.FHD_PROBE_MAX_BYTES,
                 follow_redirects=False,
@@ -389,6 +611,28 @@ class FlowProxyResolver:
                 or b'width="1920"' in body
                 or b'width="3840"' in body
             )
+            if is_fhd:
+                init_url = self._extract_mpd_probe_init_url(body, fhd_url)
+                if init_url:
+                    init_resp = self._http_pool.request(
+                        "GET",
+                        init_url,
+                        headers={
+                            "User-Agent": USER_AGENT,
+                            "Origin": _ORIGIN_HEADER,
+                            "Referer": _REFERER_HEADER,
+                            "Range": "bytes=0-63",
+                        },
+                        timeout=2.5,
+                        max_bytes=self.FHD_INIT_PROBE_MAX_BYTES,
+                        follow_redirects=False,
+                    )
+                    if init_resp.status not in (200, 206) or not init_resp.body:
+                        logger.info(
+                            "Variante FHD _wl rechazada en segmento init (HTTP %s); usando perfil base",
+                            init_resp.status,
+                        )
+                        is_fhd = False
         except Exception:
             is_fhd = False
 
@@ -415,6 +659,8 @@ class FlowProxyResolver:
             candidates = [source]
             if "SA_Live_dash_cenc" in source:
                 candidates.append(source.replace("SA_Live_dash_cenc", "SA_Live_dash_enc"))
+            if "SA_Live_dash_enc" in source:
+                candidates.append(source.replace("SA_Live_dash_enc", "SA_Live_dash_cenc"))
             for cand in candidates:
                 suffix = "/" + cand
                 if parsed.path.endswith(suffix):
@@ -440,20 +686,22 @@ class FlowProxyResolver:
         if not target_rel:
             raise ValueError(f"Canal Flow desconocido: {slug}")
 
-        cached = self._channel_cache.get(clean_slug)
-        if cached is not None:
-            url, deadline = cached
-            if time.monotonic() < deadline:
-                return url
-            self._channel_cache.pop(clean_slug, None)
-
-        with self._slug_lock(clean_slug):
+        with self._cache_lock:
             cached = self._channel_cache.get(clean_slug)
             if cached is not None:
                 url, deadline = cached
                 if time.monotonic() < deadline:
                     return url
                 self._channel_cache.pop(clean_slug, None)
+
+        with self._slug_lock(clean_slug):
+            with self._cache_lock:
+                cached = self._channel_cache.get(clean_slug)
+                if cached is not None:
+                    url, deadline = cached
+                    if time.monotonic() < deadline:
+                        return url
+                    self._channel_cache.pop(clean_slug, None)
             return self._resolve_uncached(clean_slug, target_rel)
 
     def _should_probe_fhd_wl(self) -> bool:
@@ -461,19 +709,62 @@ class FlowProxyResolver:
         return bool(self.prefer_fhd_wl)
 
     def _resolve_uncached(self, slug: str, rel_path: str) -> str:
+        now_mono = time.monotonic()
+        with self._cache_lock:
+            slug_until = self._slug_backoff_until.get(slug, 0.0)
+            if slug_until and now_mono >= slug_until:
+                self._slug_backoff_until.pop(slug, None)
+                slug_until = 0.0
+        if now_mono < self._seed_backoff_until or now_mono < slug_until:
+            raise RuntimeError("Cooldown activo tras HTTP 403/429 de Flow CDN")
         playback_rel = rel_path.lstrip("/")
         playback_rel = re.sub(
             r"SA_Live_dash_enc_(?!wl(?:/|$))[^/]+",
             "SA_Live_dash_enc",
             playback_rel,
         )
-        seed_rel = re.sub(
-            r"SA_Live_dash_enc(?:_[^/]+)?",
-            "SA_Live_dash_cenc",
-            playback_rel,
+        use_cdntoken = (
+            self._cdntoken_provider is not None
+            or isinstance(self._http_pool, HttpKeepAlivePool)
         )
-        seed_url = f"https://cdn.cvattv.com.ar/{seed_rel}"
-        req_headers = {"User-Agent": USER_AGENT}
+        if use_cdntoken:
+            playback_rel = re.sub(
+                r"SA_Live_dash_cenc(?:_[^/]+)?",
+                "SA_Live_dash_enc",
+                playback_rel,
+            )
+            seed_rel = re.sub(
+                r"SA_Live_dash_(?:cenc|enc)(?:_[^/]+)?",
+                "SA_Live_dash_enc",
+                playback_rel,
+            )
+        else:
+            seed_rel = re.sub(
+                r"SA_Live_dash_enc(?:_[^/]+)?",
+                "SA_Live_dash_cenc",
+                playback_rel,
+            )
+        base_seed_url = f"https://cdn.cvattv.com.ar/{seed_rel}"
+        if use_cdntoken:
+            if self._cdntoken_provider is not None:
+                try:
+                    cdntok = self._cdntoken_provider(base_seed_url)
+                except Exception:
+                    cdntok = None
+            else:
+                cdntok = self._cdntoken_manager.get_cdn_token(
+                    base_seed_url, timeout=6.0
+                )
+            seed_url = (
+                f"{base_seed_url}?cdntoken={cdntok}" if cdntok else base_seed_url
+            )
+        else:
+            seed_url = base_seed_url
+        req_headers = {
+            "User-Agent": USER_AGENT,
+            "Origin": _ORIGIN_HEADER,
+            "Referer": _REFERER_HEADER,
+        }
 
         for attempt in range(2):
             try:
@@ -530,9 +821,16 @@ class FlowProxyResolver:
                         fhd_url = playback_url.replace("/SA_Live_dash_enc/", "/SA_Live_dash_enc_wl/")
                         if self._probe_fhd_variant(fhd_url):
                             playback_url = fhd_url
-                    self._channel_cache[slug] = (playback_url, time.monotonic() + ttl)
+                    ttl = min(float(ttl), _CHANNEL_CACHE_MAX_TTL_SECONDS)
+                    with self._cache_lock:
+                        self._channel_cache[slug] = (playback_url, time.monotonic() + ttl)
                     return playback_url
 
+            if resp.status == 429:
+                self._seed_backoff_until = time.monotonic() + _SEED_FORBIDDEN_COOLDOWN_SECONDS
+            elif resp.status == 403:
+                with self._cache_lock:
+                    self._slug_backoff_until[slug] = time.monotonic() + _SEED_FORBIDDEN_COOLDOWN_SECONDS
             logger.warning("Seed %s devolvió HTTP %s", safe_host(seed_url), resp.status)
             break
 
@@ -544,22 +842,126 @@ class FlowProxyResolver:
         resp = self._http_pool.request(
             "GET",
             resolved_url,
-            headers={"User-Agent": USER_AGENT},
+            headers={
+                "User-Agent": USER_AGENT,
+                "Origin": _ORIGIN_HEADER,
+                "Referer": _REFERER_HEADER,
+            },
             timeout=5.0,
+            max_bytes=_MAX_MPD_BYTES,
             follow_redirects=True,
         )
+        if resp.status == 403 and "/SA_Live_dash_enc_wl/" in resolved_url:
+            path_key = self._fhd_cache_key(resolved_url)
+            with self._fhd_lock:
+                self._fhd_cache[path_key] = (False, time.monotonic() + self.FHD_NEGATIVE_TTL_SECONDS)
+            fallback_url = resolved_url.replace("/SA_Live_dash_enc_wl/", "/SA_Live_dash_enc/")
+            with self._cache_lock:
+                self._channel_cache.pop(slug.strip().lower(), None)
+            resolved_url = fallback_url
+            resp = self._http_pool.request(
+                "GET",
+                resolved_url,
+                headers={
+                    "User-Agent": USER_AGENT,
+                    "Origin": _ORIGIN_HEADER,
+                    "Referer": _REFERER_HEADER,
+                },
+                timeout=5.0,
+                max_bytes=_MAX_MPD_BYTES,
+                follow_redirects=True,
+            )
         if resp.status >= 400:
             raise RuntimeError(f"HTTP {resp.status} descargando MPD para {slug}")
         raw_data = resp.body
 
         vault = get_default_vault()
-        clearkey = vault.get_clearkey_hex(slug)
+        seed_rel = self.get_seed_rel(slug) or ""
+        entry = self._slug_mappings.get(slug.strip().lower()) or {}
+        canonical = str(entry.get("canonical_name") or "") if isinstance(entry, dict) else ""
+        if hasattr(vault, "get_clearkey_hex_for_channel"):
+            clearkey = vault.get_clearkey_hex_for_channel(
+                slug, seed_rel=seed_rel, canonical_name=canonical
+            )
+        else:
+            clearkey = vault.get_clearkey_hex(slug)
         if clearkey:
             text = raw_data.decode("utf-8", errors="ignore")
             modified_text = vault.inject_clearkey_into_mpd(text, clearkey)
             return modified_text.encode("utf-8"), resolved_url
 
         return raw_data, resolved_url
+
+    def fetch_live_manifest(self, slug: str) -> Tuple[bytes, str, str]:
+        """Descarga el MPD vivo para relay local (200) con un único re-resolve.
+
+        Si el CDN responde 401/403/410 se invalida la caché del canal, se
+        re-resuelve una sola vez y se reintenta. Devuelve
+        ``(mpd_bytes, content_type, final_url)``.
+        """
+        clean_slug = slug.strip().lower()
+        headers = {
+            "User-Agent": USER_AGENT,
+            "Origin": _ORIGIN_HEADER,
+            "Referer": _REFERER_HEADER,
+        }
+        last_error: Optional[BaseException] = None
+
+        for attempt in range(2):
+            if attempt:
+                with self._cache_lock:
+                    self._channel_cache.pop(clean_slug, None)
+            try:
+                resolved_url = self.resolve_stream(clean_slug)
+            except ValueError:
+                raise
+            except Exception as exc:
+                last_error = exc
+                if attempt == 0:
+                    continue
+                raise RuntimeError(f"No se pudo resolver MPD vivo para {clean_slug}") from exc
+
+            try:
+                resp = self._http_pool.request(
+                    "GET",
+                    resolved_url,
+                    headers=headers,
+                    timeout=5.0,
+                    max_bytes=_MAX_MPD_BYTES,
+                    follow_redirects=True,
+                )
+            except (http.client.HTTPException, TimeoutError, OSError) as exc:
+                last_error = exc
+                if attempt == 0:
+                    continue
+                raise RuntimeError(f"Error de red descargando MPD para {clean_slug}") from exc
+
+            if resp.status in (401, 403, 410):
+                with self._cache_lock:
+                    self._channel_cache.pop(clean_slug, None)
+                last_error = RuntimeError(
+                    f"HTTP {resp.status} descargando MPD para {clean_slug}"
+                )
+                if attempt == 0:
+                    continue
+                raise last_error
+
+            if resp.status >= 400:
+                raise RuntimeError(
+                    f"HTTP {resp.status} descargando MPD para {clean_slug}"
+                )
+
+            content_type = "application/dash+xml"
+            if resp.headers:
+                raw_ct = resp.headers.get("Content-Type")
+                if raw_ct:
+                    content_type = str(raw_ct)
+            final_url = str(getattr(resp, "final_url", "") or resolved_url)
+            return resp.body or b"", content_type, final_url
+
+        raise RuntimeError(
+            f"No se pudo descargar MPD vivo para {clean_slug}: {last_error}"
+        )
 
     @staticmethod
     def _extract_token(url: str) -> Optional[str]:
@@ -604,6 +1006,7 @@ class FlowProxyResolver:
                         url,
                         headers=headers,
                         timeout=5.0,
+                        max_bytes=_MAX_MPD_BYTES,
                         follow_redirects=True,
                     )
                     if resp.status >= 400:
@@ -626,6 +1029,7 @@ class FlowProxyResolver:
                 final_url,
                 headers=headers,
                 timeout=5.0,
+                max_bytes=_MAX_MPD_BYTES,
                 follow_redirects=True,
             )
             if resp.status >= 400:

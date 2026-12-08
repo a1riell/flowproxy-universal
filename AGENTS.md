@@ -1,6 +1,6 @@
-# AGENTS.md — Flow IPTV Universal (`service.iptv.flowproxy`) v2.0.0
+# AGENTS.md — Flow IPTV Universal (`service.iptv.flowproxy`) v2.0.2
 
-> **OLA 4 — DOCUMENTACIÓN FINAL.**
+> **OLA 5 — DOCUMENTACIÓN FINAL v2.0.2.**
 > Manual técnico de arquitectura, contratos críticos, reglas operativas innegociables y telemetría certificada para cualquier agente de IA o desarrollador que trabaje en `~/proyectos/flowproxy-universal/`.
 
 ---
@@ -32,9 +32,9 @@ Todo vive en `~/proyectos/flowproxy-universal/service.iptv.flowproxy/`.
 
 | Archivo | Responsabilidad única |
 |---|---|
-| `addon.xml` | Metadatos del add-on: `id="service.iptv.flowproxy"`, `version="2.0.0"`, requires (`xbmc.python` 3.0.0, `inputstream.adaptive` optional, `pvr.iptvsimple` optional), extensiones `xbmc.python.pluginsource` (video) y `xbmc.service`. |
+| `addon.xml` | Metadatos del add-on: `id="service.iptv.flowproxy"`, `version="2.0.2"`, requires (`xbmc.python` 3.0.0, `inputstream.adaptive` optional, `pvr.iptvsimple` optional), extensiones `xbmc.python.pluginsource` (video) y `xbmc.service`. |
 | `default.py` | **Dual modo de entrada**: modo *script* (`RunScript(..., sync)` o GUI) y modo *video plugin* (`plugin://service.iptv.flowproxy/?action=...`, handle entero). Render del menú nativo Live TV, `/api/channels`, wizard y diagnóstico. |
-| `service.py` | **Servicio Kodi** (`xbmc.service`): arranca `FlowHTTPServer` en puerto dinámico, publica `active_port.json`, ejecuta `_warmup()`, aplica auto-config PVR (`auto_config_pvr`), `_repair_cold_start_pvr` con `wait_for_pvr_settle`, poll Disney catalog (60 s), orden de apagado limpio. |
+| `service.py` | **Servicio Kodi** (`xbmc.service`): hace **bind temprano** de `FlowHTTPServer` en puerto dinámico antes del warmup, publica `active_port.json`, ejecuta `_warmup()` en segundo plano, aplica auto-config PVR (`auto_config_pvr`), `_repair_cold_start_pvr` con `wait_for_pvr_settle` (sin doble reload si hay snapshot válido), poll Disney catalog (60 s), `_StopAwareMonitor` y apagado acotado a <100 ms. |
 
 ### 1.2 Librerías base (`resources/lib/`)
 
@@ -43,7 +43,7 @@ Todo vive en `~/proyectos/flowproxy-universal/service.iptv.flowproxy/`.
 | `fs_utils.py` | I/O atómico (temp + `os.replace` + backoff), sanitización de nombres, `translate_special_path`, directorios de usuario/addon, `kodi_major_version`. |
 | `i18n.py` | `L(string_id, fallback)` vía `xbmcaddon` + caché thread-safe; nunca cachea strings vacíos. |
 | `utils.py` | Logging (`log_info/warn/error`), settings get/set, `get_active_service_port/publish/clear`, SSL contexts, `HttpResponse`/`HttpKeepAlivePool`, `fetch_external_asset`, `validate_not_forbidden_epg`. |
-| `device_profile.py` | Hardware detection (`HardwareInfo`, `DrmCapabilities`, `ProfileParams`), clasificación de tiers (`light`/`balanced`/`high`), detección DRM Widevine/ClearKey. |
+| `device_profile.py` | Hardware detection (`HardwareInfo`, `DrmCapabilities`, `ProfileParams`), clasificación de tiers (`light`/`balanced`/`high`), subperfil `light_linux` para CoreELEC/LibreELEC/Linux embebido y detección DRM Widevine/ClearKey. |
 | `kodi_rpc.py` | Helpers RPC de Kodi, estado PVR, `pvr_settle_snapshot`, `wait_for_pvr_settle`, `reload_iptv_simple` (con lock interproceso `.pvr_reload.lock`). |
 | `kodi_views.py` | `apply_video_info` (metadata ListItem) y `configure_live_inputstream` (inputstream.adaptive). |
 
@@ -70,8 +70,9 @@ Todo vive en `~/proyectos/flowproxy-universal/service.iptv.flowproxy/`.
 
 | Archivo | Responsabilidad única |
 |---|---|
-| `http_server.py` | `FlowHTTPServer`: bind dinámico, anti-CSRF, endpoints (`/status`, `/health`, `/sync`, `/playlist.m3u`, `/epg.xml[.gz]`, `/kodi/*`, `/logo/*`, `/disney/*`, `/api/channels`, `/api/cache/clear`). |
+| `http_server.py` | `FlowHTTPServer`: bind dinámico, anti-CSRF, `stop_event`, hilos daemon por petición con `BoundedSemaphore(max_workers)` real, fast-path de snapshots de prewarm, caché RAM gzip de `/epg.xml.gz` y endpoints (`/status` con `profile.subprofile`, `/health`, `/sync`, `/playlist.m3u`, `/epg.xml[.gz]`, `/kodi/*`, `/logo/*`, `/disney/*`, `/api/channels`, `/api/cache/clear`). |
 | `pvr_provision.py` | Provisionamiento de instancias PVR IPTV Simple (`Flow IPTV` vs `Xuper TV`). |
+| `prewarm_store.py` | Snapshots atómicos `0o600` de playlist/EPG (`playlist.m3u`, `epg.xml.gz`, `prewarm_meta.json`) con ETag, edad máxima, validación de puerto, `_META_LOCK` para payload+metadatos y aceptación de URLs locales o `direct_url` públicos limpios (sin credenciales); rechazo de secretos. |
 
 ### 1.6 Datos y soporte
 
@@ -104,6 +105,7 @@ Todo vive en `~/proyectos/flowproxy-universal/service.iptv.flowproxy/`.
 
 - `wait_for_pvr_settle(monitor, timeout: float = 75.0, min_populated_channels: int = 50) -> Optional[Tuple[bool, int]]`.
 - Usado por `_repair_cold_start_pvr` en `service.py`: reload **solo una vez** si PVR settled + instancia nueva/cambiada o PVR sin canales Flow mientras el player está idle.
+- Si la instancia ya apunta al puerto activo (`provision_changed=False`) y existe un snapshot de prewarm válido, **no se recarga**: se evita la doble carga de EPG y el microcorte asociado.
 - Objetivo: eliminar el anti patrón que causaba SIGABRT en arranques fríos.
 
 ### 2.3 Compatibilidad Python 3.8–3.14
@@ -140,6 +142,24 @@ Todo vive en `~/proyectos/flowproxy-universal/service.iptv.flowproxy/`.
 - `maybe_refresh_for_poll()` gestiona refresco en reposo y durante reproducción continua.
 - Explore v1.20: `self._checked_at = max(self._checked_at, st.st_mtime)`.
 
+### 2.8 Arranque rápido, `prewarm_store` y cierre <100 ms
+
+- **Bind temprano**: `main()` inicia `flowproxy-http` y espera `server_ready` (timeout 5 s) **antes** de lanzar `_warmup()`. El objetivo operativo es exponer el puerto en **<0.5 s** incluso con bóveda, catálogo y EPG pesados.
+- **Snapshot first**: durante el warmup, `/playlist.m3u`, `/epg.xml` y `/epg.xml.gz` se sirven desde `prewarm_store` si existe un snapshot válido para el puerto activo, con `ETag`/`304`.
+- **Persistencia atómica `0o600`**: `_write_atomic()` usa `tempfile.mkstemp` en el mismo directorio, `fsync`, `chmod 0o600` y `os.replace`. Metadatos en `prewarm_meta.json` con `saved_at`, `etag_m3u`, `etag_epg`, `port`, `channel_count` y `program_count`. `_META_LOCK` serializa la escritura del payload y de los metadatos para que ambos queden consistentes.
+- **Validaciones**: playlist con URLs locales (`127.0.0.1`, `localhost`, `plugin://`, `special://`) o `direct_url` públicos limpios (`http://`/`https://` sin usuario ni contraseña); se rechazan JWT, ClearKey, tokens, `Authorization` y credenciales embebidas. `_SECRET_RE` no confunde la cadena «Pass» con un secreto. EPG siempre se persiste gzip; edad máxima 24 h para playlist y 48 h para EPG; puerto distinto invalida el snapshot.
+- **Caché RAM gzip**: `/epg.xml.gz` reutiliza el payload comprimido memorizado por ruta, `mtime` y tamaño, evitando recomprimir varios MB en cada petición.
+- **Sin doble reload PVR**: si `provision_changed=False` y `_valid_snapshot_on_disk(_bound_port)` es verdadero, `_repair_cold_start_pvr` retorna sin recargar `pvr.iptvsimple`; se evita la doble carga de EPG.
+- **Cierre acotado**: `shutdown_server()` activa `_stop_event`, detiene el HTTP en un hilo auxiliar y hace `join(timeout=0.1)`; `FlowEPGProvider` y los handlers respetan `stop_event`. Presupuesto de cierre **<100 ms**.
+
+### 2.9 Subperfil `light_linux` (Linux embebido vs Android 1 GiB)
+
+- `detect_embedded_linux()` reconoce CoreELEC/LibreELEC por `/etc/os-release` o `/storage/.kodi` sin rutas fijas de usuario.
+- `_is_light_linux()` exige `platform="linux"`, RAM no falsificada, `ram_mib <= 1536` y (`ram_avail_mib >= 400` o Linux embebido).
+- Solo se aplica en modo **Auto** (`mode not in _PROFILES`); si el usuario fuerza `Light`, se mantiene el perfil restrictivo.
+- Parámetros `light_linux`: `local_logos_only=False`, Disney+ **1080p**, bitrate **8 Mbps**, **8** workers HTTP, **3** logos simultáneos, **1 MB** por logo, **2** llamadas Disney+ concurrentes, caché FHD/M3U **256/10**, pool Flow **12 hosts / 4 por host**.
+- Android 1 GiB conserva `light`: 720p, 4,5 Mbps, 6 workers, 2 logos, 512 KB, caché 256/6 y logos solo locales.
+
 ---
 
 ## 3. Reglas de seguridad y empaquetado
@@ -148,6 +168,8 @@ Todo vive en `~/proyectos/flowproxy-universal/service.iptv.flowproxy/`.
 
 - **Cero proveedores prohibidos**: `playme`, `sensa`, `telecentro`, `claro`, `dgo`, `epgshare01` — rechazo runtime de `epg_source`.
 - **Cero secretos**: patrones ClearKey, JWT, refresh tokens, paths fijos prohibidos.
+- **Snapshots de prewarm**: `prewarm_store` escribe con `0o600`, acepta URLs locales y `direct_url` públicos limpios sin credenciales, y rechaza JWT/ClearKey/`refresh_token`/`access_token`/`Authorization`; nunca persiste secretos en la playlist.
+- **`snapshot_reader` Disney+ intacto**: no rota `refresh_token`, no llama a `_post_refresh_graphql` y falla cerrado sin red.
 - `flow_keys.py` NO inyecta comentarios `<!-- ClearKey: ... -->` en MPDs y NO lee `resources/data/flow_keys_vault.json`.
 - Settings secretos (`vault_source`, `flow_credentials_source`, `epg_source`, `disney_session_source`) con default **vacío**.
 
@@ -159,23 +181,24 @@ Todo vive en `~/proyectos/flowproxy-universal/service.iptv.flowproxy/`.
 
 ### 3.3 Artefacto certificado
 
-- `dist/service.iptv.flowproxy-2.0.0.zip`
-- **SHA-256 actual**: `9784abed3dd20cc0eb0a5f55502ebfb23e8c00180c770e22dd12ea4d9f746214`
-- **Tamaño**: 129.542 B
-- **Archivos**: 31
+- `dist/service.iptv.flowproxy-2.0.2.zip`
+- **SHA-256 actual**: `cb8cf08a6394c70ec07d7761aa88b0893efa2752ee0b5dfa326db39b609ffd7f`
+- **Tamaño**: 135.125 B
+- **Archivos**: 32
+- **Suite**: 280 passed
 
 ---
 
 ## 4. Telemetría certificada
 
-### 4.1 PC — Kodi 21.3 (coexistencia PVR) — **19/19 PASS**
+### 4.1 PC — Kodi 21.3 (coexistencia PVR) — **19/19 PASS** · certificación base v2.0.0
 
 - Escenario: `coexistence_pc` · Kodi `21.3` · FlowProxy `:18080` · Xuper `:18082`.
 - Duración: 33.91 s · Inicio/fin: `2026-11-28T23:27:05`.
 - Resultado: **19/19 checks PASS, 0 failed**.
 - Cobertura: versión Kodi, arranque limpio (0 SIGABRT), FlowProxy ready (`version=2.0.0`, `status=ok`), Xuper ready (`version=2.0.1`, `status=online`), convivencia PVR dual (Flow `m3uRefreshMode=1`, Xuper `refresh=0`, Disney token vigente), `/playlist.m3u` (360 Flow + 51 MAGMA + Disney, ETag/304, `Cache-Control: no-cache`), EPG oficial Flow sin fuentes prohibidas, rutas `/kodi/live|clear|magma` (302/200/302), `/api/channels` (436 canales), `/disney/status` sin secretos, UI nativa 9 items, reproducción real Flow/MAGMA/Xuper/Disney, higiene `kodi.log` (0 tracebacks, 0 fatal PVR, 0 secrets), colisión de puerto (Flow saltó a `:18110` sin tocar `:18082`).
 
-### 4.2 TV Box ZTE B866v2 — **15/15 PASS**
+### 4.2 TV Box ZTE B866v2 — **15/15 PASS** · certificación base v2.0.0
 
 - Dispositivo: `192.168.1.28:5555` · ZTE B866v2 · Amlogic S905X2 (franklin) · ABI `armeabi-v7a` (32-bit userland sobre armv8l) · Android 9 (SDK 28) · Kodi 21.3 · Widevine **L1 (oemcrypto_tz TrustZone)**.
 - Hardware: RAM ~1.988 MiB (`MemTotal 2036504 KB`), CMA 656 MiB (`CmaTotal 671744 KB`), `MemAvailable` ~780 MB, SwapFree ~240024 KB.
@@ -185,21 +208,36 @@ Todo vive en `~/proyectos/flowproxy-universal/service.iptv.flowproxy/`.
 - Detalles clave: `/playlist.m3u` Flow 360 + MAGMA 51 + Disney 27 (no-cache, ETag/304); EPG gzip 69932 B → XML 2391838 B; playback real sostenido 12.0 s (Flow ClearKey DASH, MAGMA HLS, Disney+ Widevine snapshot_reader, Xuper Live TV) con `MemAvailable` y `CmaFree` estables; subsistema PVR asentado sin SIGABRT (`pvr_alltv_channels=1527`); `tracebacks=0`, `leaked_secrets=False`, `no_refresh_token=True`, `widevine_level=L1`.
 - **Backup certificado**: `~/backups/zte-b866v2/pre-v200-20261128/`.
 
+### 4.3 Release v2.0.2 — robustez de prewarm, concurrencia y EPG
+
+- **Suite completa**: **280 passed**.
+- **Bind temprano**: el puerto queda expuesto antes del warmup; snapshot-first sirve playlist/EPG con ETag/304.
+- **`prewarm_store`**: acepta `direct_url` públicos limpios (http/https sin usuario ni contraseña), desbloqueando `playlist.m3u` y `prewarm_meta.json` en disco; sigue rechazando JWT/ClearKey/tokens y URLs con credenciales.
+- **Consistencia**: `_META_LOCK` serializa payload y metadatos; `_SECRET_RE` ya no marca «Pass» como falso positivo.
+- **Concurrencia HTTP**: `BoundedSemaphore(max_workers)` real limita peticiones concurrentes al perfil activo.
+- **Diagnóstico**: `/status` expone `profile.subprofile` (`light_linux` visible).
+- **EPG**: caché RAM gzip de `/epg.xml.gz` por ruta, `mtime` y tamaño, sin recomprimir el XML completo en cada petición.
+- **Perfiles**: CoreELEC/Linux 1 GiB → `light_linux` (8 workers); Android 1 GiB → `light` restrictivo (6 workers, logos locales).
+- **Cierre**: servidor y servicio por debajo del presupuesto de 100 ms.
+- **Disney+**: regresión de `snapshot_reader` sin rotación de `refresh_token` ni llamadas upstream.
+- **Artefacto**: `service.iptv.flowproxy-2.0.2.zip` · 135.125 B · SHA-256 `cb8cf08a6394c70ec07d7761aa88b0893efa2752ee0b5dfa326db39b609ffd7f`.
+
 ---
 
 ## 5. Estado certificado
 
 | Campo | Valor |
 |---|---|
-| Add-on | `service.iptv.flowproxy` v2.0.0 ("Flow IPTV Universal") |
-| ZIP | `dist/service.iptv.flowproxy-2.0.0.zip` |
-| SHA-256 | `9784abed3dd20cc0eb0a5f55502ebfb23e8c00180c770e22dd12ea4d9f746214` |
-| Tamaño ZIP | 129.542 B |
-| Archivos empaquetados | 31 |
-| PC Kodi 21.3 | 19/19 PASS |
-| ZTE B866v2 | 15/15 PASS |
-| Secretos filtrados | `false` (en ambas certificaciones) |
+| Add-on | `service.iptv.flowproxy` v2.0.2 ("Flow IPTV Universal") |
+| ZIP | `dist/service.iptv.flowproxy-2.0.2.zip` |
+| SHA-256 | `cb8cf08a6394c70ec07d7761aa88b0893efa2752ee0b5dfa326db39b609ffd7f` |
+| Tamaño ZIP | 135.125 B |
+| Archivos empaquetados | 32 |
+| Suite v2.0.2 | 280 passed |
+| PC Kodi 21.3 (base v2.0.0) | 19/19 PASS |
+| ZTE B866v2 (base v2.0.0) | 15/15 PASS |
+| Secretos filtrados | `false` (en certificación base y validación v2.0.2) |
 
 ---
 
-*Fin de la documentación final (OLA 4).*
+*Fin de la documentación final (OLA 5 · v2.0.2).*

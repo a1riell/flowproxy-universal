@@ -59,6 +59,11 @@ EXCLUDED_FILE_PATTERNS = (
     "disney_bindings.json",
     "disney_session.lock",
     "flow_credentials.json",
+    "dgo_session.json",
+    "dgo_device_credentials.json",
+    "dgo_keys_vault.json",
+    "dgo_circuit.json",
+    "dgo_credentials.json",
 )
 # Any static .m3u inside resources/data/ must be excluded as well.
 STATIC_M3U_PATTERN = "resources/data/*.m3u"
@@ -72,8 +77,31 @@ COMMENT_CLEARKEY_RE = re.compile(r"<!--\s*ClearKey:")
 FIXED_PATH_RE = re.compile(r"/home/fer|/storage/emulated/0")
 
 FORBIDDEN_PROVIDERS_RE = re.compile(
-    r"\b(playme|sensa|telecentro|claro|dgo|epgshare01)\b",
+    r"\b(playme|sensa|telecentro|claro|epgshare01)\b",
     re.IGNORECASE,
+)
+
+# Excepción acotada aprobada únicamente para el módulo backup DGO (v2.1.0).
+# Cualquier aparición de "dgo" fuera de esta allowlist exacta falla el build.
+DGO_RE = re.compile(r"\bdgo\b", re.IGNORECASE)
+DGO_ALLOWED_ARCHIVE_FILES = frozenset(
+    {
+        "service.iptv.flowproxy/addon.xml",
+        "service.iptv.flowproxy/default.py",
+        "service.iptv.flowproxy/service.py",
+        "service.iptv.flowproxy/resources/settings.xml",
+        "service.iptv.flowproxy/resources/language/resource.language.es_es/strings.po",
+        "service.iptv.flowproxy/resources/language/resource.language.en_gb/strings.po",
+        "service.iptv.flowproxy/resources/lib/dgo_resolver.py",
+        "service.iptv.flowproxy/resources/lib/dgo_channels.json",
+        "service.iptv.flowproxy/resources/lib/http_server.py",
+        "service.iptv.flowproxy/resources/lib/prewarm_store.py",
+        "service.iptv.flowproxy/resources/lib/snapshot_sync.py",
+    }
+)
+
+FORBIDDEN_SECRET_SYMBOLS_RE = re.compile(
+    r"\b(BOOTSTRAP_SECRET_KEY|TBX_BASIC_AUTH|TBX_API_KEY)\b"
 )
 
 FORBIDDEN_COUPLINGS = {
@@ -89,8 +117,14 @@ ALLOWED_OPTIONAL = {"wait_for_selector", "tvstack.selected_mode"}
 SECRET_SETTING_IDS = (
     "vault_source",
     "flow_credentials_source",
+    "flow_credentials_key",
     "epg_source",
     "disney_session_source",
+    "disney_session_key",
+    "dgo_session_source",
+    "dgo_session_key",
+    "dgo_keys_source",
+    "dgo_keys_key",
 )
 
 # ---------------------------------------------------------------------------
@@ -171,6 +205,13 @@ def _scan_text_content(content: str, name: str, errors: list[str]) -> None:
     m_prov = FORBIDDEN_PROVIDERS_RE.search(content)
     if m_prov:
         errors.append(f"Forbidden provider '{m_prov.group(0)}' found in {name}")
+    # Scoped DGO allowlist: only allowed in explicit v2.1.0 DGO files
+    if name not in DGO_ALLOWED_ARCHIVE_FILES and DGO_RE.search(content):
+        errors.append(f"Unexpected DGO reference outside allowlist in {name}")
+    # Forbidden secret symbol names (hardcoded legacy keys)
+    m_sym = FORBIDDEN_SECRET_SYMBOLS_RE.search(content)
+    if m_sym:
+        errors.append(f"Forbidden legacy secret symbol '{m_sym.group(0)}' found in {name}")
     # Forbidden couplings (skip allowed optional strings)
     for coupling in FORBIDDEN_COUPLINGS:
         if coupling.lower() in lower:

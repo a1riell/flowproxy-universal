@@ -93,7 +93,27 @@ def parse_version_tuple(v_str: str) -> Tuple[int, ...]:
 
 
 _INSECURE_SSL_CTX: Optional[ssl.SSLContext] = None
+_VERIFIED_SSL_CTX: Optional[ssl.SSLContext] = None
 _SSL_CTX_LOCK = threading.Lock()
+_ISO_FRAC_RE = re.compile(r"(\.\d+)(?=(?:[+-]\d{2}:?\d{2}|[Zz])?$)")
+_ISO_TZ_NOCOLON_RE = re.compile(r"([+-]\d{2})(\d{2})$")
+
+
+def normalize_iso_timestamp(raw: str) -> str:
+    """Normaliza timestamps ISO-8601 (Z y fracciones != 3/6 dígitos) para Python 3.8-3.10."""
+    s = str(raw or "").strip()
+    if not s:
+        return ""
+    if s.endswith(("Z", "z")):
+        s = s[:-1] + "+00:00"
+    else:
+        s = _ISO_TZ_NOCOLON_RE.sub(r"\1:\2", s)
+
+    def _pad_frac(match: re.Match) -> str:
+        digits = match.group(1)[1:]
+        return "." + digits[:6].ljust(6, "0")
+
+    return _ISO_FRAC_RE.sub(_pad_frac, s, count=1)
 
 
 def create_insecure_ssl_context() -> ssl.SSLContext:
@@ -120,6 +140,7 @@ class HttpResponse:
     headers: Any
     body: bytes = b""
     reason: str = ""
+    final_url: str = ""
 
     def __post_init__(self) -> None:
         if isinstance(self.headers, dict):
@@ -210,6 +231,24 @@ class HttpKeepAlivePool:
         now = time.monotonic()
 
         with self._lock:
+            # Purgar conexiones idle/CLOSE_WAIT vencidas de TODOS los hosts.
+            empty_keys: List[Tuple[str, str, int]] = []
+            for host_key, host_bucket in self._pool.items():
+                fresh: List[Tuple[http.client.HTTPConnection, float]] = []
+                for item_conn, last_used in host_bucket:
+                    expired = self.idle_ttl > 0 and (now - last_used) > self.idle_ttl
+                    closed_sock = getattr(item_conn, "sock", True) is None
+                    if expired or closed_sock:
+                        to_close.append(item_conn)
+                    else:
+                        fresh.append((item_conn, last_used))
+                if fresh:
+                    self._pool[host_key] = fresh
+                else:
+                    empty_keys.append(host_key)
+            for host_key in empty_keys:
+                self._pool.pop(host_key, None)
+
             bucket = self._pool.get(key)
             if bucket is None:
                 while len(self._pool) >= self.max_hosts:
@@ -360,15 +399,18 @@ class HttpKeepAlivePool:
                 retry_reused=retry_reused,
             )
             if not follow_redirects or resp.status not in self._REDIRECT_STATUSES:
+                resp.final_url = current_url
                 return resp
             location = resp.headers.get("Location") if resp.headers else None
             if not location:
+                resp.final_url = current_url
                 return resp
             current_url = urllib.parse.urljoin(current_url, location)
             if resp.status == 303 or (resp.status in (301, 302) and current_method not in ("GET", "HEAD")):
                 current_method = "GET"
                 current_body = None
 
+        resp.final_url = current_url
         return resp
 
     def close(self) -> None:
@@ -455,7 +497,13 @@ def clear_active_port() -> None:
 
 
 def create_verified_ssl_context() -> ssl.SSLContext:
-    return ssl.create_default_context()
+    """Devuelve singleton inmutable de contexto SSL con verificación TLS."""
+    global _VERIFIED_SSL_CTX
+    if _VERIFIED_SSL_CTX is None:
+        with _SSL_CTX_LOCK:
+            if _VERIFIED_SSL_CTX is None:
+                _VERIFIED_SSL_CTX = ssl.create_default_context()
+    return _VERIFIED_SSL_CTX
 
 
 def fetch_external_asset(source: str, *, max_bytes: int = 10 * 1024 * 1024,

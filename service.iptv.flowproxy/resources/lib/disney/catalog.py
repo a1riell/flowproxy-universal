@@ -24,7 +24,7 @@ import time
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 import urllib.parse
 
-from ..utils import HttpKeepAlivePool, get_addon_profile_dir
+from ..utils import HttpKeepAlivePool, get_addon_profile_dir, normalize_iso_timestamp
 from .session import (
     UPSTREAM_SEMAPHORE,
     DisneySessionManager,
@@ -166,7 +166,7 @@ def _parse_iso(value: Any) -> Optional[datetime.datetime]:
     if not isinstance(value, str) or not value.strip():
         return None
     try:
-        dt = datetime.datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+        dt = datetime.datetime.fromisoformat(normalize_iso_timestamp(value))
     except ValueError:
         return None
     if dt.tzinfo is None:
@@ -193,6 +193,7 @@ class DisneyCatalogClient:
         is_playing: Optional[Callable[[], bool]] = None,
         on_refreshed: Optional[Callable[[], None]] = None,
         explore_sets: Tuple[Dict[str, str], ...] = EXPLORE_SETS,
+        is_playing_fn: Optional[Callable[[], bool]] = None,
     ) -> None:
         self._session = session
         self._pool = pool
@@ -200,8 +201,7 @@ class DisneyCatalogClient:
         self._pool_lock = threading.Lock()
         self._cache_path = cache_path
         self._ttl = float(ttl_seconds)
-        self._is_playing_fn = is_playing
-        self._player: Any = None
+        self._is_playing_fn = is_playing if is_playing is not None else is_playing_fn
         self._on_refreshed = on_refreshed
         self._sets = explore_sets
 
@@ -244,21 +244,14 @@ class DisneyCatalogClient:
 
     # -- reproducción ---------------------------------------------------
     def _is_playing(self) -> bool:
-        if self._is_playing_fn is not None:
+        """Consulta estado de reproducción únicamente vía callable inyectado (cero xbmc.Player en workers)."""
+        fn = self._is_playing_fn
+        if fn is not None:
             try:
-                return bool(self._is_playing_fn())
+                return bool(fn())
             except Exception:
                 return False
-        try:
-            import xbmc  # type: ignore[import-not-found]
-        except ImportError:
-            return False
-        try:
-            if self._player is None:
-                self._player = xbmc.Player()
-            return bool(self._player.isPlaying())
-        except Exception:
-            return False
+        return False
 
     # -- lectura de disco (rápida) -------------------------------------
     def _load_disk_locked(self) -> None:
@@ -645,6 +638,10 @@ class DisneyCatalogClient:
             }
 
     def close(self) -> None:
+        self._is_playing_fn = None
+        self._on_refreshed = None
+        with self._lock:
+            self._bg_thread = None
         with self._pool_lock:
             pool, self._pool = (self._pool, None) if self._owns_pool else (None, self._pool)
         if pool is not None:

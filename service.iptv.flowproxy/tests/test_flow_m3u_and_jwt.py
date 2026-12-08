@@ -151,18 +151,22 @@ def test_catalog_flow_has_360_unique_channels():
     assert len(set(flow)) == 360
 
 
-def test_catalog_magma_has_51_channels():
+def test_catalog_magma_has_63_channels():
     channels = _json("magma_channels.json")
-    assert len(channels) == 51
-    assert all(meta.get("enabled", True) for meta in channels.values())
+    assert len(channels) == 63
+    assert sum(1 for meta in channels.values() if meta.get("enabled", True)) == 53
+    assert sum(1 for v in channels.values() if not v.get("enabled", True)) == 10
     assert all(str(meta.get("lava_id", "")).strip() for meta in channels.values())
 
 
-def test_catalog_flow_and_magma_total_411_without_collisions():
+def test_catalog_flow_and_magma_total_423_without_collisions():
     flow = {k for k in _json("slug_mappings.json") if not k.startswith("clear:")}
-    magma = set(_json("magma_channels.json"))
+    magma_raw = _json("magma_channels.json")
+    magma = set(magma_raw)
+    magma_enabled = {k for k, v in magma_raw.items() if v.get("enabled", True)}
     assert not (flow & magma)
-    assert len(flow | magma) == 411
+    assert len(flow | magma) == 423
+    assert len(flow | magma_enabled) == 413
 
 
 def test_catalog_has_exactly_six_60fps_channels():
@@ -206,14 +210,14 @@ def test_epg_ids_contains_382_legacy_entries():
 
 # ── M3U generado ───────────────────────────────────────────────────────────
 
-def test_serve_m3u_emits_411_unique_entries(monkeypatch):
+def test_serve_m3u_emits_413_unique_entries(monkeypatch):
     mappings = _json("slug_mappings.json")
     text = _serve(monkeypatch, mappings)
     entries = _entries(text)
-    assert len(entries) == 411
+    assert len(entries) == 413
     urls = [entry[-1] for entry in entries]
-    assert len(urls) == 411
-    assert len(set(urls)) == 411
+    assert len(urls) == 413
+    assert len(set(urls)) == 413
 
 
 def test_serve_m3u_magma_disabled_leaves_360_channels(monkeypatch):
@@ -227,19 +231,20 @@ def test_serve_m3u_magma_disabled_leaves_360_channels(monkeypatch):
 def test_serve_m3u_every_entry_has_group_title(monkeypatch):
     text = _serve(monkeypatch, _json("slug_mappings.json"))
     extinf = [line for line in text.splitlines() if line.startswith("#EXTINF:")]
-    assert len(extinf) == 411
+    assert len(extinf) == 413
     assert all('group-title="' in line for line in extinf)
-    assert sum('group-title="[17] MAGMA"' in line for line in extinf) == 51
+    assert sum('group-title="[17] MAGMA"' in line for line in extinf) == 53
 
 
 def test_serve_m3u_emits_magma_hls_entries(monkeypatch):
     text = _serve(monkeypatch, _json("slug_mappings.json"))
     magma_entries = [e for e in _entries(text) if 'group-title="[17] MAGMA"' in e[0]]
-    assert len(magma_entries) == 51
+    assert len(magma_entries) == 53
     for entry in magma_entries:
-        assert "#KODIPROP:inputstream.adaptive.manifest_type=hls" in entry
-        assert any(line.startswith("#KODIPROP:inputstream.adaptive.stream_headers=") for line in entry)
+        assert not any(line.startswith("#KODIPROP:inputstream.adaptive") for line in entry)
+        assert not any(line.startswith("#KODIPROP:inputstream=") for line in entry)
         assert "/kodi/magma/" in entry[-1]
+        assert "|User-Agent=Magma%20Player/10" in entry[-1]
 
 
 def test_serve_m3u_emits_60fps_and_mexico_entries(monkeypatch):
@@ -276,13 +281,14 @@ def test_serve_m3u_uses_legacy_epg_ids_and_slug_fallback(monkeypatch):
     assert 'tvg-logo="http://127.0.0.1:18080/logo/garagetv"' in text
 
 
-def test_serve_m3u_keyed_channel_gets_five_kodiprops(monkeypatch):
+def test_serve_m3u_keyed_channel_gets_six_kodiprops_with_manual_osd(monkeypatch):
     mappings = {"america-tv": {"canonical_name": "América TV"}}
     text = _serve(monkeypatch, mappings, keyed_slugs=("america-tv",), magma=_EmptyMagma())
     entry = _entries(text)[0]
-    assert sum(line.startswith("#KODIPROP:") for line in entry) == 5
+    assert sum(line.startswith("#KODIPROP:") for line in entry) == 6
     assert "#KODIPROP:inputstream=inputstream.adaptive" in entry
     assert "#KODIPROP:inputstream.adaptive.manifest_type=mpd" in entry
+    assert "#KODIPROP:inputstream.adaptive.stream_selection_type=manual-osd" in entry
     assert "#KODIPROP:inputstream.adaptive.drm_legacy=org.w3.clearkey|redacted" in entry
 
 
@@ -307,13 +313,13 @@ def test_extract_exp_returns_none_without_token():
     assert flow_proxy.FlowProxyResolver.extract_exp("https://cdn.example.invalid/live/a.mpd") is None
 
 
-def test_effective_ttl_applies_180_second_safety_margin():
+def test_effective_ttl_applies_300_second_safety_margin():
     flow_proxy = _m("resources.lib.flow_proxy")
     resolver = flow_proxy.FlowProxyResolver(cache_ttl_seconds=3600.0)
     exp = int(time.time()) + 1800
     ttl = resolver.effective_ttl(_jwt_location(exp))
     assert ttl is not None
-    assert 1600 <= ttl <= 1620  # 1800 - 180 = 1620
+    assert 1480 <= ttl <= 1500  # 1800 - 300 = 1500
 
 
 def test_effective_ttl_rejects_expired_token():
@@ -331,7 +337,7 @@ def test_effective_ttl_accepts_explicit_wall_now_from_cdn_date():
     cdn_now = exp - 1800
     ttl = resolver.effective_ttl(_jwt_location(exp), wall_now=cdn_now)
     assert ttl is not None
-    assert 1600 <= ttl <= 1620
+    assert 1480 <= ttl <= 1500  # 1800 - 300 = 1500
 
 
 def test_cdn_date_header_is_parsed_to_epoch():
@@ -452,3 +458,42 @@ def test_fhd_probe_caches_result_and_bounds_request(monkeypatch):
     assert resolver._probe_fhd_variant(url) is True
     assert len(calls) == 1  # segundo resultado servido desde caché LRU
     assert calls[0][2]["max_bytes"] == flow_proxy.FlowProxyResolver.FHD_PROBE_MAX_BYTES
+
+
+def test_m3u_emits_slug_img_when_local_logos_only_without_tvg_logo_url(monkeypatch):
+    http_server = _m("resources.lib.http_server")
+    mappings = {
+        "telefe-hd": {
+            "canonical_name": "Telefe HD",
+            "group_title": "[01] AIRE",
+            "tvg_id": "telefe-hd",
+        },
+        "sin-logo": {
+            "canonical_name": "Sin Logo",
+            "group_title": "[01] AIRE",
+            "tvg_id": "sin-logo",
+        },
+    }
+    magma_channels = {
+        "magma-slug": {
+            "canonical_name": "Magma Slug",
+            "group_title": "[17] MAGMA",
+        },
+    }
+    payload_bytes, _etag = http_server.FlowProxyHandler._build_m3u_payload(
+        base_url="http://127.0.0.1:18080",
+        mappings=mappings,
+        vault=_VaultStub(),
+        epg_ids={},
+        magma_channels=magma_channels,
+        local_logos_only=True,
+        cached_logo_files={"telefe-hd.img", "magma-slug.img"},
+    )
+    m3u = payload_bytes.decode("utf-8")
+    entries = {block[0]: block for block in _entries(m3u)}
+    telefe_line = next(k for k in entries if "Telefe HD" in k)
+    sin_logo_line = next(k for k in entries if "Sin Logo" in k)
+    magma_line = next(k for k in entries if "Magma Slug" in k)
+    assert 'tvg-logo="http://127.0.0.1:18080/logo/telefe-hd"' in telefe_line
+    assert "tvg-logo=" not in sin_logo_line
+    assert 'tvg-logo="http://127.0.0.1:18080/logo/magma-slug"' in magma_line

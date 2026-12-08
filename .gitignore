@@ -17,3 +17,7 @@ disney_session.lock
 disney_bindings.json
 flow_credentials.json
 active_port.json
+dgo_credentials.json
+dgo_device_credentials.json
+dgo_keys_vault.json
+prewarm_meta.json

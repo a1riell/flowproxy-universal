@@ -18,6 +18,8 @@ import re
 from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional, Tuple, Union
 import zlib
 
+from ..utils import normalize_iso_timestamp
+
 EPG_STREAM_CHUNK_SIZE = 65536
 _TAIL_WINDOW_BYTES = 32
 _CLOSING_TV_TAG = b"</tv>"
@@ -67,7 +69,7 @@ def parse_iso_utc(iso_str: Optional[str]) -> Optional[datetime.datetime]:
     if not cleaned:
         return None
     try:
-        dt = datetime.datetime.fromisoformat(cleaned.replace("Z", "+00:00"))
+        dt = datetime.datetime.fromisoformat(normalize_iso_timestamp(cleaned))
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=timezone.utc)
         return dt.astimezone(timezone.utc)

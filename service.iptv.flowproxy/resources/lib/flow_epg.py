@@ -9,11 +9,13 @@ import datetime
 from datetime import timezone
 import email.utils
 import gzip
+import hashlib
 import html
 import json
 import logging
 import os
 from pathlib import Path
+import re
 import ssl
 import threading
 import time
@@ -23,23 +25,142 @@ import urllib.error
 import zlib
 
 from .fs_utils import atomic_replace_file
+from .prewarm_store import get_epg_saved_at, update_epg_snapshot_meta
 from .utils import (create_insecure_ssl_context, create_verified_ssl_context,
                     get_addon_profile_dir, get_addon_setting,
                     log_info, log_warn, validate_not_forbidden_epg)
+
+try:
+    from .device_profile import get_device_profile, resolve_bool_with_profile
+except ImportError:
+    get_device_profile = None
+
+    def resolve_bool_with_profile(value, default):
+        return default if str(value).lower() == "auto" else str(value).lower() in ("true", "1", "yes")
 
 logger = logging.getLogger("flowproxy_epg")
 
 TZ_ARG = timezone(datetime.timedelta(hours=-3))
 
-REMOTE_EPG_FALLBACK_URL = (
-    "https://gist.githubusercontent.com/a1riell/9c1db121510fc81709f28c132afb9c81/raw/epg.xml"
-)
+REMOTE_EPG_FALLBACK_URL = ""
 EPG_MAX_AGE_SECONDS = 12 * 3600
 EPG_RETRY_COOLDOWN_SECONDS = 120.0
 EPG_GZ_PREFER_LAG_SECONDS = 60.0
 EPG_DOWNLOAD_CHUNK_SIZE = 16384
+EPG_SANITIZE_CHUNK_SIZE = 65536
 MIN_EPG_BYTES = 50000
 USER_AGENT = "FlowProxy/2.0 (XMLTV; compatible; stdlib)"
+
+_ICON_TAG_START_RE = re.compile(rb"<icon(?=\s|>|/)", re.IGNORECASE)
+_ICON_CLOSE_RE = re.compile(rb"</icon\s*>", re.IGNORECASE)
+_ICON_SRC_REMOTE_RE = re.compile(
+    rb"""\bsrc\s*=\s*(?:"https?://[^"]*"|'https?://[^']*')""",
+    re.IGNORECASE,
+)
+_MAX_PENDING_ICON_BYTES = 8192
+
+
+def strip_remote_epg_icons(chunk: bytes, pending: bytes = b"") -> Tuple[bytes, bytes]:
+    """
+    Elimina en streaming etiquetas ``<icon src="http(s)://..."/>`` y
+    ``<icon src="http(s)://...">...</icon>`` manteniendo ``pending`` acotado.
+    """
+    data = pending + chunk if pending else chunk
+    if not data:
+        return b"", b""
+
+    out_parts: List[bytes] = []
+    pos = 0
+    n = len(data)
+
+    while pos < n:
+        m = _ICON_TAG_START_RE.search(data, pos)
+        if m is None:
+            last_lt = data.rfind(b"<", pos)
+            if last_lt != -1 and (n - last_lt) <= 5:
+                tail_lower = data[last_lt:].lower()
+                if b"<icon".startswith(tail_lower):
+                    out_parts.append(data[pos:last_lt])
+                    return b"".join(out_parts), data[last_lt:]
+            out_parts.append(data[pos:])
+            return b"".join(out_parts), b""
+
+        start = m.start()
+        gt = data.find(b">", m.end())
+        if gt == -1:
+            if (n - start) > _MAX_PENDING_ICON_BYTES:
+                out_parts.append(data[pos:start + 1])
+                pos = start + 1
+                continue
+            out_parts.append(data[pos:start])
+            return b"".join(out_parts), data[start:]
+
+        is_self_closing = data[gt - 1:gt] == b"/"
+        if is_self_closing:
+            tag_end = gt + 1
+        else:
+            close_m = _ICON_CLOSE_RE.search(data, gt + 1)
+            if close_m is None:
+                if (n - start) > _MAX_PENDING_ICON_BYTES:
+                    out_parts.append(data[pos:gt + 1])
+                    pos = gt + 1
+                    continue
+                out_parts.append(data[pos:start])
+                return b"".join(out_parts), data[start:]
+            tag_end = close_m.end()
+
+        if _ICON_SRC_REMOTE_RE.search(data[start:gt + 1]) is None:
+            out_parts.append(data[pos:tag_end])
+            pos = tag_end
+            continue
+
+        ws_after = tag_end
+        while ws_after < n and data[ws_after:ws_after + 1] in (b" ", b"\t"):
+            ws_after += 1
+        has_nl_after = False
+        nl_end = ws_after
+        if data[ws_after:ws_after + 2] == b"\r\n":
+            has_nl_after = True
+            nl_end = ws_after + 2
+        elif data[ws_after:ws_after + 1] == b"\n":
+            has_nl_after = True
+            nl_end = ws_after + 1
+
+        ws_before = start
+        while ws_before > pos and data[ws_before - 1:ws_before] in (b" ", b"\t"):
+            ws_before -= 1
+        at_line_start = (ws_before > pos and data[ws_before - 1:ws_before] == b"\n") or (
+            ws_before == pos and (not out_parts or out_parts[-1].endswith(b"\n"))
+        )
+
+        if at_line_start and has_nl_after:
+            out_parts.append(data[pos:ws_before])
+            pos = nl_end
+        else:
+            out_parts.append(data[pos:start])
+            pos = tag_end
+
+    return b"".join(out_parts), b""
+
+
+def flush_remote_epg_icons(pending: bytes) -> bytes:
+    """Libera cualquier resto pendiente al alcanzar EOF."""
+    return pending
+
+
+def _resolve_strip_remote_icons(explicit: Optional[bool] = None) -> bool:
+    """Resuelve si deben eliminarse etiquetas ``<icon>`` remotas del EPG XMLTV."""
+    if explicit is not None:
+        return bool(explicit)
+    raw = get_addon_setting("local_logos_only", "auto")
+    default = False
+    if get_device_profile is not None:
+        try:
+            profile = get_device_profile()
+            default = bool(getattr(profile, "local_logos_only_default", False))
+        except Exception:
+            default = False
+    return bool(resolve_bool_with_profile(raw, default))
 
 
 def _atomic_write_bytes(target: Path, payload: bytes) -> None:
@@ -67,11 +188,15 @@ def _atomic_write_bytes(target: Path, payload: bytes) -> None:
 class FlowEPGProvider:
     """Proveedor y generador de guía XMLTV oficial de Telecom Flow."""
 
-    def __init__(self):
+    def __init__(self, strip_remote_icons: Optional[bool] = None):
+        self._explicit_strip_remote_icons = strip_remote_icons
         self.enabled = get_addon_setting("enable_epg", "true").strip().lower() not in ("false", "0", "no")
         self.epg_source = get_addon_setting("epg_source", "").strip()
         if self.epg_source:
             validate_not_forbidden_epg(self.epg_source)
+        self.strip_remote_icons = _resolve_strip_remote_icons(strip_remote_icons)
+        self._sanitized_checked: bool = False
+        self._sanitize_in_flight: bool = False
         self._cache_lock = threading.Lock()
         self._cached_xml: Optional[bytes] = None
         self._cached_gz: Optional[bytes] = None
@@ -90,6 +215,29 @@ class FlowEPGProvider:
         self._refresh_lock = threading.Lock()
         self._refresh_in_flight: bool = False
         self._last_download_attempt: Optional[float] = None
+
+    def refresh_settings(self) -> None:
+        """Relee ajustes EPG (enable_epg, epg_source, local_logos_only) en caliente."""
+        new_enabled = get_addon_setting("enable_epg", "true").strip().lower() not in ("false", "0", "no")
+        new_source = get_addon_setting("epg_source", "").strip()
+        if new_source:
+            validate_not_forbidden_epg(new_source)
+        new_strip = _resolve_strip_remote_icons(self._explicit_strip_remote_icons)
+        with self._cache_lock:
+            changed = (
+                new_enabled != self.enabled
+                or new_source != self.epg_source
+                or new_strip != self.strip_remote_icons
+            )
+            self.enabled = new_enabled
+            self.epg_source = new_source
+            self.strip_remote_icons = new_strip
+            if changed:
+                self._cached_xml = None
+                self._cached_gz = None
+                self._clear_disk_meta_locked()
+                self._clear_synthetic_cache_locked()
+                self._sanitized_checked = False
 
     def _find_external_epg(self) -> Optional[Path]:
         candidates = [
@@ -149,6 +297,7 @@ class FlowEPGProvider:
         force: bool = False,
         ssl_context: Optional[ssl.SSLContext] = None,
         min_bytes: Optional[int] = None,
+        stop_event: Optional[threading.Event] = None,
     ) -> Optional[Path]:
         """Descarga EPG XMLTV en streaming de chunks hacia .tmp y lo reemplaza atómicamente."""
         now_mono = time.monotonic()
@@ -163,7 +312,11 @@ class FlowEPGProvider:
         tmp_xml: Optional[Path] = None
         tmp_gz: Optional[Path] = None
         try:
+            if stop_event is not None and stop_event.is_set():
+                return None
             source_url = self.epg_source if self.epg_source.lower().startswith("https://") else REMOTE_EPG_FALLBACK_URL
+            if not source_url:
+                return None
             if source_url.lower().startswith("http://"):
                 raise ValueError("La fuente EPG debe usar HTTPS")
             req = urllib.request.Request(
@@ -194,7 +347,7 @@ class FlowEPGProvider:
                 decomp = zlib.decompressobj(16 + zlib.MAX_WBITS) if is_gzip else None
                 comp = (
                     None
-                    if (is_gzip and first_chunk[:2] == b"\x1f\x8b")
+                    if (is_gzip and first_chunk[:2] == b"\x1f\x8b" and not self.strip_remote_icons)
                     else zlib.compressobj(6, zlib.DEFLATED, 16 + zlib.MAX_WBITS, 5)
                 )
 
@@ -209,29 +362,43 @@ class FlowEPGProvider:
                 total_xml_bytes = 0
                 has_tv_open = False
                 tail_window = b""
+                pending_icons = b""
+                gz_hasher = hashlib.sha256()
 
-                def _emit_xml_chunk(xml_chunk: bytes, xml_fh, gz_fh) -> None:
+                def _write_clean_xml(clean_chunk: bytes, xml_fh, gz_fh) -> None:
                     nonlocal total_xml_bytes, has_tv_open, tail_window
-                    if not xml_chunk:
+                    if not clean_chunk:
                         return
                     # Evaluar de forma acotada (sin retener más que una ventana pequeña)
-                    combined = tail_window + xml_chunk
+                    combined = tail_window + clean_chunk
                     if not has_tv_open and b"<tv" in combined:
                         has_tv_open = True
                     tail_window = combined[-32:]
-                    total_xml_bytes += len(xml_chunk)
-                    xml_fh.write(xml_chunk)
+                    total_xml_bytes += len(clean_chunk)
+                    xml_fh.write(clean_chunk)
                     if comp is not None:
-                        gz_out = comp.compress(xml_chunk)
+                        gz_out = comp.compress(clean_chunk)
                         if gz_out:
+                            gz_hasher.update(gz_out)
                             gz_fh.write(gz_out)
+
+                def _emit_xml_chunk(xml_chunk: bytes, xml_fh, gz_fh) -> None:
+                    nonlocal pending_icons
+                    if not xml_chunk:
+                        return
+                    if self.strip_remote_icons:
+                        xml_chunk, pending_icons = strip_remote_epg_icons(xml_chunk, pending_icons)
+                    _write_clean_xml(xml_chunk, xml_fh, gz_fh)
 
                 with open(tmp_xml, "wb", buffering=EPG_DOWNLOAD_CHUNK_SIZE) as xml_fh, open(
                     tmp_gz, "wb", buffering=EPG_DOWNLOAD_CHUNK_SIZE
                 ) as gz_fh:
                     chunk = first_chunk
                     while chunk:
+                        if stop_event is not None and stop_event.is_set():
+                            return None
                         if comp is None:
+                            gz_hasher.update(chunk)
                             gz_fh.write(chunk)
                         if decomp is not None:
                             out_chunk = decomp.decompress(chunk, EPG_DOWNLOAD_CHUNK_SIZE)
@@ -258,6 +425,11 @@ class FlowEPGProvider:
                         if not decomp.eof:
                             raise ValueError("Stream gzip incompleto o corrupto")
 
+                    if self.strip_remote_icons and pending_icons:
+                        flushed_icons = flush_remote_epg_icons(pending_icons)
+                        pending_icons = b""
+                        _write_clean_xml(flushed_icons, xml_fh, gz_fh)
+
                     has_tv_close = b"</tv>" in tail_window
                     if total_xml_bytes <= threshold or not has_tv_open or not has_tv_close:
                         log_warn(
@@ -268,6 +440,7 @@ class FlowEPGProvider:
                     if comp is not None:
                         gz_tail = comp.flush()
                         if gz_tail:
+                            gz_hasher.update(gz_tail)
                             gz_fh.write(gz_tail)
                     xml_fh.flush()
                     gz_fh.flush()
@@ -281,6 +454,12 @@ class FlowEPGProvider:
                 tmp_xml = None
                 atomic_replace_file(tmp_gz, gz_path)
                 tmp_gz = None
+                update_epg_snapshot_meta(
+                    str(profile_dir),
+                    etag_epg=f'"{gz_hasher.hexdigest()[:32]}"',
+                    saved_at=time.time(),
+                    fsync=False,
+                )
 
             with self._cache_lock:
                 self._cached_xml = None
@@ -311,7 +490,9 @@ class FlowEPGProvider:
                         pass
             gc.collect()
 
-    def _schedule_epg_refresh(self, force: bool = False) -> bool:
+    def _schedule_epg_refresh(
+        self, force: bool = False, stop_event: Optional[threading.Event] = None
+    ) -> bool:
         """Programa como máximo una descarga en segundo plano concurrente (single-flight)."""
         now_mono = time.monotonic()
         with self._refresh_lock:
@@ -321,7 +502,11 @@ class FlowEPGProvider:
 
         def _worker() -> None:
             try:
-                self._download_epg_fallback(force=force)
+                try:
+                    self._download_epg_fallback(force=force, stop_event=stop_event)
+                except TypeError:
+                    # Compatibilidad con implementaciones/mocks de la API anterior.
+                    self._download_epg_fallback(force=force)
             except Exception as exc:
                 log_warn(f"Error en refresco EPG en segundo plano: {exc}")
             finally:
@@ -403,8 +588,184 @@ class FlowEPGProvider:
         self._etag = f'"syn-{hour_bucket:x}-{len(payload):x}-{suffix}"'
         return payload, self._etag, self._synthetic_mtime
 
+    @staticmethod
+    def _stream_has_remote_icons(path: Path, is_gz: bool) -> bool:
+        """Escanea en streaming (64 KiB) si el archivo EPG contiene ``<icon ...`` y ``http``."""
+        has_icon = False
+        has_http = False
+        tail = b""
+        opener = gzip.open if is_gz else open
+        try:
+            with opener(path, "rb") as fh:
+                while True:
+                    chunk = fh.read(EPG_SANITIZE_CHUNK_SIZE)
+                    if not chunk:
+                        break
+                    window = (tail + chunk).lower()
+                    if not has_icon and b"<icon " in window:
+                        has_icon = True
+                    if not has_http and b"http" in window:
+                        has_http = True
+                    if has_icon and has_http:
+                        return True
+                    tail = window[-256:]
+        except OSError:
+            return False
+        return False
+
+    def sanitize_existing_epg_files(self) -> bool:
+        """
+        Reescribe en streaming ``epg.xml`` y ``epg.xml.gz`` si contienen etiquetas
+        ``<icon>`` remotas, usando reemplazo atómico e invalidando caché en RAM.
+        """
+        if not self.strip_remote_icons:
+            return False
+
+        profile_dir = get_addon_profile_dir()
+        xml_path = profile_dir / "epg.xml"
+        gz_path = profile_dir / "epg.xml.gz"
+
+        with self._refresh_lock:
+            xml_ok = xml_path.is_file() and xml_path.stat().st_size > 0
+            gz_ok = gz_path.is_file() and gz_path.stat().st_size > 0
+            if not xml_ok and not gz_ok:
+                return False
+
+            needs_sanitize = (xml_ok and self._stream_has_remote_icons(xml_path, False)) or (
+                gz_ok and self._stream_has_remote_icons(gz_path, True)
+            )
+            if not needs_sanitize:
+                return False
+
+            if xml_ok and gz_ok:
+                src_is_gz = gz_path.stat().st_mtime >= xml_path.stat().st_mtime - EPG_GZ_PREFER_LAG_SECONDS
+                src_path = gz_path if src_is_gz else xml_path
+            elif xml_ok:
+                src_path, src_is_gz = xml_path, False
+            else:
+                src_path, src_is_gz = gz_path, True
+
+            suffix = f".tmp-{os.getpid()}-{threading.get_ident()}"
+            tmp_xml = profile_dir / f".{xml_path.name}{suffix}"
+            tmp_gz = profile_dir / f".{gz_path.name}{suffix}"
+            opener = gzip.open if src_is_gz else open
+            comp = zlib.compressobj(6, zlib.DEFLATED, 16 + zlib.MAX_WBITS, 5)
+            pending_icons = b""
+            gz_hasher = hashlib.sha256()
+
+            try:
+                with opener(src_path, "rb") as src_fh, open(
+                    tmp_xml, "wb", buffering=EPG_SANITIZE_CHUNK_SIZE
+                ) as xml_fh, open(tmp_gz, "wb", buffering=EPG_SANITIZE_CHUNK_SIZE) as gz_fh:
+                    while True:
+                        chunk = src_fh.read(EPG_SANITIZE_CHUNK_SIZE)
+                        if not chunk:
+                            break
+                        clean, pending_icons = strip_remote_epg_icons(chunk, pending_icons)
+                        if clean:
+                            xml_fh.write(clean)
+                            gz_out = comp.compress(clean)
+                            if gz_out:
+                                gz_hasher.update(gz_out)
+                                gz_fh.write(gz_out)
+
+                    if pending_icons:
+                        tail = flush_remote_epg_icons(pending_icons)
+                        if tail:
+                            xml_fh.write(tail)
+                            gz_out = comp.compress(tail)
+                            if gz_out:
+                                gz_hasher.update(gz_out)
+                                gz_fh.write(gz_out)
+
+                    gz_tail = comp.flush()
+                    if gz_tail:
+                        gz_hasher.update(gz_tail)
+                        gz_fh.write(gz_tail)
+                    xml_fh.flush()
+                    gz_fh.flush()
+                    try:
+                        os.fsync(xml_fh.fileno())
+                        os.fsync(gz_fh.fileno())
+                    except OSError:
+                        pass
+
+                atomic_replace_file(tmp_xml, xml_path)
+                tmp_xml = None
+                atomic_replace_file(tmp_gz, gz_path)
+                tmp_gz = None
+                update_epg_snapshot_meta(
+                    str(profile_dir),
+                    etag_epg=f'"{gz_hasher.hexdigest()[:32]}"',
+                    saved_at=time.time(),
+                    fsync=False,
+                )
+            except Exception as exc:
+                log_warn(f"Error sanitizando EPG existente en disco: {exc}")
+                return False
+            finally:
+                for tmp_file in (tmp_xml, tmp_gz):
+                    if tmp_file is not None:
+                        try:
+                            if tmp_file.exists():
+                                tmp_file.unlink()
+                        except OSError:
+                            pass
+
+        with self._cache_lock:
+            self._cached_xml = None
+            self._cached_gz = None
+            self._clear_synthetic_cache_locked()
+            self._clear_disk_meta_locked()
+            self._last_generated = 0.0
+
+        log_info("EPG en disco sanitizado: etiquetas <icon> remotas eliminadas")
+        return True
+
+    def _maybe_sanitize_existing_epg_once(self) -> None:
+        if not self.strip_remote_icons or self._sanitized_checked:
+            return
+        with self._refresh_lock:
+            if self._sanitized_checked:
+                return
+            self._sanitized_checked = True
+        self.sanitize_existing_epg_files()
+
+    def schedule_sanitize_background(self) -> bool:
+        """Dispara sanitización de EPG en disco en hilo daemon (nunca bloquea workers HTTP)."""
+        if not self.strip_remote_icons or self._sanitized_checked:
+            return False
+        with self._refresh_lock:
+            if self._sanitized_checked or self._sanitize_in_flight:
+                return False
+            self._sanitize_in_flight = True
+
+        def _worker() -> None:
+            try:
+                self._maybe_sanitize_existing_epg_once()
+            except Exception as exc:  # noqa: BLE001
+                log_warn(f"Error sanitizando EPG en segundo plano: {exc}")
+            finally:
+                with self._refresh_lock:
+                    self._sanitize_in_flight = False
+
+        try:
+            threading.Thread(
+                target=_worker,
+                name="flow-epg-sanitize",
+                daemon=True,
+            ).start()
+            return True
+        except Exception:
+            with self._refresh_lock:
+                self._sanitize_in_flight = False
+            return False
+
     def get_epg_stream(
-        self, compressed: bool = False
+        self,
+        compressed: bool = False,
+        stop_event: Optional[threading.Event] = None,
+        background_sanitize: bool = False,
     ) -> Tuple[Optional[Path], Optional[bytes], str, float, bool]:
         """
         Resuelve el origen del EPG para streaming HTTP sin retener archivos externos en RAM.
@@ -415,8 +776,15 @@ class FlowEPGProvider:
         """
         if not self.enabled:
             return None, None, '"disabled"', 0.0, compressed
+        if stop_event is not None and stop_event.is_set():
+            return None, b"", '"stopped"', 0.0, compressed
+        if background_sanitize:
+            self.schedule_sanitize_background()
+        else:
+            self._maybe_sanitize_existing_epg_once()
         now = time.time()
         needs_refresh = False
+        stale_by_mtime = False
         result: Tuple[Optional[Path], Optional[bytes], str, float, bool]
 
         with self._cache_lock:
@@ -425,7 +793,7 @@ class FlowEPGProvider:
                 try:
                     st = ext_path.stat()
                     is_gz = self._update_disk_meta_locked(ext_path, st)
-                    needs_refresh = (now - st.st_mtime) > EPG_MAX_AGE_SECONDS
+                    stale_by_mtime = (now - st.st_mtime) > EPG_MAX_AGE_SECONDS
                     etag = self._format_disk_etag(st.st_mtime, st.st_size, compressed, is_gz)
                     result = (ext_path, None, etag, st.st_mtime, is_gz)
                 except Exception as exc:
@@ -439,8 +807,14 @@ class FlowEPGProvider:
                 needs_refresh = True
                 result = (None, payload, etag, mtime, compressed)
 
+        if stale_by_mtime:
+            # Lectura liviana de prewarm_meta.json fuera de _cache_lock (jamás leer/hashear epg.xml.gz).
+            meta_saved_at = get_epg_saved_at(str(get_addon_profile_dir()))
+            if not meta_saved_at or (now - meta_saved_at) > EPG_MAX_AGE_SECONDS:
+                needs_refresh = True
+
         if needs_refresh:
-            self._schedule_epg_refresh(force=False)
+            self._schedule_epg_refresh(force=False, stop_event=stop_event)
 
         return result
 
@@ -451,6 +825,7 @@ class FlowEPGProvider:
         """
         if not self.enabled:
             return b"", '"disabled"', 0.0
+        self._maybe_sanitize_existing_epg_once()
         now = time.time()
         needs_refresh = False
         result: Optional[Tuple[bytes, str, float]] = None

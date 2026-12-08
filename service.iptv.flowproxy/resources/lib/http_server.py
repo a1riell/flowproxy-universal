@@ -28,9 +28,24 @@ import urllib.parse
 import zlib
 
 from .flow_epg import get_epg_provider
-from .flow_keys import get_default_vault
-from .flow_proxy import USER_AGENT, FlowProxyResolver, safe_host
-from .magma_resolver import MagmaResolver
+from .flow_keys import extract_cdn_channel_id, get_default_vault
+from .flow_proxy import (
+    USER_AGENT,
+    FlowProxyResolver,
+    rewrite_live_manifest_baseurl,
+    safe_host,
+)
+from .magma_resolver import (
+    MagmaResolver,
+    MagmaUnavailableError,
+    is_allowed_magma_segment_url,
+)
+from .prewarm_store import (
+    invalidate_playlist_snapshot,
+    load_epg_snapshot,
+    load_playlist_snapshot,
+    save_playlist_snapshot,
+)
 from .utils import (
     HttpKeepAlivePool,
     create_insecure_ssl_context,
@@ -70,6 +85,53 @@ _logo_inflight_guard = threading.Lock()
 
 _m3u_cache: OrderedDict[str, Tuple[bytes, str, Any, Any, int, Any, Any, Any]] = OrderedDict()
 _m3u_cache_lock = threading.Lock()
+_epg_gzip_cache: Optional[Tuple[str, int, bytes]] = None
+_epg_gzip_cache_lock = threading.Lock()
+_playlist_repair_lock = threading.Lock()
+_playlist_repair_inflight = False
+
+# R7: DRM capabilities se calculan UNA vez en el hilo del servicio. Los hilos
+# HTTP de /status y /health leen únicamente este snapshot y jamás invocan
+# xbmc.executeJSONRPC() (evita bloqueos durante el apagado).
+_drm_caps_lock = threading.Lock()
+_cached_drm_caps: Optional[Dict[str, Any]] = None
+
+
+def set_cached_drm_capabilities(caps: Any) -> None:
+    """Publica el snapshot DRM calculado por el hilo de service.py."""
+    global _cached_drm_caps
+    if caps is None:
+        return
+    if isinstance(caps, dict):
+        snapshot = {
+            "widevine_level": str(caps.get("widevine_level") or "unknown"),
+            "clearkey_available": bool(caps.get("clearkey_available", False)),
+            "inputstream_adaptive": bool(caps.get("inputstream_adaptive", False)),
+        }
+    else:
+        snapshot = {
+            "widevine_level": str(getattr(caps, "widevine_level", "unknown") or "unknown"),
+            "clearkey_available": bool(getattr(caps, "clearkey_available", False)),
+            "inputstream_adaptive": bool(getattr(caps, "inputstream_adaptive", False)),
+        }
+    with _drm_caps_lock:
+        _cached_drm_caps = snapshot
+
+
+def get_cached_drm_capabilities(vault_keys: int = 0) -> Dict[str, Any]:
+    """Devuelve el snapshot DRM cacheado sin tocar JSON-RPC ni hardware."""
+    with _drm_caps_lock:
+        snapshot = dict(_cached_drm_caps) if _cached_drm_caps is not None else None
+    keys = max(0, int(vault_keys or 0))
+    if snapshot is None:
+        return {
+            "widevine_level": "unknown",
+            "clearkey_available": keys > 0,
+            "inputstream_adaptive": False,
+        }
+    snapshot["clearkey_available"] = bool(snapshot.get("clearkey_available") or keys > 0)
+    return snapshot
+
 
 
 def _load_epg_ids() -> dict[str, str]:
@@ -83,7 +145,18 @@ def _load_epg_ids() -> dict[str, str]:
         return {}
 
 
-EPG_IDS = _load_epg_ids()
+EPG_IDS = None
+_epg_ids_lock = threading.Lock()
+
+
+def _get_epg_ids() -> dict[str, str]:
+    """Carga el mapa EPG sólo cuando se construye una playlist."""
+    global EPG_IDS
+    if EPG_IDS is None:
+        with _epg_ids_lock:
+            if EPG_IDS is None:
+                EPG_IDS = _load_epg_ids()
+    return EPG_IDS
 
 CLIENT_DISCONNECT_ERRORS = (
     BrokenPipeError,
@@ -208,12 +281,63 @@ def _clear_m3u_cache() -> None:
         _m3u_cache.clear()
 
 
+def _clear_epg_gzip_cache() -> None:
+    """Libera el caché gzip de EPG en memoria."""
+    global _epg_gzip_cache
+    with _epg_gzip_cache_lock:
+        _epg_gzip_cache = None
+
+
+def _repair_playlist_snapshot_async(body: bytes, port: int, channel_count: int) -> None:
+    """Repara el archivo ausente sin retrasar la respuesta del cache hit.
+
+    Single-flight: una sola reparación en vuelo aunque lleguen muchas
+    peticiones concurrentes de ``/playlist.m3u``.
+    """
+    global _playlist_repair_inflight
+    with _playlist_repair_lock:
+        if _playlist_repair_inflight:
+            return
+        _playlist_repair_inflight = True
+    profile_dir = str(_get_cached_profile_dir())
+
+    def _save() -> None:
+        global _playlist_repair_inflight
+        try:
+            if not save_playlist_snapshot(
+                profile_dir, body, port, channel_count=channel_count, fsync=False
+            ):
+                logger.warning("No se pudo reparar el snapshot de playlist ausente")
+        except (OSError, TypeError, ValueError) as exc:
+            logger.warning("Error reparando snapshot de playlist: %s", exc)
+        finally:
+            with _playlist_repair_lock:
+                _playlist_repair_inflight = False
+
+    try:
+        threading.Thread(target=_save, name="flowproxy-playlist-repair", daemon=True).start()
+    except Exception:
+        with _playlist_repair_lock:
+            _playlist_repair_inflight = False
+
+
 # ---------------------------------------------------------------------------
 # Disney+ (v1.6.0): compuertas locales, sin red ni imports pesados
 # ---------------------------------------------------------------------------
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.1.3"
 DISNEY_BINDING_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_\-]{0,159}$")
 DISNEY_LICENSE_MAX_BYTES = 1024 * 1024
+DGO_LICENSE_MAX_BYTES = 1024 * 1024
+_DGO_GROUP_BACKUP = "[20] DGO BACKUP"
+_DGO_USER_AGENT = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36"
+)
+_DGO_STREAM_HEADERS = (
+    f"User-Agent={urllib.parse.quote(_DGO_USER_AGENT, safe='/')}"
+    f"&Origin={urllib.parse.quote('https://www.directvgo.com', safe='/')}"
+    f"&Referer={urllib.parse.quote('https://www.directvgo.com/', safe='/')}"
+)
 _DISNEY_GATE_TTL = 5.0
 _DISNEY_GROUP_LINEAR = "[18] DISNEY+ / ESPN"
 _DISNEY_GROUP_EVENTS = "[19] DISNEY+ EVENTOS"
@@ -283,17 +407,53 @@ def _suffix_etag(etag: str, tag: str) -> str:
     return f"{etag}-{tag}"
 
 
+def _dgo_setting_enabled() -> bool:
+    """Lee enable_dgo_backup (opt-in estricto, default false). Sin red."""
+    from .utils import get_addon_setting
+
+    raw = get_addon_setting("enable_dgo_backup", "")
+    if not raw:
+        try:
+            import xbmcaddon  # type: ignore[import-not-found]
+
+            raw = xbmcaddon.Addon("service.iptv.flowproxy").getSetting("enable_dgo_backup")
+        except Exception:
+            raw = ""
+    return str(raw or "false").strip().lower() in ("true", "1", "yes", "on")
+
+
+def _dgo_widevine_fallback_enabled() -> bool:
+    """Lee dgo_widevine_fallback (opt-in estricto, default false). Sin red."""
+    from .utils import get_addon_setting
+
+    raw = get_addon_setting("dgo_widevine_fallback", "")
+    if not raw:
+        try:
+            import xbmcaddon  # type: ignore[import-not-found]
+
+            raw = xbmcaddon.Addon("service.iptv.flowproxy").getSetting("dgo_widevine_fallback")
+        except Exception:
+            raw = ""
+    return str(raw or "false").strip().lower() in ("true", "1", "yes", "on")
+
+
 class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
     """Manejador de peticiones HTTP/1.1 para endpoints de Flow."""
 
     protocol_version = "HTTP/1.1"
-    server_version = "FlowProxy/2.0.0"
-    timeout = 12.0
+    server_version = "FlowProxy/2.1.3"
+    timeout = 5.0
     disable_nagle_algorithm = True
     # No se instancia al importar: el resolver se crea de forma perezosa
     # después de aplicar una eventual auto-actualización local.
     resolver: Optional[FlowProxyResolver] = None
     _resolver_lock = threading.Lock()
+    _is_playing_fn: Optional[Callable[[], bool]] = None
+
+    @classmethod
+    def set_is_playing_fn(cls, fn: Optional[Callable[[], bool]]) -> None:
+        """Registra callable atómico de estado de reproducción muestreado en hilo principal."""
+        cls._is_playing_fn = fn
 
     @classmethod
     def get_resolver(cls) -> FlowProxyResolver:
@@ -303,6 +463,12 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 if cls.resolver is None:
                     cls.resolver = FlowProxyResolver()
         return cls.resolver
+
+    @classmethod
+    def reset_resolver(cls) -> None:
+        """Resetea la referencia singleton de FlowProxyResolver tras shutdown."""
+        with cls._resolver_lock:
+            cls.resolver = None
 
     magma_resolver: Optional[MagmaResolver] = None
     _magma_resolver_lock = threading.Lock()
@@ -315,6 +481,19 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 if cls.magma_resolver is None:
                     cls.magma_resolver = MagmaResolver()
         return cls.magma_resolver
+
+    @classmethod
+    def close_magma_resolver(cls) -> None:
+        """Cierra el resolver Magma sólo si fue instanciado."""
+        with cls._magma_resolver_lock:
+            inst, cls.magma_resolver = cls.magma_resolver, None
+        if inst is not None:
+            close_fn = getattr(inst, "close", None)
+            if callable(close_fn):
+                try:
+                    close_fn()
+                except Exception as exc:  # noqa: BLE001
+                    log_warn(f"Error cerrando resolver Magma: {type(exc).__name__}")
 
     disney_resolver: Optional[Any] = None
     _disney_resolver_lock = threading.Lock()
@@ -330,7 +509,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 if cls.disney_resolver is None:
                     from .disney.resolver import DisneyResolver
 
-                    inst = DisneyResolver()
+                    inst = DisneyResolver(is_playing_fn=cls._is_playing_fn)
                     hook = getattr(inst, "set_on_refreshed", None)
                     if callable(hook):
                         hook(_clear_m3u_cache)
@@ -358,12 +537,20 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         disney = cls._disney_or_none()
         if disney is None:
             return False
+        prev_ver = str(getattr(disney, "bindings_version", "") or "")
         catalog = getattr(disney, "catalog_client", None)
         poll_fn = getattr(catalog, "maybe_refresh_for_poll", None) if catalog is not None else None
         if callable(poll_fn):
             poll_fn()
         else:
             disney.get_bindings(allow_stale=True)
+        new_ver = str(getattr(disney, "bindings_version", "") or "")
+        if new_ver != prev_ver:
+            try:
+                invalidate_playlist_snapshot(str(_get_cached_profile_dir()))
+            except OSError:
+                pass
+            _clear_m3u_cache()
         return True
 
     @classmethod
@@ -379,6 +566,35 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 _disney_import_warned = True
                 log_warn(f"Disney+ no disponible: {type(exc).__name__}")
             return None
+
+    dgo_resolver: Optional[Any] = None
+    _dgo_resolver_lock = threading.Lock()
+
+    @classmethod
+    def get_dgo_resolver(cls) -> Optional[Any]:
+        """Obtiene (o crea, lazy y thread-safe) el resolver DGO sólo si está habilitado."""
+        if not _dgo_setting_enabled():
+            return None
+        if cls.dgo_resolver is None:
+            with cls._dgo_resolver_lock:
+                if cls.dgo_resolver is None:
+                    from .dgo_resolver import DgoResolver
+
+                    cls.dgo_resolver = DgoResolver(profile_dir=_get_cached_profile_dir())
+        return cls.dgo_resolver
+
+    @classmethod
+    def close_dgo_resolver(cls) -> None:
+        """Cierra el resolver DGO sólo si fue instanciado."""
+        with cls._dgo_resolver_lock:
+            inst, cls.dgo_resolver = cls.dgo_resolver, None
+        if inst is not None:
+            close_fn = getattr(inst, "close", None)
+            if callable(close_fn):
+                try:
+                    close_fn()
+                except Exception as exc:  # noqa: BLE001
+                    log_warn(f"Error cerrando resolver DGO: {type(exc).__name__}")
 
     def log_message(self, format: str, *args) -> None:
         # Evitar inundación de stdout/kodi.log con cada fragmento
@@ -396,12 +612,16 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         self.send_response(code, msg)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        if getattr(self, "close_connection", False):
+            self.send_header("Connection", "close")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         if getattr(self, "command", "GET") != "HEAD" and body:
             self._write_body(body)
 
     def _write_body(self, data: bytes) -> bool:
+        if getattr(self.server, "stop_event", threading.Event()).is_set():
+            return False
         try:
             self.wfile.write(data)
             return True
@@ -442,17 +662,21 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                     _logo_negative_cache.pop(next(iter(_logo_negative_cache)))
 
     def _send_logo_not_found(self) -> None:
+        self.close_connection = True
         self.send_response(404)
         self.send_header("Content-Type", "image/png")
         self.send_header("Content-Length", "0")
+        self.send_header("Connection", "close")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
 
     def _send_logo_busy(self) -> None:
+        self.close_connection = True
         self.send_response(503)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.send_header("Content-Length", "0")
         self.send_header("Retry-After", "15")
+        self.send_header("Connection", "close")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
 
@@ -497,19 +721,23 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         if meta is not None:
             _, c_size, c_etag, c_ct = meta
             if _is_not_modified(getattr(self, "headers", None), c_etag):
+                self.close_connection = True
                 self.send_response(304)
                 self.send_header("ETag", c_etag)
                 self.send_header("Cache-Control", "public, max-age=604800")
+                self.send_header("Connection", "close")
                 self.send_header("Access-Control-Allow-Origin", "*")
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return True
             if is_head:
+                self.close_connection = True
                 self.send_response(200)
                 self.send_header("Content-Type", c_ct)
                 self.send_header("Content-Length", str(c_size))
                 self.send_header("ETag", c_etag)
                 self.send_header("Cache-Control", "public, max-age=604800")
+                self.send_header("Connection", "close")
                 self.send_header("Access-Control-Allow-Origin", "*")
                 self.end_headers()
                 return True
@@ -540,9 +768,11 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         if not etag:
             etag = f'"{hashlib.sha256(data).hexdigest()[:16]}"'
         if _is_not_modified(getattr(self, "headers", None), etag):
+            self.close_connection = True
             self.send_response(304)
             self.send_header("ETag", etag)
             self.send_header("Cache-Control", "public, max-age=604800")
+            self.send_header("Connection", "close")
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Content-Length", "0")
             self.end_headers()
@@ -558,6 +788,10 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         mappings = getattr(resolver, "_slug_mappings", {}) or {}
         meta = mappings.get(slug) or {}
         logo_url = meta.get("tvg_logo")
+        # Algunos resolvers conservan la entrada de canal pero pierden el
+        # metadato de logo; reutilizar sólo aliases presentes en el mapa local.
+        if not logo_url and slug == "tv-publica":
+            logo_url = (mappings.get("tv-publica") or {}).get("tvg_logo")
         if not logo_url and slug not in mappings:
             magma = self.magma_resolver or self.get_magma_resolver()
             logo_url = magma.get_logo_url(slug)
@@ -644,12 +878,14 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         is_head: bool,
         etag: Optional[str] = None,
     ) -> None:
+        self.close_connection = True
         self.send_response(200)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
         if etag:
             self.send_header("ETag", etag)
         self.send_header("Cache-Control", "public, max-age=604800")
+        self.send_header("Connection", "close")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         if not is_head:
@@ -679,7 +915,16 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 self.send_error(403, "Origin no permitido")
                 return
         if path == "/sync":
-            content_len = int(self.headers.get("Content-Length") or 0)
+            try:
+                content_len = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                self.close_connection = True
+                self.send_error(400, "Content-Length inválido")
+                return
+            if content_len < 0:
+                self.close_connection = True
+                self.send_error(400, "Content-Length inválido")
+                return
             if content_len > 65536:
                 self.close_connection = True
             elif content_len > 0:
@@ -693,8 +938,20 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         if path.startswith("/disney/license/"):
             self._handle_disney_license(path[len("/disney/license/"):])
             return
+        if path.startswith("/dgo/license/"):
+            self._handle_dgo_license(path[len("/dgo/license/"):])
+            return
         if path == "/api/cache/clear":
-            content_len = int(self.headers.get("Content-Length") or 0)
+            try:
+                content_len = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                self.close_connection = True
+                self.send_error(400, "Content-Length inválido")
+                return
+            if content_len < 0:
+                self.close_connection = True
+                self.send_error(400, "Content-Length inválido")
+                return
             if content_len > 65536:
                 self.close_connection = True
             elif content_len > 0:
@@ -702,7 +959,32 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                     self.rfile.read(content_len)
                 except Exception:
                     self.close_connection = True
+            resolver = self.resolver or self.get_resolver()
+            cache_lock = getattr(resolver, "_cache_lock", None)
+            ch_cache = getattr(resolver, "_channel_cache", None)
+            slug_backoff = getattr(resolver, "_slug_backoff_until", None)
+            if cache_lock is not None:
+                with cache_lock:
+                    if isinstance(ch_cache, dict):
+                        ch_cache.clear()
+                    if isinstance(slug_backoff, dict):
+                        slug_backoff.clear()
+            else:
+                if isinstance(ch_cache, dict):
+                    ch_cache.clear()
+                if isinstance(slug_backoff, dict):
+                    slug_backoff.clear()
+            if hasattr(resolver, "_seed_backoff_until"):
+                resolver._seed_backoff_until = 0.0
+            dgo_inst = getattr(type(self), "dgo_resolver", None)
+            if dgo_inst is not None and callable(getattr(dgo_inst, "clear_caches", None)):
+                dgo_inst.clear_caches()
             _clear_m3u_cache()
+            _clear_epg_gzip_cache()
+            try:
+                invalidate_playlist_snapshot(str(_get_cached_profile_dir()))
+            except OSError:
+                pass
             self._send_simple(200, b'{"status":"ok","cleared":true}', "application/json")
             return
         self.send_error(405, "Método no permitido")
@@ -715,6 +997,12 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         load_mappings_fn = getattr(resolver, "load_mappings", None)
         if callable(load_mappings_fn):
             load_mappings_fn()
+        reload_credentials_fn = getattr(resolver, "reload_credentials", None)
+        if callable(reload_credentials_fn):
+            try:
+                reload_credentials_fn()
+            except Exception as exc:  # noqa: BLE001
+                log_warn(f"Sync credenciales Flow falló: {type(exc).__name__}")
         ch_cache = getattr(resolver, "_channel_cache", None)
         if isinstance(ch_cache, dict):
             ch_cache.clear()
@@ -733,24 +1021,55 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                     disney_info["refreshed"] = bool(disney.refresh(force=True))
                 except Exception as exc:  # noqa: BLE001
                     log_warn(f"Sync Disney falló: {type(exc).__name__}")
+        dgo_info: Optional[Dict[str, Any]] = None
+        dgo_channels_count = 0
+        if _dgo_setting_enabled():
+            dgo = self.get_dgo_resolver()
+            if dgo is not None:
+                dgo_info = {"synced": {"session": False, "keys": False}}
+                try:
+                    dgo_info["synced"] = dgo.sync_remote_snapshots(force=True)
+                    dgo_channels_count = len(dgo.get_channels() or {})
+                except Exception as exc:  # noqa: BLE001
+                    log_warn(f"Sync DGO falló: {type(exc).__name__}")
+        elif getattr(type(self), "dgo_resolver", None) is not None:
+            self.close_dgo_resolver()
         _clear_m3u_cache()
-        epg_scheduled = get_epg_provider()._schedule_epg_refresh(force=True)
+        _clear_epg_gzip_cache()
+        try:
+            invalidate_playlist_snapshot(str(_get_cached_profile_dir()))
+        except OSError:
+            pass
+        epg_provider = get_epg_provider()
+        epg_refresh_settings = getattr(epg_provider, "refresh_settings", None)
+        if callable(epg_refresh_settings):
+            try:
+                epg_refresh_settings()
+            except Exception as exc:  # noqa: BLE001
+                log_warn(f"Sync ajustes EPG falló: {type(exc).__name__}")
+        epg_scheduled = epg_provider._schedule_epg_refresh(force=True)
 
         mappings = getattr(resolver, "_slug_mappings", {}) or {}
         channels_count = sum(
             1 for slug, meta in mappings.items()
             if not slug.startswith("clear:") and isinstance(meta, dict)
         )
-        magma = self.magma_resolver or self.get_magma_resolver()
-        magma_reload_fn = getattr(magma, "reload", None)
-        if callable(magma_reload_fn):
-            magma_reload_fn()
-        magma_channels_count = len(magma.get_channels())
+        from .utils import get_addon_setting
+
+        magma_on = get_addon_setting("magma_enabled", "true").strip().lower() not in ("false", "0", "no")
+        magma = self.magma_resolver or (self.get_magma_resolver() if magma_on else None)
+        if magma is not None:
+            magma_reload_fn = getattr(magma, "reload", None)
+            if callable(magma_reload_fn):
+                magma_reload_fn()
+            magma_channels_count = len(magma.get_channels()) if magma_on else 0
+        else:
+            magma_channels_count = 0
         sync_doc: Dict[str, Any] = {
             "status": "ok",
             "action": "sync",
             "version": APP_VERSION,
-            "channels": channels_count + magma_channels_count,
+            "channels": channels_count + magma_channels_count + dgo_channels_count,
             "flow_channels": channels_count,
             "magma_channels": magma_channels_count,
             "vault_keys": vault_keys,
@@ -758,6 +1077,15 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         }
         if disney_info is not None:
             sync_doc["disney"] = disney_info
+        if dgo_info is not None:
+            sync_doc["dgo_channels"] = dgo_channels_count
+            sync_doc["dgo"] = dgo_info
+        auth_status_fn = getattr(resolver, "get_auth_status", None)
+        if callable(auth_status_fn):
+            try:
+                sync_doc["flow_auth"] = auth_status_fn()
+            except Exception as exc:  # noqa: BLE001
+                log_warn(f"Estado de autenticación Flow falló: {type(exc).__name__}")
         body = json.dumps(sync_doc).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -770,11 +1098,29 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
     def _handle_request(self, is_head: bool = False) -> None:
         parsed = urllib.parse.urlsplit(self.path)
         path = urllib.parse.unquote(parsed.path)
+        # Sólo el servidor real expone stop_event; una vez completado el warmup
+        # (resolver ya instanciado), /playlist.m3u usa la ruta viva para reflejar
+        # cambios en eventos Disney+ o settings sin reiniciar.
+        if getattr(self.server, "stop_event", None) is not None:
+            if (
+                path == "/playlist.m3u"
+                and self.resolver is None
+                and type(self).resolver is None
+                and self._serve_prewarm_playlist(is_head)
+            ):
+                return
+            if (
+                path in ("/epg.xml", "/epg.xml.gz")
+                and self.resolver is None
+                and type(self).resolver is None
+                and self._serve_prewarm_epg(path, is_head)
+            ):
+                return
         resolver = self.resolver or self.get_resolver()
 
         # 1. Health / Status
         if path in ("/status", "/health"):
-            from .device_profile import detect_drm_capabilities, get_device_profile, get_hardware_info
+            from .device_profile import get_device_profile, get_hardware_info
             from .utils import get_addon_setting
 
             mappings = getattr(resolver, "_slug_mappings", {}) or {}
@@ -787,7 +1133,12 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
             d_events = 0
             d_meta: Dict[str, Any] = {
                 "enabled": d_active,
+                "active": d_active,
+                "state": "READY" if d_active else ("UNCONFIGURED" if _disney_setting_enabled() else "DISABLED"),
                 "role": get_addon_setting("disney_session_role", "single_writer") or "single_writer",
+                "bindings_count": 0,
+                "catalog_age_seconds": None,
+                "last_refresh_ts": 0,
             }
             if d_active:
                 disney_inst = self._disney_or_none()
@@ -799,15 +1150,63 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                                 d_linear += 1
                             else:
                                 d_events += 1
+                        d_meta["bindings_count"] = d_linear + d_events
+                        st_fn = getattr(disney_inst, "get_status", None)
+                        if callable(st_fn):
+                            d_info = st_fn() or {}
+                            if isinstance(d_info, dict):
+                                if d_info.get("state"):
+                                    d_meta["state"] = str(d_info["state"])
+                                if d_info.get("last_explore_sync"):
+                                    d_meta["last_refresh_ts"] = d_info["last_explore_sync"]
+                                cat_info = d_info.get("catalog")
+                                if isinstance(cat_info, dict):
+                                    d_meta["catalog_age_seconds"] = cat_info.get("age_seconds")
                     except Exception:
                         pass
             vault = get_default_vault()
             vault_keys = len(getattr(vault, "_keys", {}) or {})
+            vault_slugs = len(getattr(vault, "_slug_to_kid", {}) or {})
             hw = get_hardware_info()
             prof = get_device_profile()
-            drm_caps = detect_drm_capabilities(vault_has_keys=vault_keys > 0)
+            drm_caps = get_cached_drm_capabilities(vault_keys)
             epg_on = get_addon_setting("enable_epg", "true").strip().lower() not in ("false", "0", "no")
-            body = json.dumps({
+            epg_meta: Dict[str, Any] = {
+                "enabled": epg_on,
+                "source_kind": "disabled" if not epg_on else "unknown",
+                "age_seconds": None,
+                "fresh": False,
+            }
+            if epg_on:
+                try:
+                    epg_prov = get_epg_provider()
+                    disk_path = getattr(epg_prov, "_disk_path", None)
+                    disk_mtime = float(getattr(epg_prov, "_disk_mtime", 0.0) or 0.0)
+                    if disk_path is not None and disk_mtime > 0:
+                        epg_age = max(0, int(time.time() - disk_mtime))
+                        epg_meta["source_kind"] = "disk"
+                        epg_meta["age_seconds"] = epg_age
+                        epg_meta["fresh"] = epg_age <= 12 * 3600
+                    elif getattr(epg_prov, "_synthetic_mtime", 0.0):
+                        epg_meta["source_kind"] = "synthetic"
+                        epg_meta["age_seconds"] = max(0, int(time.time() - float(epg_prov._synthetic_mtime)))
+                        epg_meta["fresh"] = False
+                except Exception:
+                    pass
+            dgo_on = _dgo_setting_enabled()
+            dgo_wv = _dgo_widevine_fallback_enabled() if dgo_on else False
+            dgo_cnt = 0
+            dgo_meta: Dict[str, Any] = {"enabled": False}
+            if dgo_on:
+                dgo_inst = self.get_dgo_resolver()
+                if dgo_inst is not None:
+                    try:
+                        raw_dgo = dgo_inst.get_status()
+                        dgo_meta = dict(raw_dgo) if isinstance(raw_dgo, dict) else {"enabled": True}
+                        dgo_cnt = int(dgo_meta.get("channels") or len(dgo_inst.get_channels() or {}))
+                    except Exception as exc:  # noqa: BLE001
+                        dgo_meta = {"enabled": True, "error": type(exc).__name__}
+            status_doc: Dict[str, Any] = {
                 "status": "ok",
                 "service": "service.iptv.flowproxy",
                 "provider": "flow",
@@ -815,6 +1214,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 "port": int(getattr(self.server, "server_address", ("", 0))[1]),
                 "profile": {
                     "tier": prof.tier,
+                    "subprofile": getattr(prof, "subprofile", ""),
                     "mode_source": prof.mode_source,
                     "ram_mib": hw.ram_mib,
                     "cma_mib": hw.cma_mib,
@@ -824,27 +1224,39 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                     "bits": hw.bits,
                 },
                 "drm": {
-                    "widevine_level": drm_caps.widevine_level,
-                    "clearkey_available": drm_caps.clearkey_available,
+                    "widevine_level": drm_caps["widevine_level"],
+                    "clearkey_available": drm_caps["clearkey_available"],
                     "vault_keys": vault_keys,
+                    "vault_slugs": vault_slugs,
                 },
                 "counts": {
                     "flow": flow_cnt,
                     "magma": magma_cnt,
                     "disney_linear": d_linear,
                     "disney_events": d_events,
-                    "total": flow_cnt + magma_cnt + d_linear + d_events,
+                    "dgo": dgo_cnt,
+                    "total": flow_cnt + magma_cnt + d_linear + d_events + dgo_cnt,
                 },
                 "toggles": {
                     "magma_enabled": magma_on,
                     "disney_enabled": d_active,
+                    "enable_dgo_backup": dgo_on,
+                    "dgo_widevine_fallback": dgo_wv,
                     "enable_epg": epg_on,
                     "local_logos_only": bool(getattr(resolver, "local_logos_only", False)),
                     "prefer_fhd_wl": bool(getattr(resolver, "prefer_fhd_wl", False)),
                 },
-                "epg": {"enabled": epg_on},
+                "epg": epg_meta,
                 "disney": d_meta,
-            }, separators=(",", ":")).encode("utf-8")
+                "dgo": dgo_meta,
+            }
+            auth_status_fn = getattr(resolver, "get_auth_status", None)
+            if callable(auth_status_fn):
+                try:
+                    status_doc["flow_auth"] = auth_status_fn()
+                except Exception:  # noqa: BLE001
+                    pass
+            body = json.dumps(status_doc, separators=(",", ":")).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
@@ -857,6 +1269,46 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         # 1b. Sync bajo demanda (RunScript force_sync)
         if path == "/sync":
             self._handle_sync(resolver, is_head=is_head)
+            return
+
+        # 1b2. ClearKey local bajo demanda para plugin de video (evita re-parsear 2.2 MB en cada clic)
+        if path.startswith("/api/clearkey/"):
+            origin = str(self.headers.get("Origin") or "").strip()
+            if origin:
+                origin_host = (urllib.parse.urlsplit(origin).hostname or "").lower()
+                if origin_host not in ("127.0.0.1", "localhost", "::1"):
+                    self.send_error(403, "Origin no permitido")
+                    return
+            raw_slug = path[len("/api/clearkey/"):]
+            slug = re.sub(r"\.(mpd|m3u8)$", "", raw_slug, flags=re.IGNORECASE).strip().lower()
+            if not VALID_SLUG_RE.match(slug):
+                self.send_error(400, "Slug inválido")
+                return
+            params = urllib.parse.parse_qs(parsed.query)
+            channel_id = str((params.get("channel_id") or [""])[0]).strip()
+            canonical_name = str((params.get("name") or [""])[0]).strip()
+            mappings = getattr(resolver, "_slug_mappings", {}) or {}
+            meta = mappings.get(slug) if isinstance(mappings, dict) else None
+            seed_rel = str(meta.get("seed_rel") or "") if isinstance(meta, dict) else ""
+            if not canonical_name and isinstance(meta, dict):
+                canonical_name = str(meta.get("canonical_name") or "")
+            vault = get_default_vault()
+            if hasattr(vault, "get_clearkey_hex_for_channel"):
+                ck = vault.get_clearkey_hex_for_channel(
+                    slug,
+                    seed_rel=seed_rel,
+                    channel_id=channel_id,
+                    canonical_name=canonical_name,
+                )
+            else:
+                ck = vault.get_clearkey_hex(slug)
+            doc = {
+                "slug": slug,
+                "drm_legacy": f"org.w3.clearkey|{ck}" if ck else "",
+                "found": bool(ck),
+            }
+            body = json.dumps(doc, separators=(",", ":")).encode("utf-8")
+            self._send_simple(200, body, "application/json", is_head=is_head)
             return
 
         if path == "/api/channels":
@@ -878,6 +1330,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
 
             mappings = getattr(resolver, "_slug_mappings", {}) or {}
             if not source_f or source_f == "flow":
+                epg_ids = _get_epg_ids()
                 for slug, meta in sorted(mappings.items()):
                     if not isinstance(meta, dict) or str(slug).startswith("clear:"):
                         continue
@@ -899,7 +1352,8 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                         "manifest_kind": str(meta.get("manifest_type") or "mpd"),
                         "stream_headers": hdrs,
                         "manifest_headers": hdrs,
-                        "tvg_id": str(meta.get("tvg_id") or EPG_IDS.get(slug) or slug),
+                        "tvg_id": str(meta.get("tvg_id") or epg_ids.get(slug) or slug),
+                        "channel_id": extract_cdn_channel_id(str(meta.get("seed_rel") or "")),
                     })
 
             magma_on = get_addon_setting("magma_enabled", "true").strip().lower() not in ("false", "0", "no")
@@ -961,6 +1415,63 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                             "tvg_id": str(bid),
                         })
 
+            if _dgo_setting_enabled() and (not source_f or source_f == "dgo"):
+                dgo_inst = self.get_dgo_resolver()
+                if dgo_inst is not None:
+                    dgo_wv = _dgo_widevine_fallback_enabled()
+                    mk_ck = getattr(dgo_inst, "make_clearkey_checker", None)
+                    dgo_ck_check = (
+                        mk_ck()
+                        if callable(mk_ck)
+                        else getattr(dgo_inst, "has_clearkey_for_slug", lambda _s: False)
+                    )
+                    for slug, meta in sorted((dgo_inst.get_channels() or {}).items()):
+                        if not isinstance(meta, dict) or meta.get("enabled") is False:
+                            continue
+                        name = str(meta.get("name") or slug.replace("-", " ").title())
+                        grp = _DGO_GROUP_BACKUP
+                        if group_f and group_f not in grp.lower():
+                            continue
+                        if query_f and query_f not in f"{slug} {name}".lower():
+                            continue
+                        lslug = str(meta.get("logo_slug") or meta.get("flow_slug") or "")
+                        lmeta = mappings.get(lslug) if lslug and isinstance(mappings, dict) else None
+                        has_logo = (
+                            isinstance(lmeta, dict)
+                            and isinstance(lmeta.get("tvg_logo"), str)
+                            and str(lmeta.get("tvg_logo")).startswith("https://")
+                        )
+                        mtype = str(meta.get("manifest_type") or "dash").lower()
+                        entry: Dict[str, Any] = {
+                            "slug": str(slug),
+                            "name": name,
+                            "group": grp,
+                            "source": "dgo",
+                            "logo_url": f"{base_url}/logo/{lslug}" if has_logo else "",
+                            "tvg_id": str(meta.get("tvg_id") or slug),
+                        }
+                        if mtype == "hls":
+                            entry["play_url"] = f"{base_url}/dgo/live/{slug}.m3u8"
+                            entry["manifest_kind"] = "hls"
+                            entry["stream_headers"] = _DGO_STREAM_HEADERS
+                            entry["manifest_headers"] = _DGO_STREAM_HEADERS
+                        else:
+                            use_wv = dgo_wv and not bool(dgo_ck_check(slug))
+                            entry["manifest_kind"] = "mpd"
+                            entry["stream_headers"] = _DGO_STREAM_HEADERS
+                            entry["manifest_headers"] = _DGO_STREAM_HEADERS
+                            if use_wv:
+                                entry["play_url"] = f"{base_url}/dgo/live/{slug}.mpd?drm=widevine"
+                                entry["license_type"] = "com.widevine.alpha"
+                                entry["license_key"] = (
+                                    f"{base_url}/dgo/license/{slug}"
+                                    "|Content-Type=application/octet-stream|R{SSM}|"
+                                )
+                            else:
+                                entry["play_url"] = f"{base_url}/dgo/live/{slug}.mpd"
+                                entry["drm_legacy"] = f"org.w3.clearkey|{base_url}/dgo/license/{slug}"
+                        entries.append(entry)
+
             body = json.dumps({"channels": entries}, separators=(",", ":"), default=str).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
@@ -977,6 +1488,14 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
             return
         if path.startswith("/disney/live/"):
             self._handle_disney_live(path[len("/disney/live/"):], is_head=is_head)
+            return
+
+        # 1d. DGO Backup (v2.1.0, opt-in)
+        if path == "/dgo/status":
+            self._handle_dgo_status(is_head=is_head)
+            return
+        if path.startswith("/dgo/live/"):
+            self._handle_dgo_live(path[len("/dgo/live/"):], parsed.query, is_head=is_head)
             return
 
         # 2. EPG nativo Flow (/epg.xml, /epg.xml.gz, /epg) con streaming en chunks de 64 KB
@@ -999,6 +1518,8 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 self.send_error(400, "Slug inválido")
                 return
 
+            # R7.1: usar siempre 302 clásico para que libcurl de Kodi descargue el
+            # MPD directo del CDN sin que Python pollee NEA-CDN-SW cada 2s.
             try:
                 target_url = resolver.resolve_stream(slug)
                 self.send_response(302)
@@ -1015,6 +1536,74 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 self.send_error(503, f"Error resolviendo stream Flow: {err}")
             return
 
+        # 4b-seg. Proxy de segmentos HLS Magma (/kodi/magma/seg?u=<url>)
+        if path == "/kodi/magma/seg":
+            params = urllib.parse.parse_qs(parsed.query)
+            target = str((params.get("u") or [""])[0]).strip()
+            if not target or not is_allowed_magma_segment_url(target):
+                self.send_error(403, "URL de segmento Magma no permitida")
+                return
+            magma = self.magma_resolver or self.get_magma_resolver()
+            if is_head:
+                self._send_simple(200, b"", "video/mp2t", is_head=True)
+                return
+            upstream = None
+            headers_sent = False
+            try:
+                upstream = magma.open_segment_stream(target)
+                first_chunk = upstream.read(32 * 1024)
+                if not first_chunk:
+                    raise MagmaUnavailableError("Segmento Magma vacío")
+                up_hdrs = getattr(upstream, "headers", None)
+                ctype = (up_hdrs.get("Content-Type") if up_hdrs is not None else None) or "video/mp2t"
+                clen = up_hdrs.get("Content-Length") if up_hdrs is not None else None
+                self.send_response(200)
+                self.send_header("Content-Type", str(ctype))
+                if clen and str(clen).strip().isdigit():
+                    self.send_header("Content-Length", str(clen).strip())
+                else:
+                    self.close_connection = True
+                    self.send_header("Connection", "close")
+                self.send_header("Cache-Control", "no-cache, no-store")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                headers_sent = True
+                if not self._write_body(first_chunk):
+                    return
+                while True:
+                    chunk = upstream.read(32 * 1024)
+                    if not chunk:
+                        break
+                    if not self._write_body(chunk):
+                        break
+            except CLIENT_DISCONNECT_ERRORS:
+                self.close_connection = True
+                if not headers_sent:
+                    self.send_error(502, "Timeout o desconexión en segmento Magma")
+            except MagmaUnavailableError as err:
+                if not headers_sent:
+                    self.send_error(503, str(err))
+                else:
+                    self.close_connection = True
+            except ValueError as err:
+                if not headers_sent:
+                    self.send_error(403, str(err))
+                else:
+                    self.close_connection = True
+            except Exception as err:  # noqa: BLE001
+                if not headers_sent:
+                    log_warn(f"Error streameando segmento Magma: {type(err).__name__}")
+                    self.send_error(502, "Error streameando segmento Magma")
+                else:
+                    self.close_connection = True
+            finally:
+                if upstream is not None:
+                    try:
+                        upstream.close()
+                    except Exception:
+                        pass
+            return
+
         # 4b. Stream HLS Magma on-demand (/kodi/magma/{slug}.m3u8)
         if "/kodi/magma/" in path:
             raw_slug = path.split("/kodi/magma/")[-1]
@@ -1024,19 +1613,23 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 self.send_error(400, "Slug inválido")
                 return
             magma = self.magma_resolver or self.get_magma_resolver()
+            host_hdr = self.headers.get("Host") or f"127.0.0.1:{getattr(self.server, 'server_port', 18080)}"
+            base_url = f"http://{host_hdr}"
             try:
-                target_url = magma.resolve_stream(slug)
-                self.send_response(302)
-                self.send_header("Location", target_url)
-                self.send_header("Content-Length", "0")
-                self.send_header("Access-Control-Allow-Origin", "*")
-                self.send_header("Cache-Control", "no-cache, no-store")
-                self.end_headers()
+                playlist_text = magma.fetch_playlist(
+                    slug, segment_proxy_prefix=f"{base_url}/kodi/magma/seg?u="
+                )
+                self._send_simple(
+                    200,
+                    playlist_text.encode("utf-8"),
+                    "application/vnd.apple.mpegurl; charset=utf-8",
+                    is_head=is_head,
+                )
             except ValueError as err:
                 log_warn(f"Stream Magma no encontrado ({slug}): {err}")
                 self.send_error(404, str(err))
-            except Exception as err:
-                log_warn(f"Error resolviendo stream Magma {slug}: {err}")
+            except (MagmaUnavailableError, RuntimeError, Exception) as err:  # noqa: BLE001
+                log_warn(f"Error resolviendo stream Magma {slug}: {type(err).__name__}")
                 self.send_error(503, f"Error resolviendo stream Magma: {err}")
             return
 
@@ -1070,6 +1663,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
 
         # 6. Logos locales en caché (/logo/{slug}[.png|.jpg|.webp|.img])
         if path.startswith("/logo/"):
+            self.close_connection = True
             raw_slug = path[len("/logo/"):]
             slug = re.sub(
                 r"\.(png|jpe?g|webp|img)$",
@@ -1219,6 +1813,238 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                     break
         self._send_simple(int(status), bytes(resp_body or b""), ctype)
 
+    # -- DGO Backup (v2.1.0, opt-in) --------------------------------------
+    def _handle_dgo_status(self, is_head: bool = False) -> None:
+        """Estado DGO saneado. Si está deshabilitado devuelve {"enabled": false} sin instanciar."""
+        if not _dgo_setting_enabled():
+            self._send_simple(200, b'{"enabled":false}', "application/json", is_head=is_head)
+            return
+        dgo = self.get_dgo_resolver()
+        if dgo is None:
+            self._send_simple(200, b'{"enabled":false}', "application/json", is_head=is_head)
+            return
+        doc: Dict[str, Any] = {"enabled": True, "version": APP_VERSION}
+        try:
+            info = dgo.get_status()
+            if isinstance(info, dict):
+                secret_keys = {
+                    "id_token",
+                    "refresh_token",
+                    "access_token",
+                    "oauth_basic_auth",
+                    "oauth_api_key",
+                    "profile_token",
+                    "authorization",
+                }
+                for key, value in info.items():
+                    if str(key).lower() not in secret_keys:
+                        doc[key] = value
+        except Exception as exc:  # noqa: BLE001
+            doc["error"] = type(exc).__name__
+        body = json.dumps(doc, separators=(",", ":"), default=str).encode("utf-8")
+        self._send_simple(200, body, "application/json", is_head=is_head)
+
+    def _handle_dgo_live(self, raw: str, query_str: str = "", is_head: bool = False) -> None:
+        lower_raw = raw.strip().lower()
+        if lower_raw.endswith(".mpd"):
+            ext = "mpd"
+            slug = lower_raw[:-4].strip()
+        elif lower_raw.endswith(".m3u8"):
+            ext = "m3u8"
+            slug = lower_raw[:-5].strip()
+        else:
+            self.send_error(404, "Ruta DGO no encontrada")
+            return
+        if not VALID_SLUG_RE.match(slug):
+            self.send_error(400, "Slug DGO inválido")
+            return
+        dgo = self.get_dgo_resolver()
+        if dgo is None:
+            self.send_error(404, "DGO backup deshabilitado")
+            return
+
+        if ext == "m3u8":
+            if is_head:
+                if slug not in (dgo.get_channels() or {}):
+                    self.send_error(404, "Canal DGO no encontrado")
+                    return
+                self._send_simple(
+                    200, b"", "application/vnd.apple.mpegurl; charset=utf-8", is_head=True
+                )
+                return
+            try:
+                target_url = dgo.resolve_stream_url(slug, manifest_type="hls")
+            except ValueError as err:
+                self.send_error(404, str(err) or "Canal DGO no encontrado")
+                return
+            except Exception as err:  # noqa: BLE001
+                log_warn(f"Error resolviendo HLS DGO ({slug}): {type(err).__name__}")
+                self.send_error(503, "Error resolviendo stream HLS DGO")
+                return
+            self.send_response(302)
+            self.send_header("Location", target_url)
+            self.send_header("Content-Length", "0")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Cache-Control", "no-cache, no-store")
+            self.end_headers()
+            return
+
+        params = urllib.parse.parse_qs(query_str)
+        req_drm = str((params.get("drm") or [""])[0]).strip().lower()
+        if req_drm == "widevine":
+            if not _dgo_widevine_fallback_enabled():
+                self.send_error(403, "Widevine fallback deshabilitado")
+                return
+            prefer_clearkey = False
+        else:
+            prefer_clearkey = True
+
+        if is_head:
+            ch = (dgo.get_channels() or {}).get(slug)
+            if not ch or str(ch.get("manifest_type") or "dash").lower() != "dash":
+                self.send_error(404, "Canal DGO DASH no encontrado")
+                return
+            self._send_simple(200, b"", "application/dash+xml", is_head=True)
+            return
+
+        try:
+            mpd_bytes = dgo.get_manifest(slug, prefer_clearkey=prefer_clearkey)
+        except ValueError as err:
+            self.send_error(404, str(err) or "Canal DGO no encontrado")
+            return
+        except Exception as err:  # noqa: BLE001
+            log_warn(f"Error obteniendo MPD DGO ({slug}): {type(err).__name__}")
+            self.send_error(503, "Error obteniendo manifiesto DGO")
+            return
+        self._send_simple(200, bytes(mpd_bytes), "application/dash+xml", is_head=False)
+
+    def _handle_dgo_license(self, raw_slug: str) -> None:
+        slug = raw_slug.strip().lower()
+        if not VALID_SLUG_RE.match(slug):
+            self.send_error(400, "Slug DGO inválido")
+            return
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if length <= 0:
+            self.send_error(400, "Cuerpo de licencia DGO vacío o inválido")
+            return
+        if length > DGO_LICENSE_MAX_BYTES:
+            self.close_connection = True
+            self.send_response(413)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", "0")
+            self.send_header("Connection", "close")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            return
+        try:
+            body = self.rfile.read(length)
+        except CLIENT_DISCONNECT_ERRORS:
+            self.close_connection = True
+            return
+        if len(body) != length:
+            self.close_connection = True
+            self.send_error(400, "Cuerpo incompleto")
+            return
+        dgo = self.get_dgo_resolver()
+        if dgo is None:
+            self.send_error(404, "DGO backup deshabilitado")
+            return
+        try:
+            status, resp_body, resp_headers = dgo.handle_license_request(
+                slug, body, widevine_fallback=_dgo_widevine_fallback_enabled()
+            )
+        except ValueError as err:
+            self.send_error(404, str(err) or "Canal DGO no encontrado")
+            return
+        except Exception as err:  # noqa: BLE001
+            log_warn(f"Error de licencia DGO ({slug}): {type(err).__name__}")
+            self.send_error(502, "Error de licencia DGO")
+            return
+        ctype = "application/octet-stream"
+        if isinstance(resp_headers, dict):
+            for key, value in resp_headers.items():
+                if str(key).lower() == "content-type" and value:
+                    ctype = str(value)
+                    break
+        self._send_simple(int(status), bytes(resp_body or b""), ctype)
+
+    @staticmethod
+    def _dgo_m3u_lines(
+        base_url: str,
+        dgo_channels: Dict[str, Dict[str, Any]],
+        widevine_fallback: bool,
+        clearkey_check: Optional[Callable[[str], bool]],
+        local_logos_only: bool,
+        cached_logo_files: Optional[set],
+        mappings: Optional[dict] = None,
+    ) -> list:
+        def _sort_key(item: Tuple[str, Dict[str, Any]]) -> Tuple[str, str]:
+            slug, meta = item
+            return (str(meta.get("name") or slug).casefold(), slug)
+
+        lines: list = []
+        for slug, meta in sorted(dgo_channels.items(), key=_sort_key):
+            if not isinstance(meta, dict) or meta.get("enabled") is False:
+                continue
+            if not VALID_SLUG_RE.match(str(slug)):
+                continue
+            name = str(meta.get("name") or slug.replace("-", " ").title())
+            tvg_id = str(meta.get("tvg_id") or slug)
+            logo_attr = ""
+            lslug = str(meta.get("logo_slug") or meta.get("flow_slug") or "")
+            if lslug:
+                lmeta = mappings.get(lslug) if isinstance(mappings, dict) else None
+                logo_url = lmeta.get("tvg_logo") if isinstance(lmeta, dict) else None
+                has_logo = isinstance(logo_url, str) and logo_url.startswith("https://")
+                if has_logo and local_logos_only and cached_logo_files is not None:
+                    url_hash = hashlib.sha256(logo_url.encode("utf-8")).hexdigest()
+                    has_logo = (
+                        f"{url_hash}.img" in cached_logo_files
+                        or f"{lslug}.img" in cached_logo_files
+                    )
+                elif not has_logo and cached_logo_files is not None and f"{lslug}.img" in cached_logo_files:
+                    has_logo = True
+                if has_logo:
+                    logo_attr = f' tvg-logo="{_escape_attr(base_url)}/logo/{_escape_attr(lslug)}"'
+            lines.append(
+                f'#EXTINF:-1 tvg-id="{_escape_attr(tvg_id)}" tvg-name="{_escape_attr(name)}"'
+                f' group-title="{_DGO_GROUP_BACKUP}"{logo_attr},{_escape_attr(name)}'
+            )
+            mtype = str(meta.get("manifest_type") or "dash").lower()
+            if mtype == "hls":
+                lines.append("#KODIPROP:inputstream=inputstream.adaptive")
+                lines.append("#KODIPROP:inputstream.adaptive.manifest_type=hls")
+                lines.append("#KODIPROP:inputstream.adaptive.stream_selection_type=manual-osd")
+                lines.append(f"#KODIPROP:inputstream.adaptive.stream_headers={_DGO_STREAM_HEADERS}")
+                lines.append(f"#KODIPROP:inputstream.adaptive.manifest_headers={_DGO_STREAM_HEADERS}")
+                lines.append(f"{base_url}/dgo/live/{slug}.m3u8")
+                continue
+            has_ck = bool(clearkey_check(slug)) if callable(clearkey_check) else False
+            lines.append("#KODIPROP:inputstream=inputstream.adaptive")
+            lines.append("#KODIPROP:inputstream.adaptive.manifest_type=mpd")
+            lines.append("#KODIPROP:inputstream.adaptive.stream_selection_type=manual-osd")
+            if widevine_fallback and not has_ck:
+                lines.append("#KODIPROP:inputstream.adaptive.license_type=com.widevine.alpha")
+                lines.append(
+                    f"#KODIPROP:inputstream.adaptive.license_key="
+                    f"{base_url}/dgo/license/{slug}|Content-Type=application/octet-stream|R{{SSM}}|"
+                )
+                lines.append(f"#KODIPROP:inputstream.adaptive.stream_headers={_DGO_STREAM_HEADERS}")
+                lines.append(f"#KODIPROP:inputstream.adaptive.manifest_headers={_DGO_STREAM_HEADERS}")
+                lines.append(f"{base_url}/dgo/live/{slug}.mpd?drm=widevine")
+            else:
+                lines.append(
+                    f"#KODIPROP:inputstream.adaptive.drm_legacy="
+                    f"org.w3.clearkey|{base_url}/dgo/license/{slug}"
+                )
+                lines.append(f"#KODIPROP:inputstream.adaptive.stream_headers={_DGO_STREAM_HEADERS}")
+                lines.append(f"#KODIPROP:inputstream.adaptive.manifest_headers={_DGO_STREAM_HEADERS}")
+                lines.append(f"{base_url}/dgo/live/{slug}.mpd")
+        return lines
+
     @staticmethod
     def _disney_m3u_lines(
         base_url: str,
@@ -1273,7 +2099,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
             lines.append("#KODIPROP:inputstream=inputstream.adaptive")
             lines.append("#KODIPROP:mimetype=application/vnd.apple.mpegurl")
             lines.append("#KODIPROP:inputstream.adaptive.manifest_type=hls")
-            lines.append("#KODIPROP:inputstream.adaptive.stream_selection_type=adaptive")
+            lines.append("#KODIPROP:inputstream.adaptive.stream_selection_type=fixed-res")
             lines.append(f"#KODIPROP:inputstream.adaptive.chooser_bandwidth_max={max_bw}")
             lines.append("#KODIPROP:inputstream.adaptive.license_type=com.widevine.alpha")
             lines.append(
@@ -1297,6 +2123,9 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         magma_stream_headers: Optional[str] = None,
         disney_bindings: Optional[Dict[str, Dict[str, Any]]] = None,
         disney_max_resolution: str = "720p",
+        dgo_channels: Optional[Dict[str, Dict[str, Any]]] = None,
+        dgo_widevine_fallback: bool = False,
+        dgo_clearkey_check: Optional[Callable[[str], bool]] = None,
     ) -> Tuple[bytes, str]:
         lines = [f'#EXTM3U x-tvg-url="{_escape_attr(base_url)}/epg.xml.gz"']
         encoded_ua = urllib.parse.quote(USER_AGENT, safe="/")
@@ -1311,6 +2140,16 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
             group_title = meta.get("group_title") or default_group_title
             return (group_title, canonical.casefold(), slug)
 
+        def _has_channel_logo(slug: str, meta: dict) -> bool:
+            logo_url = meta.get("tvg_logo")
+            has_logo = isinstance(logo_url, str) and logo_url.startswith("https://")
+            if has_logo and local_logos_only and cached_logo_files is not None:
+                url_hash = hashlib.sha256(logo_url.encode("utf-8")).hexdigest()
+                has_logo = (f"{url_hash}.img" in cached_logo_files) or (f"{slug}.img" in cached_logo_files)
+            elif not has_logo and cached_logo_files is not None and f"{slug}.img" in cached_logo_files:
+                has_logo = True
+            return has_logo
+
         for slug, meta in sorted(mappings.items(), key=_sort_key):
             if slug.startswith("clear:"):
                 continue
@@ -1320,12 +2159,14 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
             manifest_type = meta.get("manifest_type") or "mpd"
             entry_headers = meta.get("stream_headers") or stream_headers
             target_url = meta.get("direct_url") or f"{base_url}/kodi/live/{slug}.mpd"
-            ck_prop = vault.get_kodiprop(slug)
-            logo_url = meta.get("tvg_logo")
-            has_logo = isinstance(logo_url, str) and logo_url.startswith("https://")
-            if has_logo and local_logos_only and cached_logo_files is not None:
-                url_hash = hashlib.sha256(logo_url.encode("utf-8")).hexdigest()
-                has_logo = (f"{url_hash}.img" in cached_logo_files) or (f"{slug}.img" in cached_logo_files)
+            seed_rel = str(meta.get("seed_rel") or "")
+            if hasattr(vault, "get_kodiprop_for_channel"):
+                ck_prop = vault.get_kodiprop_for_channel(
+                    slug, seed_rel=seed_rel, canonical_name=canonical
+                )
+            else:
+                ck_prop = vault.get_kodiprop(slug)
+            has_logo = _has_channel_logo(slug, meta)
             logo_attr = (
                 f' tvg-logo="{_escape_attr(base_url)}/logo/{_escape_attr(slug)}"'
                 if has_logo
@@ -1337,6 +2178,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
             )
             lines.append("#KODIPROP:inputstream=inputstream.adaptive")
             lines.append(f"#KODIPROP:inputstream.adaptive.manifest_type={manifest_type}")
+            lines.append("#KODIPROP:inputstream.adaptive.stream_selection_type=manual-osd")
             if ck_prop:
                 lines.append(ck_prop)
             lines.append(f"#KODIPROP:inputstream.adaptive.stream_headers={entry_headers}")
@@ -1350,11 +2192,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                     continue
                 canonical = meta.get("canonical_name") or slug.replace("-", " ").title()
                 group_title = meta.get("group_title") or "[17] MAGMA"
-                logo_url = meta.get("tvg_logo")
-                has_logo = isinstance(logo_url, str) and logo_url.startswith("https://")
-                if has_logo and local_logos_only and cached_logo_files is not None:
-                    url_hash = hashlib.sha256(logo_url.encode("utf-8")).hexdigest()
-                    has_logo = (f"{url_hash}.img" in cached_logo_files) or (f"{slug}.img" in cached_logo_files)
+                has_logo = _has_channel_logo(slug, meta)
                 logo_attr = (
                     f' tvg-logo="{_escape_attr(base_url)}/logo/{_escape_attr(slug)}"'
                     if has_logo
@@ -1364,11 +2202,12 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                     f'#EXTINF:-1 tvg-id="{_escape_attr(slug)}" tvg-name="{_escape_attr(canonical)}"'
                     f' group-title="{_escape_attr(group_title)}"{logo_attr},{canonical}'
                 )
-                lines.append("#KODIPROP:inputstream=inputstream.adaptive")
-                lines.append("#KODIPROP:inputstream.adaptive.manifest_type=hls")
-                lines.append(f"#KODIPROP:inputstream.adaptive.stream_headers={m_headers}")
-                lines.append(f"#KODIPROP:inputstream.adaptive.manifest_headers={m_headers}")
-                lines.append(f"{base_url}/kodi/magma/{slug}.m3u8")
+                magma_url = (
+                    f"{base_url}/kodi/magma/{slug}.m3u8|{m_headers}"
+                    if m_headers
+                    else f"{base_url}/kodi/magma/{slug}.m3u8"
+                )
+                lines.append(magma_url)
 
         if disney_bindings:
             lines.extend(
@@ -1382,9 +2221,106 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 )
             )
 
+        if dgo_channels:
+            lines.extend(
+                FlowProxyHandler._dgo_m3u_lines(
+                    base_url,
+                    dgo_channels,
+                    dgo_widevine_fallback,
+                    dgo_clearkey_check,
+                    local_logos_only,
+                    cached_logo_files,
+                    mappings=mappings,
+                )
+            )
+
         body = "\n".join(lines).encode("utf-8")
         etag = f'"{hashlib.sha256(body).hexdigest()[:16]}"'
         return body, etag
+
+    def _serve_prewarm_playlist(self, is_head: bool = False) -> bool:
+        """Sirve el snapshot local sin instanciar resolvers durante el arranque."""
+        try:
+            snap = load_playlist_snapshot(str(_get_cached_profile_dir()), expected_port=self.server.server_port)
+        except (OSError, TypeError, ValueError):
+            snap = None
+        if snap is None:
+            return False
+        if _is_not_modified(getattr(self, "headers", None), snap.etag):
+            self.close_connection = True
+            self.send_response(304)
+            self.send_header("ETag", snap.etag)
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Connection", "close")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return True
+        self.close_connection = True
+        self.send_response(200)
+        self.send_header("Content-Type", "application/vnd.apple.mpegurl; charset=utf-8")
+        self.send_header("ETag", snap.etag)
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Connection", "close")
+        self.send_header("Content-Length", str(len(snap.payload)))
+        self.end_headers()
+        if not is_head:
+            self._write_body(snap.payload)
+        return True
+
+    @staticmethod
+    def _cached_epg_gzip(
+        ext_path: Optional[Path], data: Optional[bytes], etag: str, mtime: float,
+        source_is_gz: bool,
+    ) -> Optional[bytes]:
+        """Comprime el EPG una vez por versión y lo reutiliza entre peticiones."""
+        global _epg_gzip_cache
+        key = (str(etag), int(mtime))
+        with _epg_gzip_cache_lock:
+            if _epg_gzip_cache is not None and _epg_gzip_cache[:2] == key:
+                return _epg_gzip_cache[2]
+        try:
+            if ext_path is not None:
+                raw = ext_path.read_bytes()
+            else:
+                raw = bytes(data or b"")
+            payload = raw if source_is_gz or raw[:2] == b"\x1f\x8b" else gzip.compress(raw, 6)
+        except (OSError, EOFError, zlib.error):
+            return None
+        with _epg_gzip_cache_lock:
+            _epg_gzip_cache = (key[0], key[1], payload)
+        return payload
+
+    def _serve_prewarm_epg(self, path: str, is_head: bool = False) -> bool:
+        """Sirve EPG gzip persistido (o su forma XML) antes del warmup."""
+        compressed = path.endswith(".gz")
+        try:
+            snap = load_epg_snapshot(str(_get_cached_profile_dir()))
+            if snap is None:
+                return False
+            payload = snap.payload if compressed else gzip.decompress(snap.payload)
+        except (OSError, TypeError, ValueError, EOFError, zlib.error):
+            return False
+        etag = snap.etag if compressed else f'"{hashlib.sha256(payload).hexdigest()[:32]}"'
+        if _is_not_modified(getattr(self, "headers", None), etag):
+            self.close_connection = True
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "public, max-age=3600")
+            self.send_header("Connection", "close")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return True
+        self.close_connection = True
+        self.send_response(200)
+        self.send_header("Content-Type", "application/gzip" if compressed else "application/xml; charset=utf-8")
+        self.send_header("ETag", etag)
+        self.send_header("Cache-Control", "public, max-age=3600")
+        self.send_header("Connection", "close")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        if not is_head:
+            self._write_body(payload)
+        return True
 
     def _serve_m3u(self, resolver=None, is_head: bool = False) -> None:
         if resolver is None:
@@ -1397,7 +2333,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         mappings_ver = getattr(resolver, "_mappings_version", None)
         mappings_len = len(mappings)
         vault_ver = getattr(vault, "_version", None)
-        epg_ids = EPG_IDS
+        epg_ids = _get_epg_ids()
         local_logos_only = bool(getattr(resolver, "local_logos_only", False))
         cached_logo_files: Optional[set] = None
         cached_logo_count = -1
@@ -1409,21 +2345,36 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 cached_logo_files = set()
             cached_logo_count = len(cached_logo_files)
 
-        magma = self.magma_resolver if self.magma_resolver is not None else self.get_magma_resolver()
-        magma_channels = magma.get_channels()
-        magma_ver = getattr(magma, "_channels_version", None)
-        magma_len = len(magma_channels)
-        magma_headers = magma.get_stream_headers()
+        from .utils import get_addon_setting
+
+        magma_on = get_addon_setting("magma_enabled", "true").strip().lower() not in ("false", "0", "no")
+        if magma_on:
+            magma = self.magma_resolver if self.magma_resolver is not None else self.get_magma_resolver()
+            if getattr(magma, "enabled", True):
+                magma_channels = magma.get_channels()
+                magma_ver = getattr(magma, "_channels_version", None)
+                magma_len = len(magma_channels)
+                magma_headers = magma.get_stream_headers()
+            else:
+                magma_channels = {}
+                magma_ver = 0
+                magma_len = 0
+                magma_headers = ""
+        else:
+            magma_channels = {}
+            magma_ver = 0
+            magma_len = 0
+            magma_headers = ""
 
         # Disney+: lectura de disco local (stale-while-revalidate), sin red en la ruta caliente.
         disney_bindings: Dict[str, Dict[str, Any]] = {}
-        disney_res = "720p"
+        disney_res = "auto"
         dv = ""
         disney = self._disney_or_none()
         if disney is not None:
             try:
                 disney_bindings = dict(disney.get_bindings(allow_stale=True) or {})
-                disney_res = str(getattr(disney, "max_resolution", "720p") or "720p")
+                disney_res = str(getattr(disney, "max_resolution", "auto") or "auto")
                 dv = f"{getattr(disney, 'bindings_version', '')}:{disney_res}"
             except Exception as exc:  # noqa: BLE001
                 log_warn(f"Disney+ omitido en M3U: {type(exc).__name__}")
@@ -1431,9 +2382,26 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 dv = ""
         dl = len(disney_bindings)
 
+        # DGO Backup (opt-in estricto): sin imports ni trabajo cuando está deshabilitado.
+        dgo_channels: Dict[str, Dict[str, Any]] = {}
+        dgo_ver = ""
+        dgo_wv = False
+        dgo_inst = self.get_dgo_resolver()
+        if dgo_inst is not None:
+            try:
+                dgo_channels = dict(dgo_inst.get_channels() or {})
+                dgo_ver = str(dgo_inst.get_state_version() or "")
+                dgo_wv = _dgo_widevine_fallback_enabled()
+            except Exception as exc:  # noqa: BLE001
+                log_warn(f"DGO omitido en M3U: {type(exc).__name__}")
+                dgo_channels = {}
+                dgo_ver = ""
+        dgo_len = len(dgo_channels)
+
         cache_key = (
             f"{base_url}|ll={int(local_logos_only)}|lc={cached_logo_count}"
             f"|mv={magma_ver}|ml={magma_len}|dv={dv}|dl={dl}"
+            f"|dgov={dgo_ver}|dgol={dgo_len}|dgowv={int(dgo_wv)}"
         )
         body: Optional[bytes] = None
         etag = ""
@@ -1461,6 +2429,10 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                     _m3u_cache.move_to_end(cache_key)
                     body = c_body
                     etag = c_etag
+                    snapshot_path = _get_cached_profile_dir() / "playlist.m3u"
+                    if not snapshot_path.exists():
+                        _repair_playlist_snapshot_async(body, int(self.server.server_port),
+                                                        mappings_len + magma_len + dl + dgo_len)
 
         if body is None:
             build_kwargs: Dict[str, Any] = {}
@@ -1473,7 +2445,26 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
             if disney_bindings:
                 build_kwargs["disney_bindings"] = disney_bindings
                 build_kwargs["disney_max_resolution"] = disney_res
+            if dgo_channels:
+                build_kwargs["dgo_channels"] = dgo_channels
+                build_kwargs["dgo_widevine_fallback"] = dgo_wv
+                mk_ck = getattr(dgo_inst, "make_clearkey_checker", None)
+                build_kwargs["dgo_clearkey_check"] = (
+                    mk_ck() if callable(mk_ck) else getattr(dgo_inst, "has_clearkey_for_slug", None)
+                )
             body, etag = self._build_m3u_payload(base_url, mappings, vault, epg_ids, **build_kwargs)
+            try:
+                saved = save_playlist_snapshot(
+                    str(_get_cached_profile_dir()),
+                    body,
+                    int(self.server.server_port),
+                    channel_count=mappings_len + magma_len + dl + dgo_len,
+                    fsync=False,
+                )
+                if not saved:
+                    logger.warning("No se pudo guardar el snapshot de playlist")
+            except (OSError, TypeError, ValueError) as exc:
+                logger.warning("Error guardando snapshot de playlist: %s", exc)
             with _m3u_cache_lock:
                 _m3u_cache[cache_key] = (
                     body,
@@ -1489,22 +2480,26 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 while len(_m3u_cache) > _M3U_CACHE_MAX_ENTRIES:
                     _m3u_cache.popitem(last=False)
 
-        m3u_cache_control = "no-cache" if disney_bindings else "public, max-age=3600"
+        m3u_cache_control = "no-cache" if (disney_bindings or dgo_channels) else "public, max-age=3600"
 
         if _is_not_modified(getattr(self, "headers", None), etag):
+            self.close_connection = True
             self.send_response(304)
             self.send_header("ETag", etag)
             self.send_header("Cache-Control", m3u_cache_control)
             self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Connection", "close")
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
 
+        self.close_connection = True
         self.send_response(200)
         self.send_header("Content-Type", "application/vnd.apple.mpegurl; charset=utf-8")
         self.send_header("ETag", etag)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Cache-Control", m3u_cache_control)
+        self.send_header("Connection", "close")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         if not is_head:
@@ -1519,6 +2514,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
     ) -> None:
         """Envía cabeceras HTTP para respuestas EPG."""
         ct = "application/gzip" if compressed else "application/xml; charset=utf-8"
+        self.close_connection = True
         self.send_response(200)
         self.send_header("Content-Type", ct)
         if etag:
@@ -1526,11 +2522,9 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         self.send_header("Last-Modified", email.utils.formatdate(mtime, usegmt=True))
         self.send_header("Cache-Control", "public, max-age=3600")
         self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Connection", "close")
         if content_length is not None:
             self.send_header("Content-Length", str(content_length))
-        else:
-            self.send_header("Connection", "close")
-            self.close_connection = True
         self.end_headers()
 
     def _disney_epg_fragment(self) -> Tuple[Optional[bytes], str]:
@@ -1599,7 +2593,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
             return False
 
         self._send_epg_headers(compressed, etag, mtime, None)
-        comp = zlib.compressobj(6, zlib.DEFLATED, 16 + zlib.MAX_WBITS) if compressed else None
+        comp = zlib.compressobj(6, zlib.DEFLATED, 16 + zlib.MAX_WBITS, 5) if compressed else None
         try:
             pending = first
             while True:
@@ -1627,9 +2621,23 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         """Sirve el EPG en streaming de chunks de 64 KB sin doble buffer en RAM."""
         compressed = path.endswith(".gz")
         provider = get_epg_provider()
-        ext_path, data, etag, mtime, source_is_gz = provider.get_epg_stream(
-            compressed=compressed
-        )
+        try:
+            ext_path, data, etag, mtime, source_is_gz = provider.get_epg_stream(
+                compressed=compressed,
+                stop_event=getattr(self.server, "stop_event", None),
+                background_sanitize=True,
+            )
+        except TypeError:
+            try:
+                ext_path, data, etag, mtime, source_is_gz = provider.get_epg_stream(
+                    compressed=compressed,
+                    stop_event=getattr(self.server, "stop_event", None),
+                )
+            except TypeError:
+                # Compatibilidad con providers/mocks de terceros anteriores a stop_event.
+                ext_path, data, etag, mtime, source_is_gz = provider.get_epg_stream(
+                    compressed=compressed
+                )
 
         # Disney+: sólo si hay fragmentos; si no, el fast-path queda idéntico a v1.5.9.
         disney_fragment, disney_tag = self._disney_epg_fragment()
@@ -1637,14 +2645,26 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
             etag = _suffix_etag(etag, disney_tag)
 
         if _is_not_modified(getattr(self, "headers", None), etag, mtime=mtime):
+            self.close_connection = True
             self.send_response(304)
             self.send_header("ETag", etag)
             self.send_header("Last-Modified", email.utils.formatdate(mtime, usegmt=True))
             self.send_header("Cache-Control", "public, max-age=3600")
             self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Connection", "close")
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
+
+        # Fast-path gzip sólo para payload sintético pequeño en RAM (ext_path is None);
+        # cuando existe archivo en disco se streamea en chunks de 64 KB sin cargar 6.8 MB a RAM.
+        if compressed and disney_fragment is None and ext_path is None:
+            cached_gzip = self._cached_epg_gzip(ext_path, data, etag, mtime, source_is_gz)
+            if cached_gzip is not None:
+                self._send_epg_headers(True, etag, mtime, len(cached_gzip))
+                if not is_head:
+                    self._write_body(cached_gzip)
+                return
 
         if disney_fragment is not None:
             if self._serve_epg_spliced(
@@ -1693,7 +2713,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                     return
                 with open(ext_path, "rb") as raw_fh:
                     self._send_epg_headers(compressed, etag, mtime, None)
-                    comp = zlib.compressobj(6, zlib.DEFLATED, 16 + zlib.MAX_WBITS)
+                    comp = zlib.compressobj(6, zlib.DEFLATED, 16 + zlib.MAX_WBITS, 5)
                     while True:
                         chunk = raw_fh.read(EPG_STREAM_CHUNK_SIZE)
                         if not chunk:
@@ -1726,7 +2746,7 @@ def close_http_pools() -> None:
             logo_pool.close()
         except Exception:
             pass
-    for attr in ("resolver", "magma_resolver"):
+    for attr in ("resolver", "magma_resolver", "dgo_resolver"):
         inst = getattr(FlowProxyHandler, attr, None)
         pool = getattr(inst, "_http_pool", None) if inst is not None else None
         if pool is not None:
@@ -1734,6 +2754,7 @@ def close_http_pools() -> None:
                 pool.close()
             except Exception:
                 pass
+    _clear_epg_gzip_cache()
 
 
 class ThreadedHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
@@ -1745,21 +2766,87 @@ class ThreadedHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     request_queue_size = 32
     max_workers = 8
 
-    def __init__(self, server_address, RequestHandlerClass, bind_and_activate: bool = True):
+    def __init__(
+        self,
+        server_address,
+        RequestHandlerClass,
+        bind_and_activate: bool = True,
+        max_workers: Optional[int] = None,
+    ):
         self._closing = False
+        self.stop_event = threading.Event()
         self._active_lock = threading.Lock()
         self._active_sockets: set = set()
-        self._executor = concurrent.futures.ThreadPoolExecutor(
-            max_workers=self.max_workers,
-            thread_name_prefix="flowproxy-http",
-        )
+        if max_workers is not None:
+            self.max_workers = max(1, int(max_workers))
+        elif type(self).max_workers != ThreadedHTTPServer.max_workers:
+            self.max_workers = max(1, int(type(self).max_workers))
+        else:
+            try:
+                from .device_profile import get_device_profile
+                self.max_workers = max(1, int(get_device_profile().http_server_workers))
+            except (ImportError, TypeError, ValueError, AttributeError):
+                self.max_workers = type(self).max_workers
+        self._worker_slots = threading.BoundedSemaphore(self.max_workers)
         super().__init__(server_address, RequestHandlerClass, bind_and_activate=bind_and_activate)
 
-    def process_request(self, request, client_address) -> None:
+    @staticmethod
+    def _close_request_socket(request) -> None:
         try:
-            self._executor.submit(self.process_request_thread, request, client_address)
-        except RuntimeError:
-            self.shutdown_request(request)
+            request.close()
+        except OSError:
+            pass
+
+    @staticmethod
+    def _send_busy_response(request) -> None:
+        """Responde 503 sin bloquear el hilo accept()."""
+        body = (
+            b"HTTP/1.1 503 Service Unavailable\r\n"
+            b"Content-Type: text/plain; charset=utf-8\r\n"
+            b"Content-Length: 0\r\n"
+            b"Retry-After: 1\r\n"
+            b"Connection: close\r\n"
+            b"\r\n"
+        )
+        try:
+            settimeout = getattr(request, "settimeout", None)
+            if callable(settimeout):
+                settimeout(0.2)
+            request.sendall(body)
+        except (OSError, AttributeError):
+            pass
+
+    def process_request(self, request, client_address) -> None:
+        """Atiende la conexión con espera breve (0.15 s) y 503 no bloqueante si sigue lleno.
+
+        Si el pool está saturado tras el timeout se devuelve un 503 mínimo con
+        ``Retry-After`` y se cierra el socket inmediatamente. Cualquier fallo al
+        arrancar el hilo libera el slot y cierra el socket (cero fugas de semáforo).
+        """
+        if self._closing or self.stop_event.is_set():
+            self._close_request_socket(request)
+            return
+        if not self._worker_slots.acquire(timeout=0.15):
+            self._send_busy_response(request)
+            self._close_request_socket(request)
+            return
+        thread = threading.Thread(
+            target=self._process_request_thread_limited,
+            args=(request, client_address),
+            name="flowproxy-http-worker",
+            daemon=True,
+        )
+        try:
+            thread.start()
+        except Exception:
+            self._worker_slots.release()
+            self._close_request_socket(request)
+
+    def _process_request_thread_limited(self, request, client_address) -> None:
+        try:
+            self.process_request_thread(request, client_address)
+        finally:
+            self._worker_slots.release()
 
     def process_request_thread(self, request, client_address) -> None:
         with self._active_lock:
@@ -1776,9 +2863,8 @@ class ThreadedHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
             return
         super().handle_error(request, client_address)
 
-    def server_close(self) -> None:
-        self._closing = True
-        super().server_close()
+    def close_active_sockets(self) -> None:
+        """Interrumpe y cierra todos los sockets de clientes activos."""
         with self._active_lock:
             sockets = list(self._active_sockets)
             self._active_sockets.clear()
@@ -1791,12 +2877,18 @@ class ThreadedHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
                 sock.close()
             except OSError:
                 pass
-        executor = getattr(self, "_executor", None)
-        if executor is not None:
-            try:
-                executor.shutdown(wait=False, cancel_futures=True)
-            except TypeError:
-                executor.shutdown(wait=False)
+
+    def server_close(self) -> None:
+        self._closing = True
+        self.stop_event.set()
+        self.close_active_sockets()
+        super().server_close()
+    def shutdown(self) -> None:
+        self.stop_event.set()
+        super().shutdown()
+
+    def serve_forever(self, poll_interval: float = 0.05) -> None:
+        super().serve_forever(poll_interval=poll_interval)
 
 
 def create_flow_server(preferred_port: int = 18080) -> Tuple[ThreadedHTTPServer, int]:

@@ -27,7 +27,7 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Optional, Tuple, Union
 
-from ..utils import HttpKeepAlivePool, get_addon_profile_dir
+from ..utils import HttpKeepAlivePool, create_verified_ssl_context, get_addon_profile_dir
 from ..fs_utils import atomic_write_bytes
 
 logger = logging.getLogger("flowproxy_disney_session")
@@ -55,7 +55,7 @@ _UPSTREAM_ACQUIRE_TIMEOUT = 15.0
 def new_disney_http_pool() -> HttpKeepAlivePool:
     """Pool keep-alive Disney (TLS verificado, límites estrictos)."""
     return HttpKeepAlivePool(
-        ssl_context=ssl.create_default_context(),
+        ssl_context=create_verified_ssl_context(),
         max_hosts=2,
         max_per_host=2,
         idle_ttl=25.0,
@@ -325,7 +325,9 @@ class DisneySessionManager:
         self.session_source = str(session_source or "").strip()
         self._target_dir = Path(target_dir) if target_dir else None
         self._pool = pool
+        self._owns_pool = pool is None
         self._pool_lock = threading.Lock()
+        self._remote_fetch_lock = threading.Lock()
         self._clock = clock
 
         self._session: Optional[Dict[str, Any]] = None
@@ -348,14 +350,26 @@ class DisneySessionManager:
             return Path(env)
         return (self._target_dir or get_addon_profile_dir()) / SESSION_FILENAME
 
-    def _snapshot_source_path(self) -> Path:
+    def _snapshot_local_path(self) -> Path:
+        """Ruta local de lectura de snapshot sin realizar I/O de red (segura bajo _cond)."""
         source = self.session_source
         if source.lower().startswith("https://"):
-            cached = (self._target_dir or get_addon_profile_dir()) / "disney_session_snapshot.json"
+            return (self._target_dir or get_addon_profile_dir()) / "disney_session_snapshot.json"
+        return Path(source) if source else self.session_path
+
+    def _maybe_fetch_remote_snapshot(self) -> None:
+        """Descarga snapshot HTTPS fuera de ``self._cond`` para no bloquear lectores concurrentes."""
+        if self.role != SESSION_ROLE_SNAPSHOT_READER:
+            return
+        source = self.session_source
+        if not source.lower().startswith("https://"):
+            return
+        cached = (self._target_dir or get_addon_profile_dir()) / "disney_session_snapshot.json"
+        with self._remote_fetch_lock:
             now_mono = time.monotonic()
             last_fetch = float(getattr(self, "_last_remote_snapshot_fetch", 0.0))
             if cached.is_file() and (now_mono - last_fetch) < 60.0:
-                return cached
+                return
             self._last_remote_snapshot_fetch = now_mono
             try:
                 request = urllib.request.Request(source, headers={"User-Agent": "FlowProxy/2.0"})
@@ -374,8 +388,10 @@ class DisneySessionManager:
                     atomic_write_bytes(cached, raw, mode=0o600, fsync=True)
             except Exception as exc:
                 logger.warning("Disney snapshot no disponible (%s)", type(exc).__name__)
-            return cached
-        return Path(source) if source else self.session_path
+
+    def _snapshot_source_path(self) -> Path:
+        self._maybe_fetch_remote_snapshot()
+        return self._snapshot_local_path()
 
     def now(self) -> float:
         """Hora 'servidor' estimada: reloj local + offset aprendido del header Date."""
@@ -402,12 +418,14 @@ class DisneySessionManager:
             return self._session_epoch
 
     def get_state(self) -> AuthState:
-        """Estado actual tras recargar de disco si cambió (sin red)."""
+        """Estado actual tras recargar de disco si cambió."""
+        self._maybe_fetch_remote_snapshot()
         with self._cond:
             self._reload_if_changed_locked()
             return self.state
 
     def get_profile_id(self) -> Optional[str]:
+        self._maybe_fetch_remote_snapshot()
         with self._cond:
             self._reload_if_changed_locked()
             return _nonempty_str((self._session or {}).get("profile_id"))
@@ -416,13 +434,14 @@ class DisneySessionManager:
         """Campo no secreto de la sesión (p. ej. profile_id, contract_name)."""
         if name in ("access_token", "refresh_token"):
             return None
+        self._maybe_fetch_remote_snapshot()
         with self._cond:
             self._reload_if_changed_locked()
             return (self._session or {}).get(name)
 
     # -- carga de disco -------------------------------------------------
     def _reload_if_changed_locked(self) -> None:
-        path = self._snapshot_source_path() if self.role == SESSION_ROLE_SNAPSHOT_READER else self.session_path
+        path = self._snapshot_local_path() if self.role == SESSION_ROLE_SNAPSHOT_READER else self.session_path
         try:
             st = path.stat()
         except OSError:
@@ -504,6 +523,7 @@ class DisneySessionManager:
         timeout_seconds: float = 15.0,
     ) -> Optional[AccessTokenSnapshot]:
         """Snapshot vigente; rota el token bajo demanda. ``None`` si no es posible (fail-closed)."""
+        self._maybe_fetch_remote_snapshot()
         with self._cond:
             self._reload_if_changed_locked()
             if self.state in (AuthState.UNCONFIGURED, AuthState.REAUTH_REQUIRED):
@@ -540,6 +560,7 @@ class DisneySessionManager:
 
     def force_refresh(self, timeout_seconds: float = 15.0) -> Optional[AccessTokenSnapshot]:
         """Reintento tras 401 upstream: rota sólo si nadie avanzó la generación."""
+        self._maybe_fetch_remote_snapshot()
         with self._cond:
             self._reload_if_changed_locked()
             failed = self._snapshot.token_generation if self._snapshot else None
@@ -555,6 +576,7 @@ class DisneySessionManager:
         timeout_seconds: float = 15.0,
     ) -> AccessTokenSnapshot:
         if self.role == SESSION_ROLE_SNAPSHOT_READER:
+            self._maybe_fetch_remote_snapshot()
             with self._cond:
                 self._reload_if_changed_locked()
                 snap = self._snapshot
@@ -832,7 +854,7 @@ class DisneySessionManager:
 
     def close(self) -> None:
         with self._pool_lock:
-            pool, self._pool = self._pool, None
+            pool, self._pool = (self._pool, None) if self._owns_pool else (None, self._pool)
         if pool is not None:
             try:
                 pool.close()

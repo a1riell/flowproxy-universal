@@ -299,3 +299,56 @@ msgstr ""
 msgctxt "#32135"
 msgid "Flow IPTV Universal"
 msgstr ""
+
+msgctxt "#32136"
+msgid "Flow credentials decode key (optional)"
+msgstr ""
+
+msgctxt "#32137"
+msgid "Disney+ snapshot decode key (optional)"
+msgstr ""
+
+msgctxt "#32138"
+msgid "DGO Backup (opt-in)"
+msgstr ""
+
+msgctxt "#32139"
+msgid "Enable [20] DGO BACKUP category"
+msgstr ""
+
+msgctxt "#32140"
+msgid "DGO public session snapshot path or HTTPS URL (dgo_session.json)"
+msgstr ""
+
+msgctxt "#32141"
+msgid "DGO session snapshot decode key (optional)"
+msgstr ""
+
+msgctxt "#32142"
+msgid "DGO ClearKey vault path or HTTPS URL (dgo_keys_vault.json)"
+msgstr ""
+
+msgctxt "#32143"
+msgid "DGO ClearKey vault decode key (optional)"
+msgstr ""
+
+msgctxt "#32144"
+msgid "Enable Widevine fallback for DGO channels without ClearKey"
+msgstr ""
+
+msgctxt "#32145"
+msgid "DGO snapshot sync interval (min)"
+msgstr ""
+
+msgctxt "#32146"
+msgid "DGO Backup"
+msgstr ""
+
+msgctxt "#32147"
+msgid "DGO: active=%s | role=%s | channels=%s"
+msgstr ""
+
+msgctxt "#32148"
+msgid "DGO disabled (opt-in in Settings)"
+msgstr ""
+

@@ -1,0 +1,926 @@
+{
+  "a-e": {
+    "channel_id": "CH0100000000064",
+    "drm_id": "Live_1003",
+    "enabled": true,
+    "flow_slug": "a-e",
+    "manifest_type": "dash",
+    "name": "A&E",
+    "tvg_id": "AandE HD.uy"
+  },
+  "a-la-cocina-tv": {
+    "channel_id": "CH0100000000067",
+    "drm_id": "Live_1006",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "A la Cocina TV",
+    "tvg_id": "ALaCocinaTV.ar"
+  },
+  "adn-noticias": {
+    "channel_id": "CH0100000001132",
+    "drm": false,
+    "drm_id": "Live_FAST19",
+    "enabled": true,
+    "manifest_type": "hls",
+    "name": "ADN Noticias"
+  },
+  "america-24": {
+    "channel_id": "CH0100000000070",
+    "drm_id": "Live_1009",
+    "enabled": true,
+    "flow_slug": "a24",
+    "manifest_type": "dash",
+    "name": "AMERICA 24",
+    "tvg_id": "America 24.uy"
+  },
+  "america-tv": {
+    "channel_id": "CH0100000000071",
+    "drm_id": "Live_1010",
+    "enabled": true,
+    "flow_slug": "america-tv",
+    "manifest_type": "dash",
+    "name": "America TV",
+    "tvg_id": "AmericaTV.ar"
+  },
+  "animal-planet": {
+    "channel_id": "CH0100000000074",
+    "drm_id": "Live_1013",
+    "enabled": true,
+    "flow_slug": "animal-planet",
+    "manifest_type": "dash",
+    "name": "Animal Planet",
+    "tvg_id": "Animal Planet HD.uy"
+  },
+  "argentina-12": {
+    "channel_id": "CH0100000000330",
+    "drm_id": "Live_1274",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "Argentina/12",
+    "tvg_id": "Canal 12.ar"
+  },
+  "axn": {
+    "channel_id": "CH0100000000080",
+    "drm_id": "Live_1019",
+    "enabled": true,
+    "flow_slug": "axn",
+    "manifest_type": "dash",
+    "name": "AXN",
+    "tvg_id": "AXN HD.uy"
+  },
+  "azteca-cinema": {
+    "channel_id": "CH0100000000081",
+    "drm_id": "Live_1020",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "Azteca Cinema",
+    "tvg_id": "AztecaCinema.ar"
+  },
+  "azteca-clic": {
+    "channel_id": "CH0100000000082",
+    "drm_id": "Live_1021",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "Azteca Clic",
+    "tvg_id": "AztecaClic.ar"
+  },
+  "azteca-coraz-n": {
+    "channel_id": "CH0100000000083",
+    "drm_id": "Live_1022",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "Azteca Corazón",
+    "tvg_id": "AztecaCorazon.ar"
+  },
+  "azteca-internacional": {
+    "channel_id": "CH0100000000084",
+    "drm_id": "Live_1023",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "Azteca Internacional",
+    "tvg_id": "AztecaInternacional.ar"
+  },
+  "c5n-canal-5-noticias": {
+    "channel_id": "CH0100000000089",
+    "drm_id": "Live_1028",
+    "enabled": true,
+    "flow_slug": "c5n",
+    "manifest_type": "dash",
+    "name": "C5N Canal 5 Noticias",
+    "tvg_id": "C5N.uy"
+  },
+  "canal-26": {
+    "channel_id": "CH0100000000092",
+    "drm_id": "Live_1031",
+    "enabled": true,
+    "flow_slug": "canal-26",
+    "manifest_type": "dash",
+    "name": "Canal 26",
+    "tvg_id": "Canal 26.uy"
+  },
+  "caracol-mix": {
+    "channel_id": "CH0100000001063",
+    "drm": false,
+    "drm_id": "Live_FAST9",
+    "enabled": true,
+    "manifest_type": "hls",
+    "name": "Caracol MIX",
+    "tvg_id": "CaracolMix.ar"
+  },
+  "cartoon-network": {
+    "channel_id": "CH0100000000098",
+    "drm_id": "Live_1037",
+    "enabled": true,
+    "flow_slug": "cartoon-network",
+    "manifest_type": "dash",
+    "name": "Cartoon Network",
+    "tvg_id": "Cartoon Network.uy"
+  },
+  "cgtn": {
+    "channel_id": "CH0100000000407",
+    "drm_id": "Live_1304",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "CGTN",
+    "tvg_id": "CGTN.ar"
+  },
+  "cinecanal-colombia": {
+    "channel_id": "CH0100000000104",
+    "drm_id": "Live_1043",
+    "enabled": true,
+    "flow_slug": "cinecanal",
+    "manifest_type": "dash",
+    "name": "Cinecanal Colombia",
+    "tvg_id": "Cinecanal HD.uy"
+  },
+  "cinemax": {
+    "channel_id": "CH0100000000107",
+    "drm_id": "Live_1046",
+    "enabled": true,
+    "flow_slug": "cinemax",
+    "manifest_type": "dash",
+    "name": "Cinemax",
+    "tvg_id": "Cinemax HD.uy"
+  },
+  "cnn-en-espa-ol": {
+    "channel_id": "CH0100000000111",
+    "drm_id": "Live_1050",
+    "enabled": true,
+    "flow_slug": "cnn-en-espanol",
+    "manifest_type": "dash",
+    "name": "CNN en Español",
+    "tvg_id": "cnn-en-espanol.local"
+  },
+  "conecta": {
+    "channel_id": "CH0100000001131",
+    "drm": false,
+    "drm_id": "Live_FAST20",
+    "enabled": true,
+    "manifest_type": "hls",
+    "name": "Conecta"
+  },
+  "cronica-tv": {
+    "channel_id": "CH0100000000116",
+    "drm_id": "Live_1055",
+    "enabled": true,
+    "flow_slug": "cronica-tv",
+    "manifest_type": "dash",
+    "name": "Cronica TV",
+    "tvg_id": "cronica-tv.local"
+  },
+  "daystar": {
+    "channel_id": "CH0100000000410",
+    "drm_id": "Live_1306",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "Daystar",
+    "tvg_id": "Daystar.ar"
+  },
+  "defiance-channel": {
+    "channel_id": "CH0100000000412",
+    "drm": false,
+    "drm_id": "Live_5000",
+    "enabled": true,
+    "manifest_type": "hls",
+    "name": "Defiance Channel",
+    "tvg_id": "DefianceChannel.ar"
+  },
+  "deportv": {
+    "channel_id": "CH0100000000010",
+    "drm_id": "Live_1056",
+    "enabled": true,
+    "flow_slug": "deportv",
+    "manifest_type": "dash",
+    "name": "DeporTV",
+    "tvg_id": "deportv.local"
+  },
+  "discovery-channel": {
+    "channel_id": "CH0100000000020",
+    "drm_id": "Live_1073",
+    "enabled": true,
+    "flow_slug": "discovery-channel",
+    "manifest_type": "dash",
+    "name": "Discovery Channel",
+    "tvg_id": "Discovery HD.uy"
+  },
+  "discovery-home-health": {
+    "channel_id": "CH0100000000015",
+    "drm_id": "Live_1075",
+    "enabled": true,
+    "flow_slug": "discovery-home-health",
+    "manifest_type": "dash",
+    "name": "Discovery Home & Health",
+    "tvg_id": "Home and Health HD.uy"
+  },
+  "discovery-kids": {
+    "channel_id": "CH0100000000142",
+    "drm_id": "Live_1079",
+    "enabled": true,
+    "flow_slug": "discovery-kids",
+    "manifest_type": "dash",
+    "name": "Discovery Kids",
+    "tvg_id": "Discovery Kids HD.uy"
+  },
+  "disney-channel": {
+    "channel_id": "CH0100000000141",
+    "drm_id": "Live_1084",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "Disney Channel",
+    "tvg_id": "DisneyChannel.ar"
+  },
+  "disney-jr-sur": {
+    "channel_id": "CH0100000000146",
+    "drm_id": "Live_1087",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "Disney Jr (Sur)",
+    "tvg_id": "DisneyJunior.ar"
+  },
+  "dnews": {
+    "channel_id": "CH0100000000315",
+    "drm_id": "Live_1264",
+    "enabled": true,
+    "flow_slug": "dnews",
+    "manifest_type": "dash",
+    "name": "DNEWS",
+    "tvg_id": "700#DNews"
+  },
+  "dshow": {
+    "channel_id": "CH0100000000331",
+    "drm_id": "Live_1276",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "DShow",
+    "tvg_id": "DShow.ar"
+  },
+  "dsports": {
+    "channel_id": "CH0100000000021",
+    "drm_id": "Live_1057",
+    "enabled": true,
+    "flow_slug": "dsports",
+    "manifest_type": "dash",
+    "name": "DSPORTS ARG",
+    "tvg_id": "DSports.ar"
+  },
+  "dsports-eventos-3": {
+    "channel_id": "CH0100000000131",
+    "drm_id": "Live_1066",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "DSPORTS EVENTOS 3"
+  },
+  "dsports-eventos-5": {
+    "channel_id": "CH0100000000133",
+    "drm_id": "Live_1068",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "DSPORTS EVENTOS 5"
+  },
+  "dsports-plus": {
+    "channel_id": "CH0100000000139",
+    "drm_id": "Live_1071",
+    "enabled": true,
+    "logo_slug": "dsports",
+    "manifest_type": "dash",
+    "name": "DSPORTS +",
+    "tvg_id": "DSports_Plus_UY.ar"
+  },
+  "dsports-radio": {
+    "channel_id": "CH0100000000313",
+    "drm_id": "Live_1262",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "DSPORTS RADIO",
+    "tvg_id": "DSportsRadio.ar"
+  },
+  "dsports2": {
+    "channel_id": "CH0100000000128",
+    "drm_id": "Live_1063",
+    "enabled": true,
+    "flow_slug": "dsports-2",
+    "manifest_type": "dash",
+    "name": "DSPORTS 2",
+    "tvg_id": "DSports2.ar"
+  },
+  "e-entertainment": {
+    "channel_id": "CH0100000000149",
+    "drm_id": "Live_1090",
+    "enabled": true,
+    "flow_slug": "e-entertainment-television",
+    "manifest_type": "dash",
+    "name": "E! Entertainment",
+    "tvg_id": "E!.uy"
+  },
+  "earth-day-365-en-espanol": {
+    "channel_id": "CH0100000001106",
+    "drm": false,
+    "drm_id": "Live_FAST16",
+    "enabled": true,
+    "manifest_type": "hls",
+    "name": "Earth Day 365 en Español"
+  },
+  "el-gourmet": {
+    "channel_id": "CH0100000000151",
+    "drm_id": "Live_1093",
+    "enabled": true,
+    "flow_slug": "el-gourmet",
+    "manifest_type": "dash",
+    "name": "El Gourmet",
+    "tvg_id": "El Gourmet HD.uy"
+  },
+  "el-nueve": {
+    "channel_id": "CH0100000000093",
+    "drm_id": "Live_1032",
+    "enabled": true,
+    "flow_slug": "el-nueve",
+    "manifest_type": "dash",
+    "name": "El Nueve",
+    "tvg_id": "Canal 9.uy"
+  },
+  "el-trece": {
+    "channel_id": "CH0100000000152",
+    "drm_id": "Live_1095",
+    "enabled": true,
+    "flow_slug": "el-trece",
+    "manifest_type": "dash",
+    "name": "El Trece",
+    "tvg_id": "Canal 13.ar"
+  },
+  "encuentro": {
+    "channel_id": "CH0100000000155",
+    "drm_id": "Live_1096",
+    "enabled": true,
+    "flow_slug": "encuentro",
+    "manifest_type": "dash",
+    "name": "Encuentro",
+    "tvg_id": "Encuentro.uy"
+  },
+  "eplus": {
+    "channel_id": "CH0100000000396",
+    "drm_id": "Live_1298",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "Eplus",
+    "tvg_id": "EPlus.ar"
+  },
+  "espn": {
+    "channel_id": "CH0100000000162",
+    "drm_id": "Live_1104",
+    "enabled": true,
+    "flow_slug": "espn",
+    "manifest_type": "dash",
+    "name": "ESPN Argentina",
+    "tvg_id": "espn.local"
+  },
+  "espn-premium": {
+    "channel_id": "CH0100000000182",
+    "drm_id": "Live_1125",
+    "enabled": true,
+    "flow_slug": "espn-premium",
+    "manifest_type": "dash",
+    "name": "ESPN Premium ARG",
+    "tvg_id": "FOX Sports Premium.ar"
+  },
+  "espn2": {
+    "channel_id": "CH0100000000016",
+    "drm_id": "Live_1099",
+    "enabled": true,
+    "flow_slug": "espn-2",
+    "manifest_type": "dash",
+    "name": "ESPN 2 Argentina",
+    "tvg_id": "espn-2.local"
+  },
+  "espn3": {
+    "channel_id": "CH0100000000163",
+    "drm_id": "Live_1103",
+    "enabled": true,
+    "flow_slug": "espn-3",
+    "manifest_type": "dash",
+    "name": "ESPN 3 Sur",
+    "tvg_id": "ESPN3.ar"
+  },
+  "fox-news-channel": {
+    "channel_id": "CH0100000000172",
+    "drm_id": "Live_1114",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "Fox News Channel",
+    "tvg_id": "FoxNews.ar"
+  },
+  "fox-sports": {
+    "channel_id": "CH0100000000177",
+    "drm_id": "Live_1118",
+    "enabled": true,
+    "flow_slug": "fox-sports",
+    "manifest_type": "dash",
+    "name": "Fox Sports Argentina",
+    "tvg_id": "FOX Sports HD.ar"
+  },
+  "fox-sports2": {
+    "channel_id": "CH0100000000335",
+    "drm_id": "Live_1281",
+    "enabled": true,
+    "flow_slug": "fox-sports-2",
+    "manifest_type": "dash",
+    "name": "Fox Sports 2 Argentina",
+    "tvg_id": "FOX Sports 2.ar"
+  },
+  "fox-sports3": {
+    "channel_id": "CH0100000000336",
+    "drm_id": "Live_1280",
+    "enabled": true,
+    "flow_slug": "fox-sports-3",
+    "manifest_type": "dash",
+    "name": "Fox Sports 3 Argentina",
+    "tvg_id": "FOX Sports 3.ar"
+  },
+  "france-24": {
+    "channel_id": "CH0100000000420",
+    "drm_id": "Live_1308",
+    "enabled": true,
+    "flow_slug": "france-24",
+    "manifest_type": "dash",
+    "name": "France 24",
+    "tvg_id": "france-24.local"
+  },
+  "free-tv-acci-n": {
+    "channel_id": "CH0100000000392",
+    "drm": false,
+    "drm_id": "Live_FAST2",
+    "enabled": true,
+    "manifest_type": "hls",
+    "name": "Free TV Acción",
+    "tvg_id": "FreeTVAccion.ar"
+  },
+  "free-tv-drama": {
+    "channel_id": "CH0100000000388",
+    "drm": false,
+    "drm_id": "Live_FAST1",
+    "enabled": true,
+    "manifest_type": "hls",
+    "name": "Free TV Drama",
+    "tvg_id": "FreeTVDrama.ar"
+  },
+  "free-tv-estelar": {
+    "channel_id": "CH0100000000394",
+    "drm": false,
+    "drm_id": "Live_FAST6",
+    "enabled": true,
+    "manifest_type": "hls",
+    "name": "Free TV Estelar",
+    "tvg_id": "FreeTVEstelar.ar"
+  },
+  "free-tv-live": {
+    "channel_id": "CH0100000001019",
+    "drm": false,
+    "drm_id": "Live_FAST8",
+    "enabled": true,
+    "manifest_type": "hls",
+    "name": "Free TV Live",
+    "tvg_id": "FreeTVLive.ar"
+  },
+  "free-tv-sureno": {
+    "channel_id": "CH0100000001128",
+    "drm": false,
+    "drm_id": "Live_FAST18",
+    "enabled": true,
+    "manifest_type": "hls",
+    "name": "Free TV Sureño"
+  },
+  "free-tv-terror": {
+    "channel_id": "CH0100000000391",
+    "drm": false,
+    "drm_id": "Live_FAST3",
+    "enabled": true,
+    "manifest_type": "hls",
+    "name": "Free TV Terror",
+    "tvg_id": "FreeTVTerror.ar"
+  },
+  "fx-colombia": {
+    "channel_id": "CH0100000000186",
+    "drm_id": "Live_1129",
+    "enabled": true,
+    "flow_slug": "fx",
+    "manifest_type": "dash",
+    "name": "FX Colombia",
+    "tvg_id": "FX HD.uy"
+  },
+  "goal-tv": {
+    "channel_id": "CH0100000001102",
+    "drm": false,
+    "drm_id": "Live_FAST13",
+    "enabled": true,
+    "manifest_type": "hls",
+    "name": "Goal TV"
+  },
+  "hbo": {
+    "channel_id": "CH0100000000017",
+    "drm_id": "Live_1140",
+    "enabled": true,
+    "flow_slug": "hbo",
+    "manifest_type": "dash",
+    "name": "HBO",
+    "tvg_id": "HBO HD.uy"
+  },
+  "hbo-2": {
+    "channel_id": "CH0100000000196",
+    "drm_id": "Live_1137",
+    "enabled": true,
+    "flow_slug": "hbo-2",
+    "manifest_type": "dash",
+    "name": "HBO 2",
+    "tvg_id": "HBO 2 HD.uy"
+  },
+  "hbo-family": {
+    "channel_id": "CH0100000000195",
+    "drm_id": "Live_1139",
+    "enabled": true,
+    "flow_slug": "hbo-family",
+    "manifest_type": "dash",
+    "name": "HBO Family",
+    "tvg_id": "HBO Family.uy"
+  },
+  "hbo-plus": {
+    "channel_id": "CH0100000000197",
+    "drm_id": "Live_1141",
+    "enabled": true,
+    "flow_slug": "hbo-plus",
+    "manifest_type": "dash",
+    "name": "HBO Plus",
+    "tvg_id": "HBO Plus HD.uy"
+  },
+  "hbo-signature": {
+    "channel_id": "CH0100000000201",
+    "drm_id": "Live_1143",
+    "enabled": true,
+    "flow_slug": "hbo-signature",
+    "manifest_type": "dash",
+    "name": "HBO Signature",
+    "tvg_id": "HBO Signature HD.uy"
+  },
+  "history-channel": {
+    "channel_id": "CH0100000000202",
+    "drm_id": "Live_1148",
+    "enabled": true,
+    "flow_slug": "history",
+    "manifest_type": "dash",
+    "name": "History Channel",
+    "tvg_id": "History HD.uy"
+  },
+  "hola-tv": {
+    "channel_id": "CH0100000000018",
+    "drm_id": "Live_1149",
+    "enabled": true,
+    "flow_slug": "hola-tv",
+    "manifest_type": "dash",
+    "name": "HOLA TV",
+    "tvg_id": "Hola TV HD.uy"
+  },
+  "kzo": {
+    "channel_id": "CH0100000000344",
+    "drm_id": "Live_1286",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "KZO",
+    "tvg_id": "KZO.ar"
+  },
+  "la-nacion": {
+    "channel_id": "CH0100000000210",
+    "drm_id": "Live_1154",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "La Nacion +",
+    "tvg_id": "LN+.ar"
+  },
+  "la-tv-publica": {
+    "channel_id": "CH0100000000214",
+    "drm_id": "Live_1156",
+    "enabled": true,
+    "flow_slug": "tv-publica",
+    "manifest_type": "dash",
+    "name": "La TV Publica",
+    "tvg_id": "TV Pública.ar"
+  },
+  "latidos": {
+    "channel_id": "CH0100000001129",
+    "drm": false,
+    "drm_id": "Live_FAST21",
+    "enabled": true,
+    "manifest_type": "hls",
+    "name": "Latidos"
+  },
+  "magazine": {
+    "channel_id": "CH0100000000211",
+    "drm_id": "Live_1160",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "Magazine",
+    "tvg_id": "Ciudad Magazine.ar"
+  },
+  "mega-noticias": {
+    "channel_id": "CH0100000000398",
+    "drm_id": "Live_1300",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "Mega Noticias",
+    "tvg_id": "MegaNoticias.ar"
+  },
+  "mega-tiempo": {
+    "channel_id": "CH0100000000399",
+    "drm_id": "Live_1299",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "Mega Tiempo",
+    "tvg_id": "MegaTiempo.ar"
+  },
+  "mtv": {
+    "channel_id": "CH0100000000222",
+    "drm_id": "Live_1165",
+    "enabled": true,
+    "flow_slug": "mtv",
+    "manifest_type": "dash",
+    "name": "MTV",
+    "tvg_id": "MTV HD.uy"
+  },
+  "national-geographic": {
+    "channel_id": "CH0100000000223",
+    "drm_id": "Live_1168",
+    "enabled": true,
+    "flow_slug": "national-geographic",
+    "manifest_type": "dash",
+    "name": "National Geographic",
+    "tvg_id": "national-geographic.local"
+  },
+  "net-tv": {
+    "channel_id": "CH0100000000225",
+    "drm_id": "Live_1172",
+    "enabled": true,
+    "flow_slug": "net-tv",
+    "manifest_type": "dash",
+    "name": "Net TV",
+    "tvg_id": "Net TV.ar"
+  },
+  "newsmax": {
+    "channel_id": "CH0100000000395",
+    "drm_id": "Live_1297",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "Newsmax",
+    "tvg_id": "Newsmax.ar"
+  },
+  "nickelodeon": {
+    "channel_id": "CH0100000000229",
+    "drm_id": "Live_1175",
+    "enabled": true,
+    "flow_slug": "nickelodeon",
+    "manifest_type": "dash",
+    "name": "Nickelodeon",
+    "tvg_id": "Nickelodeon.uy"
+  },
+  "nitro": {
+    "channel_id": "CH0100000001130",
+    "drm": false,
+    "drm_id": "Live_FAST22",
+    "enabled": true,
+    "manifest_type": "hls",
+    "name": "Nitro"
+  },
+  "qello-concerts": {
+    "channel_id": "CH0100000001105",
+    "drm": false,
+    "drm_id": "Live_FAST15",
+    "enabled": true,
+    "manifest_type": "hls",
+    "name": "Qello Concerts"
+  },
+  "quiero-musica-en-mi-idioma": {
+    "channel_id": "CH0100000000238",
+    "drm_id": "Live_1183",
+    "enabled": true,
+    "flow_slug": "quiero-musica",
+    "manifest_type": "dash",
+    "name": "Quiero Musica en Mi Idioma",
+    "tvg_id": "Quiero.ar"
+  },
+  "rai": {
+    "channel_id": "CH0100000000239",
+    "drm_id": "Live_1184",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "RAI",
+    "tvg_id": "RAI.ar"
+  },
+  "rcn-mas": {
+    "channel_id": "CH0100000001025",
+    "drm_id": "Live_5001",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "RCN Mas",
+    "tvg_id": "RCNMas.ar"
+  },
+  "rcn-noticias": {
+    "channel_id": "CH0100000001026",
+    "drm_id": "Live_5002",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "RCN Noticias",
+    "tvg_id": "RCNNoticias.ar"
+  },
+  "sony": {
+    "channel_id": "CH0100000000247",
+    "drm_id": "Live_1190",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "Sony",
+    "tvg_id": "SonyChannel.ar"
+  },
+  "sony-movies": {
+    "channel_id": "CH0100000000312",
+    "drm_id": "Live_1263",
+    "enabled": true,
+    "flow_slug": "sony-movies",
+    "manifest_type": "dash",
+    "name": "Sony Movies",
+    "tvg_id": "Sony Movies.uy"
+  },
+  "space-sur": {
+    "channel_id": "CH0100000000246",
+    "drm_id": "Live_1193",
+    "enabled": true,
+    "flow_slug": "space",
+    "manifest_type": "dash",
+    "name": "Space (Sur)",
+    "tvg_id": "Space HD.uy"
+  },
+  "star-channel-south": {
+    "channel_id": "CH0100000000249",
+    "drm_id": "Live_1196",
+    "enabled": true,
+    "flow_slug": "star-channel",
+    "manifest_type": "dash",
+    "name": "Star Channel (South)",
+    "tvg_id": "STAR Channel HD.uy"
+  },
+  "studio-universal": {
+    "channel_id": "CH0100000000259",
+    "drm_id": "Live_1210",
+    "enabled": true,
+    "flow_slug": "studio-universal",
+    "manifest_type": "dash",
+    "name": "Studio Universal",
+    "tvg_id": "Studio Universal HD.uy"
+  },
+  "tastemade": {
+    "channel_id": "CH0100000001064",
+    "drm": false,
+    "drm_id": "Live_FAST10",
+    "enabled": true,
+    "manifest_type": "hls",
+    "name": "Tastemade",
+    "tvg_id": "Tastemade.ar"
+  },
+  "tastemade-viajes": {
+    "channel_id": "CH0100000001065",
+    "drm": false,
+    "drm_id": "Live_FAST11",
+    "enabled": true,
+    "manifest_type": "hls",
+    "name": "Tastemade Viajes",
+    "tvg_id": "TastemadeViajes.ar"
+  },
+  "telefe": {
+    "channel_id": "CH0100000000051",
+    "drm_id": "Live_1216",
+    "enabled": true,
+    "flow_slug": "telefe",
+    "manifest_type": "dash",
+    "name": "Telefe",
+    "tvg_id": "telefe.local"
+  },
+  "telemundo-internacional": {
+    "channel_id": "CH0100000000052",
+    "drm_id": "Live_1217",
+    "enabled": true,
+    "flow_slug": "telemundo-internacional",
+    "manifest_type": "dash",
+    "name": "Telemundo Internacional",
+    "tvg_id": "Telemundo Internacional.ar"
+  },
+  "tlc": {
+    "channel_id": "CH0100000000050",
+    "drm_id": "Live_1224",
+    "enabled": true,
+    "flow_slug": "tlc",
+    "manifest_type": "dash",
+    "name": "TLC",
+    "tvg_id": "TLC HD.uy"
+  },
+  "tnt": {
+    "channel_id": "CH0100000000046",
+    "drm_id": "Live_1227",
+    "enabled": true,
+    "flow_slug": "tnt",
+    "manifest_type": "dash",
+    "name": "TNT",
+    "tvg_id": "TNT HD.uy"
+  },
+  "tnt-series": {
+    "channel_id": "CH0100000000044",
+    "drm_id": "Live_1229",
+    "enabled": true,
+    "flow_slug": "tnt-series",
+    "manifest_type": "dash",
+    "name": "TNT Series",
+    "tvg_id": "TNT Series HD.uy"
+  },
+  "tnt-sports": {
+    "channel_id": "CH0100000000040",
+    "drm_id": "Live_1233",
+    "enabled": true,
+    "flow_slug": "tnt-sports",
+    "manifest_type": "dash",
+    "name": "TNT Sports Argentina",
+    "tvg_id": "TNT Sports.ar"
+  },
+  "todo-noticias": {
+    "channel_id": "CH0100000000048",
+    "drm_id": "Live_1225",
+    "enabled": true,
+    "flow_slug": "tn",
+    "manifest_type": "dash",
+    "name": "Todo Noticias.",
+    "tvg_id": "TN HD.uy"
+  },
+  "tyc-sports": {
+    "channel_id": "CH0100000000036",
+    "drm_id": "Live_1240",
+    "enabled": true,
+    "flow_slug": "tyc-sports",
+    "manifest_type": "dash",
+    "name": "TyC Sports",
+    "tvg_id": "TyC Sports.ar"
+  },
+  "ufc": {
+    "channel_id": "CH0100000000733",
+    "drm_id": "Live_1310",
+    "enabled": true,
+    "manifest_type": "dash",
+    "name": "UFC"
+  },
+  "universal-channel-south": {
+    "channel_id": "CH0100000000031",
+    "drm_id": "Live_1243",
+    "enabled": true,
+    "flow_slug": "universal-tv",
+    "manifest_type": "dash",
+    "name": "Universal Channel (South)",
+    "tvg_id": "Universal HD.uy"
+  },
+  "volver": {
+    "channel_id": "CH0100000000030",
+    "drm_id": "Live_1244",
+    "enabled": true,
+    "flow_slug": "volver",
+    "manifest_type": "dash",
+    "name": "Volver",
+    "tvg_id": "Volver.ar"
+  },
+  "warner-channel": {
+    "channel_id": "CH0100000000026",
+    "drm_id": "Live_1248",
+    "enabled": true,
+    "flow_slug": "warner-channel",
+    "manifest_type": "dash",
+    "name": "Warner Channel",
+    "tvg_id": "Warner HD.uy"
+  },
+  "zenlife": {
+    "channel_id": "CH0100000001104",
+    "drm": false,
+    "drm_id": "Live_FAST17",
+    "enabled": true,
+    "manifest_type": "hls",
+    "name": "ZenLIFE"
+  }
+}

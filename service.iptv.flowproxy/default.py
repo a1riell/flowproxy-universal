@@ -224,6 +224,8 @@ def _parse_m3u(text: str) -> List[Dict[str, Any]]:
                 source = "magma"
             elif "disney" in low:
                 source = "disney"
+            elif "dgo" in low:
+                source = "dgo"
             else:
                 source = "flow"
             path = urlsplit(line).path.lower()
@@ -322,6 +324,8 @@ def _add_action(label: str, url: str, icon: str = "DefaultAddonProgram.png") -> 
 
 
 def _end(succeeded: bool = True, content: str = "videos") -> None:
+    if _HANDLE < 0:
+        return
     try:
         if succeeded and content:
             xbmcplugin.setContent(_HANDLE, content)
@@ -394,6 +398,9 @@ def menu_root() -> None:
         if _setting_bool("disney_enabled", True):
             _add_folder(L(32104, "Disney+ / ESPN y Eventos en Vivo"), _build_url(action="disney"),
                         "DefaultTVShows.png")
+        if _setting_bool("enable_dgo_backup", False):
+            _add_folder(L(32146, "DGO Backup"), _build_url(action="dgo"),
+                        "DefaultTVShows.png")
         _add_folder(L(32102, "Buscar Canal en Vivo"), _build_url(action="search"),
                     "DefaultAddonsSearch.png")
     _add_folder(L(32105, "Asistente de Configuración Guiada"), _build_url(action="wizard"),
@@ -418,7 +425,8 @@ def menu_categories() -> None:
         if not g:
             continue
         if (ch.get("source") == "magma" and not _setting_bool("magma_enabled", True)) or \
-           (ch.get("source") == "disney" and not _setting_bool("disney_enabled", True)):
+           (ch.get("source") == "disney" and not _setting_bool("disney_enabled", True)) or \
+           (ch.get("source") == "dgo" and not _setting_bool("enable_dgo_backup", False)):
             continue
         groups[g] = groups.get(g, 0) + 1
     for g in sorted(groups):
@@ -446,6 +454,8 @@ def menu_all() -> None:
         channels = [c for c in channels if c.get("source") != "magma"]
     if not _setting_bool("disney_enabled", True):
         channels = [c for c in channels if c.get("source") != "disney"]
+    if not _setting_bool("enable_dgo_backup", False):
+        channels = [c for c in channels if c.get("source") != "dgo"]
     _list_channels(channels)
 
 
@@ -506,7 +516,19 @@ def play_channel(source: str, slug: str) -> None:
         return
     name = str(ch.get("name") or slug)
     item = _make_item(name, offscreen=True)
-    item.setPath(str(ch["play_url"]))
+    ch_source = str(ch.get("source") or source or "").strip().lower()
+    play_url = str(ch["play_url"])
+    if ch_source == "magma":
+        m_headers = str(ch.get("stream_headers") or "").strip()
+        if not m_headers:
+            try:
+                from resources.lib.magma_resolver import MAGMA_STREAM_HEADERS  # type: ignore
+                m_headers = MAGMA_STREAM_HEADERS
+            except Exception:
+                pass
+        if m_headers and "|" not in play_url:
+            play_url = f"{play_url}|{m_headers}"
+    item.setPath(play_url)
     logo = str(ch.get("logo_url") or "")
     if logo:
         try:
@@ -517,15 +539,35 @@ def play_channel(source: str, slug: str) -> None:
                 studio=str(ch.get("source") or ""))
     kind = str(ch.get("manifest_kind") or "").strip().lower()
     drm_legacy = str(ch.get("drm_legacy") or "")
-    if not drm_legacy and str(ch.get("source") or "") == "flow" and kind == "mpd":
-        try:
-            from resources.lib.flow_keys import get_default_vault  # type: ignore
-            ck = get_default_vault().get_clearkey_hex(slug)
-            if ck:
-                drm_legacy = "org.w3.clearkey|" + ck
-        except Exception:
-            pass
-    if kind:
+    if not drm_legacy and ch_source == "flow" and kind == "mpd":
+        ch_id = str(ch.get("channel_id") or "")
+        ck_params: Dict[str, str] = {}
+        if ch_id:
+            ck_params["channel_id"] = ch_id
+        if name:
+            ck_params["name"] = name
+        ck_path = "/api/clearkey/" + quote(str(slug), safe="")
+        if ck_params:
+            ck_path += "?" + urlencode(ck_params)
+        ck_resp = _http_json("GET", ck_path, timeout=3.0)
+        if isinstance(ck_resp, dict):
+            drm_legacy = str(ck_resp.get("drm_legacy") or "")
+        else:
+            # Fallback a disco sólo si el proxy local no respondió.
+            try:
+                from resources.lib.flow_keys import get_default_vault  # type: ignore
+                vault = get_default_vault()
+                if hasattr(vault, "get_clearkey_hex_for_channel"):
+                    ck = vault.get_clearkey_hex_for_channel(
+                        slug, channel_id=ch_id, canonical_name=name
+                    )
+                else:
+                    ck = vault.get_clearkey_hex(slug)
+                if ck:
+                    drm_legacy = "org.w3.clearkey|" + ck
+            except Exception:
+                pass
+    if kind and ch_source != "magma":
         try:
             from resources.lib.kodi_views import configure_live_inputstream  # type: ignore
             configure_live_inputstream(
@@ -585,7 +627,8 @@ def apply_pvr_instance(notify: bool = True) -> bool:
             ensure_pvr_iptvsimple_enabled()
         except Exception as exc:
             _log("ensure_pvr_iptvsimple_enabled: %s" % exc)
-        interval = _to_int(_setting("pvr_m3u_refresh_mins", "15"), 15) or 15
+        interval = _to_int(_setting("pvr_m3u_refresh_mins", "120"), 120) or 120
+        interval = max(30, min(720, interval))
         res = pvr_provision.provision_pvr(
             get_active_service_port(),
             enable_epg=_setting_bool("enable_epg", True),
@@ -708,11 +751,15 @@ def build_status_text() -> str:
         _get(status, "drm", "vault_keys", default=0), _get(status, "drm", "vault_slugs", default=0)))
     lines.append("")
     lines.append("[B]Canales[/B]")
-    lines.append("Flow: %s | MAGMA: %s | Disney+ lineales: %s | Disney+ eventos: %s | Total: %s" % (
+    lines.append("Flow: %s | MAGMA: %s | Disney+ lineales: %s | Disney+ eventos: %s | DGO: %s | Total: %s" % (
         _get(status, "counts", "flow", default=0), _get(status, "counts", "magma", default=0),
         _get(status, "counts", "disney_linear", default=0),
         _get(status, "counts", "disney_events", default=0),
+        _get(status, "counts", "dgo", default=0),
         _get(status, "counts", "total", default=0)))
+    lines.append("Flow M11 Auth: configurado=%s | sesión=%s" % (
+        "sí" if _get(status, "flow_auth", "configured", default=False) else "no",
+        "sí" if _get(status, "flow_auth", "has_session", default=False) else "no"))
     lines.append("")
     lines.append("[B]EPG[/B]")
     age = _get(status, "epg", "age_seconds", default=None)
@@ -722,8 +769,13 @@ def build_status_text() -> str:
         "sí" if _get(status, "epg", "fresh", default=False) else "no"))
     lines.append("")
     lines.append("[B]Disney+[/B]")
+    disney_on = bool(
+        _get(status, "disney", "active", default=None)
+        if _get(status, "disney", "active", default=None) is not None
+        else _get(status, "disney", "enabled", default=False)
+    )
     lines.append("Activo: %s | Estado: %s | Rol: %s" % (
-        "sí" if _get(status, "disney", "active", default=False) else "no",
+        "sí" if disney_on else "no",
         _get(status, "disney", "state"),
         _get(status, "disney", "role", default=_setting("disney_session_role", "single_writer"))))
     lines.append("Bindings: %s | Catálogo: %s s | Último refresh: %s" % (
@@ -731,8 +783,19 @@ def build_status_text() -> str:
         _get(status, "disney", "catalog_age_seconds", default="n/d"),
         _fmt_ts(_get(status, "disney", "last_refresh_ts", default=0))))
     lines.append("")
+    lines.append("[B]%s[/B]" % L(32146, "DGO Backup"))
+    dgo_enabled = bool(_get(status, "dgo", "enabled", default=False))
+    if dgo_enabled:
+        lines.append(L(32147, "DGO: active=%s | role=%s | channels=%s") % (
+            "sí" if _get(status, "dgo", "session_valid", default=False) else "no",
+            _get(status, "dgo", "role", default="snapshot_reader"),
+            _get(status, "dgo", "channels", default=0),
+        ))
+    else:
+        lines.append(L(32148, "DGO disabled (opt-in in Settings)"))
+    lines.append("")
     lines.append("[B]Ajustes[/B]")
-    for key in ("magma_enabled", "disney_enabled", "enable_epg", "local_logos_only", "prefer_fhd_wl"):
+    for key in ("magma_enabled", "disney_enabled", "enable_dgo_backup", "enable_epg", "local_logos_only", "prefer_fhd_wl"):
         lines.append("%s: %s" % (key, _get(status, "toggles", key)))
     return "\n".join(lines)
 
@@ -741,8 +804,8 @@ def show_status() -> None:
     text = build_status_text()
     try:
         xbmcgui.Dialog().textviewer(L(32110, "Ver Resumen Completo de Estado"), text)
-    except Exception:
-        pass
+    except Exception as exc:
+        _log("show_status falló: %s" % exc, error=True)
 
 
 def menu_diagnostics() -> None:
@@ -830,19 +893,26 @@ def wizard_credentials() -> bool:
     if not source:
         return False
     try:
-        from resources.lib.utils import fetch_external_asset  # type: ignore
-        from resources.lib.fs_utils import atomic_write_bytes  # type: ignore
-        raw = fetch_external_asset(source)
-        data = json.loads(raw.decode("utf-8"))
-        if not isinstance(data, dict):
-            raise ValueError("schema")
-        target = _profile_dir() / "flow_credentials.json"
-        atomic_write_bytes(target, raw, fsync=True, mode=0o600)
+        try:
+            from resources.lib.flow_proxy import import_flow_credentials_from_source  # type: ignore
+        except ImportError:
+            import_flow_credentials_from_source = None  # type: ignore[assignment]
+        if import_flow_credentials_from_source is not None:
+            import_flow_credentials_from_source(source)
+        else:
+            from resources.lib.utils import fetch_external_asset  # type: ignore
+            from resources.lib.fs_utils import atomic_write_bytes  # type: ignore
+            raw = fetch_external_asset(source)
+            data = json.loads(raw.decode("utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("schema")
+            target = _profile_dir() / "flow_credentials.json"
+            atomic_write_bytes(target, raw, fsync=True, mode=0o600)
     except Exception as exc:
         _log("import credenciales falló: %s" % type(exc).__name__, error=True)
         _notify(L(32123, "Error validando archivo o URL"), error=True)
         return False
-    _set_setting("flow_credentials_source", "")
+    _set_setting("flow_credentials_source", source if source.lower().startswith("https://") else "")
     post_sync()
     _notify(L(32122, "Importación completada correctamente"))
     return True
@@ -911,8 +981,8 @@ def menu_wizard() -> None:
 def run_wizard_step(step: str) -> None:
     if step == "express":
         wizard_express()
-    else:
-        fn = _WIZARD_STEPS.get(step)
+    elif step in _WIZARD_STEPS:
+        fn = globals().get("wizard_" + step, _WIZARD_STEPS[step])
         if fn is not None:
             fn()
 
@@ -926,15 +996,19 @@ def _open_settings() -> None:
     if addon is not None:
         try:
             addon.openSettings()
-        except Exception:
-            pass
+        except Exception as exc:
+            _log("openSettings falló: %s" % exc, error=True)
 
 
 def _is_plugin_invocation(argv: List[str]) -> bool:
     if len(argv) < 2:
         return False
-    first = argv[1].strip()
-    return first.isdigit() and int(first) >= 0
+    first = str(argv[1]).strip()
+    if first.isdigit():
+        return True
+    if first.startswith("-") and first[1:].isdigit():
+        return str(argv[0]).startswith("plugin://") or len(argv) >= 3
+    return False
 
 
 def run_script_mode(argv: List[str]) -> int:
@@ -966,6 +1040,8 @@ def run_plugin_mode(argv: List[str]) -> None:
         menu_source("magma")
     elif action == "disney":
         menu_source("disney")
+    elif action == "dgo":
+        menu_source("dgo")
     elif action == "search":
         menu_search(params.get("q", ""))
     elif action == "wizard":
@@ -998,6 +1074,8 @@ def run_plugin_mode(argv: List[str]) -> None:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
+    global _HANDLE
+    _HANDLE = -1
     args = list(sys.argv if argv is None else argv)
     try:
         if _is_plugin_invocation(args):

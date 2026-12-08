@@ -94,6 +94,14 @@
                     </constraints>
                     <control type="edit" format="string"/>
                 </setting>
+                <setting id="flow_credentials_key" type="string" label="32136" default="">
+                    <level>0</level>
+                    <default></default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
                 <setting id="enable_epg" type="boolean" label="32032" default="true">
                     <level>0</level>
                     <default>true</default>
@@ -135,6 +143,14 @@
                     </constraints>
                     <control type="edit" format="string"/>
                 </setting>
+                <setting id="disney_session_key" type="string" label="32137" default="">
+                    <level>0</level>
+                    <default></default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
                 <setting id="disney_max_resolution" type="string" label="32045" default="auto">
                     <level>0</level>
                     <default>auto</default>
@@ -169,6 +185,62 @@
                 </setting>
             </group>
         </category>
+        <category id="dgo_backup" label="32138">
+            <group id="1">
+                <setting id="enable_dgo_backup" type="boolean" label="32139" default="false">
+                    <level>0</level>
+                    <default>false</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="dgo_session_source" type="string" label="32140" default="">
+                    <level>0</level>
+                    <default></default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
+                <setting id="dgo_session_key" type="string" label="32141" default="">
+                    <level>0</level>
+                    <default></default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
+                <setting id="dgo_keys_source" type="string" label="32142" default="">
+                    <level>0</level>
+                    <default></default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
+                <setting id="dgo_keys_key" type="string" label="32143" default="">
+                    <level>0</level>
+                    <default></default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
+                <setting id="dgo_widevine_fallback" type="boolean" label="32144" default="false">
+                    <level>0</level>
+                    <default>false</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="dgo_snapshot_ttl_min" type="integer" label="32145" default="30">
+                    <level>0</level>
+                    <default>30</default>
+                    <constraints>
+                        <minimum>5</minimum>
+                        <maximum>240</maximum>
+                        <step>5</step>
+                    </constraints>
+                    <control type="spinner" format="integer"/>
+                </setting>
+            </group>
+        </category>
         <category id="pvr_advanced" label="32004">
             <group id="1">
                 <setting id="auto_config_pvr" type="boolean" label="32050" default="true">
@@ -176,13 +248,13 @@
                     <default>true</default>
                     <control type="toggle"/>
                 </setting>
-                <setting id="pvr_m3u_refresh_mins" type="integer" label="32051" default="15">
+                <setting id="pvr_m3u_refresh_mins" type="integer" label="32051" default="120">
                     <level>0</level>
-                    <default>15</default>
+                    <default>120</default>
                     <constraints>
-                        <minimum>5</minimum>
-                        <maximum>120</maximum>
-                        <step>5</step>
+                        <minimum>30</minimum>
+                        <maximum>720</maximum>
+                        <step>15</step>
                     </constraints>
                     <control type="spinner" format="integer"/>
                 </setting>

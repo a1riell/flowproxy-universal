@@ -4,17 +4,17 @@ import base64, json, re, threading, time
 from collections import OrderedDict
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Dict, Iterable, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, Optional, Tuple
 from .contract import ChromeWebContract, VALID_DISNEY_BINDING_RE
-from ..utils import HttpKeepAlivePool
+from ..utils import HttpKeepAlivePool, create_verified_ssl_context, get_addon_setting
 try:
     from ..device_profile import get_device_profile, resolve_disney_resolution
 except ImportError:
     get_device_profile = None
     resolve_disney_resolution = None
-import ssl
 
 MAX_BINDINGS = 64
+MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
 class DrmEndpointKind(str, Enum):
     EVENT = "event"
@@ -51,7 +51,8 @@ class DisneyResolverBusyError(RuntimeError):
 class DisneyStreamResolver:
     def __init__(self, session_manager, catalog_client=None, http_pool=None, reuse_ttl_seconds: float = 240.0):
         self.session_manager = session_manager; self.catalog_client = catalog_client
-        self.http_pool = http_pool or HttpKeepAlivePool(ssl_context=ssl.create_default_context(), max_hosts=2, max_per_host=2, idle_ttl=25.0)
+        self._owns_pool = http_pool is None
+        self.http_pool = http_pool or HttpKeepAlivePool(ssl_context=create_verified_ssl_context(), max_hosts=2, max_per_host=2, idle_ttl=25.0)
         self.contract = ChromeWebContract(); self.reuse_ttl_seconds = float(reuse_ttl_seconds)
         self._lock = threading.RLock(); self._records: OrderedDict[str, BindingRecord] = OrderedDict(); self._tokens: Dict[str, Tuple[str, int]] = {}; self._flight: Dict[str, threading.Condition] = {}; self._closed = False
         concurrency = 2
@@ -102,7 +103,7 @@ class DisneyStreamResolver:
     def _request(self, method, url, headers, body=None):
         if not self._http_gate.acquire(timeout=3.0): raise DisneyResolverBusyError()
         try:
-            return self.http_pool.request(method, url, headers=headers, body=body, timeout=12.0, retry_reused=False)
+            return self.http_pool.request(method, url, headers=headers, body=body, timeout=12.0, max_bytes=MAX_RESPONSE_BYTES, retry_reused=False)
         finally: self._http_gate.release()
 
     def _resolve_once(self, rec: BindingRecord, resolution: str):
@@ -153,7 +154,9 @@ class DisneyStreamResolver:
                 except PermissionError as exc:
                     refresh = getattr(self.session_manager, "refresh_if_generation", None)
                     if not refresh: raise
-                    used_gen = getattr(exc, "used_generation", self._tokens.get(binding, ("", 0))[1])
+                    with self._lock:
+                        fallback_gen = self._tokens.get(binding, ("", 0))[1]
+                    used_gen = getattr(exc, "used_generation", fallback_gen)
                     refresh(failed_generation=used_gen, timeout_seconds=12.0)
                     context, token, generation = self._resolve_once(rec, max_resolution)
                 with self._lock:
@@ -178,7 +181,8 @@ class DisneyStreamResolver:
         try:
             token, used_gen = self._snapshot()
         except Exception:
-            token, used_gen = self._tokens.get(binding, ("", 0))
+            with self._lock:
+                token, used_gen = self._tokens.get(binding, ("", 0))
         if not token: return 401, b"Session unavailable", {"content-type": "text/plain"}
         endpoint = self.contract.LICENSE_LINEAR_ENDPOINT if ctx.drm_endpoint_kind == DrmEndpointKind.LINEAR else self.contract.LICENSE_EVENT_ENDPOINT
         response = self._request("POST", endpoint, self.contract.build_license_headers(token, ctx.rights_context, len(challenge_bytes)), challenge_bytes)
@@ -187,14 +191,18 @@ class DisneyStreamResolver:
             if refresh:
                 refresh(failed_generation=used_gen, timeout_seconds=12.0)
                 token, used_gen = self._snapshot()
-                self._tokens[binding] = (token, used_gen)
+                with self._lock:
+                    self._tokens[binding] = (token, used_gen)
                 response = self._request("POST", endpoint, self.contract.build_license_headers(token, ctx.rights_context, len(challenge_bytes)), challenge_bytes)
         return response.status, response.body, dict(response.headers.items()) if hasattr(response.headers, "items") else dict(response.headers or {})
 
     def clear(self):
         with self._lock: self._records.clear(); self._tokens.clear()
     def close(self):
-        if not self._closed: self._closed = True; self.http_pool.close()
+        if not self._closed:
+            self._closed = True
+            if self._owns_pool and self.http_pool is not None:
+                self.http_pool.close()
 
 
 class DisneyResolver:
@@ -205,19 +213,43 @@ class DisneyResolver:
         session_manager=None,
         catalog_client=None,
         stream_resolver: Optional[DisneyStreamResolver] = None,
+        is_playing_fn: Optional[Callable[[], bool]] = None,
     ) -> None:
         from .catalog import DisneyCatalogClient
-        from .session import DisneySessionManager
+        from .session import DisneySessionManager, new_disney_http_pool
 
-        self.session_manager = session_manager or DisneySessionManager()
+        shared_pool = (
+            new_disney_http_pool()
+            if (session_manager is None or catalog_client is None or stream_resolver is None)
+            else None
+        )
+        self._shared_pool = shared_pool
+
+        if session_manager is None:
+            role = get_addon_setting("disney_session_role", "").strip().lower()
+            if not role:
+                try:
+                    import xbmcaddon  # type: ignore[import-not-found]
+                    role = str(xbmcaddon.Addon("service.iptv.flowproxy").getSetting("disney_session_role") or "").strip().lower()
+                except Exception:
+                    role = ""
+            self.session_manager = DisneySessionManager(
+                pool=shared_pool,
+                role=role or "single_writer",
+            )
+        else:
+            self.session_manager = session_manager
         self.catalog_client = catalog_client or DisneyCatalogClient(
-            session=self.session_manager
+            session=self.session_manager,
+            pool=shared_pool,
+            is_playing_fn=is_playing_fn,
         )
         self.stream_resolver = stream_resolver or DisneyStreamResolver(
             session_manager=self.session_manager,
             catalog_client=self.catalog_client,
+            http_pool=shared_pool,
         )
-        self.max_resolution = "720p"
+        self.max_resolution = "auto"
         self.refresh_settings()
 
     @property
@@ -228,20 +260,30 @@ class DisneyResolver:
         )
 
     def refresh_settings(self) -> None:
-        res = "720p"
+        res = "auto"
         ttl_min = 10
+        raw_res = ""
+        raw_ttl = ""
         try:
             import xbmcaddon  # type: ignore[import-not-found]
 
             addon = xbmcaddon.Addon("service.iptv.flowproxy")
-            raw_res = str(addon.getSetting("disney_max_resolution") or "720p").strip().lower()
-            if raw_res in ("720p", "1080p"):
-                res = raw_res
-            raw_ttl = str(addon.getSetting("disney_catalog_ttl_min") or "10").strip()
-            if raw_ttl.isdigit():
-                ttl_min = max(5, min(60, int(raw_ttl)))
+            raw_res = str(addon.getSetting("disney_max_resolution") or "").strip().lower()
+            raw_ttl = str(addon.getSetting("disney_catalog_ttl_min") or "").strip()
         except Exception:
             pass
+        if not raw_res or not raw_ttl:
+            try:
+                if not raw_res:
+                    raw_res = str(get_addon_setting("disney_max_resolution", "auto") or "auto").strip().lower()
+                if not raw_ttl:
+                    raw_ttl = str(get_addon_setting("disney_catalog_ttl_min", "10") or "10").strip()
+            except Exception:
+                pass
+        if raw_res in ("auto", "720p", "1080p"):
+            res = raw_res
+        if raw_ttl.isdigit():
+            ttl_min = max(5, min(60, int(raw_ttl)))
         self.max_resolution = res
         if hasattr(self.catalog_client, "set_ttl_minutes"):
             self.catalog_client.set_ttl_minutes(ttl_min)
@@ -312,3 +354,9 @@ class DisneyResolver:
             self.catalog_client.close()
         if hasattr(self.session_manager, "close"):
             self.session_manager.close()
+        if self._shared_pool is not None:
+            try:
+                self._shared_pool.close()
+            except Exception:
+                pass
+            self._shared_pool = None

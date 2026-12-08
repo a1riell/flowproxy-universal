@@ -5,12 +5,13 @@ Bóveda local de claves ClearKey (KID:KEY) exclusivamente para canales Flow.
 
 from __future__ import annotations
 
+import gc
 import json
 import logging
 from pathlib import Path
 import re
 import threading
-from typing import Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from .utils import fetch_external_asset, get_addon_profile_dir, get_addon_setting, log_info, log_warn
 from .fs_utils import atomic_write_bytes
@@ -19,6 +20,39 @@ logger = logging.getLogger("flowproxy_keys")
 
 # UUID estándar W3C ClearKey
 CLEARKEY_SYSTEM_ID = "e2719d58-a985-b3c9-781a-b030e4d41808"
+VAULT_MAX_BYTES = 8 * 1024 * 1024
+
+_CDN_CHID_RE = re.compile(r'live/c\d+eds/([^/]+)/', re.IGNORECASE)
+
+
+def extract_cdn_channel_id(seed_rel: str) -> str:
+    match = _CDN_CHID_RE.search(seed_rel or "")
+    return match.group(1).strip() if match else ""
+
+
+def _identifier_variants(raw: str) -> List[str]:
+    if not raw:
+        return []
+    base = str(raw).strip().lower()
+    if not base:
+        return []
+    variants: List[str] = []
+    for value in (
+        base,
+        re.sub(r'[^a-z0-9]+', '-', base).strip('-'),
+        re.sub(r'[^a-z0-9]+', '', base),
+    ):
+        if value and value not in variants:
+            variants.append(value)
+    return variants
+
+
+def _entry_rank(entry: dict) -> Tuple[int, str, str]:
+    source = str(entry.get('source') or '').strip().lower()
+    non_hist = 0 if source == 'historical_backup' else 1
+    last_v = str(entry.get('last_verified') or entry.get('updated_at') or '').strip()
+    first_s = str(entry.get('first_seen') or '').strip()
+    return (non_hist, last_v, first_s)
 
 
 class FlowKeyVault:
@@ -31,6 +65,7 @@ class FlowKeyVault:
         self._keys: Dict[str, str] = {}
         # slug / channel_id -> kid
         self._slug_to_kid: Dict[str, str] = {}
+        self._chid_to_kid: Dict[str, str] = {}
         self._lock = threading.Lock()
         self._loaded = False
         self._version = 0
@@ -61,7 +96,7 @@ class FlowKeyVault:
 
             try:
                 if source:
-                    data = json.loads(fetch_external_asset(source, max_bytes=2 * 1024 * 1024).decode("utf-8"))
+                    data = json.loads(fetch_external_asset(source, max_bytes=VAULT_MAX_BYTES).decode("utf-8"))
                 else:
                     with open(vault_path, "r", encoding="utf-8") as f:
                         data = json.load(f)
@@ -69,30 +104,48 @@ class FlowKeyVault:
                 raw_keys = data.get("keys", {}) if isinstance(data, dict) else {}
                 new_keys: Dict[str, str] = {}
                 new_slug_to_kid: Dict[str, str] = {}
+                new_chid_to_kid: Dict[str, str] = {}
+                best_slug_rank: Dict[str, Tuple[int, str, str]] = {}
+                best_chid_rank: Dict[str, Tuple[int, str, str]] = {}
                 count = 0
+
+                def _register(
+                    target_map: Dict[str, str],
+                    rank_map: Dict[str, Tuple[int, str, str]],
+                    key_id: str,
+                    kid: str,
+                    rank: Tuple[int, str, str],
+                ) -> None:
+                    prev = rank_map.get(key_id)
+                    if prev is None or rank > prev or (rank == prev and not rank[1] and not rank[2]):
+                        target_map[key_id] = kid
+                        rank_map[key_id] = rank
+
                 for kid_raw, entry in raw_keys.items():
                     kid = str(kid_raw).replace("-", "").strip().lower()
                     if not re.fullmatch(r"[0-9a-f]{32}", kid):
                         continue
                     if isinstance(entry, dict):
                         key = (entry.get("key") or "").strip().lower()
-                        ch_id = (entry.get("channel_id") or "").strip().lower()
-                        name = (entry.get("name") or "").strip().lower()
-                        if re.fullmatch(r"[0-9a-f]{32}", key):
-                            new_keys[kid] = key
-                            count += 1
-                            if ch_id:
-                                new_slug_to_kid[ch_id] = kid
-                            if name:
-                                new_slug_to_kid[name] = kid
-                            aliases = entry.get("aliases")
-                            if isinstance(aliases, list):
-                                for alias in aliases:
-                                    if alias is None:
-                                        continue
-                                    alias_clean = str(alias).strip().lower()
-                                    if alias_clean:
-                                        new_slug_to_kid[alias_clean] = kid
+                        if not re.fullmatch(r"[0-9a-f]{32}", key):
+                            continue
+                        new_keys[kid] = key
+                        count += 1
+                        rank = _entry_rank(entry)
+                        ch_id = entry.get("channel_id")
+                        if isinstance(ch_id, str) and ch_id.strip():
+                            for v in _identifier_variants(ch_id):
+                                _register(new_chid_to_kid, best_chid_rank, v, kid, rank)
+                                _register(new_slug_to_kid, best_slug_rank, v, kid, rank)
+                        name = entry.get("name")
+                        if isinstance(name, str) and name.strip():
+                            for v in _identifier_variants(name):
+                                _register(new_slug_to_kid, best_slug_rank, v, kid, rank)
+                        aliases = entry.get("aliases")
+                        if isinstance(aliases, list):
+                            for alias in aliases:
+                                for v in _identifier_variants(str(alias)):
+                                    _register(new_slug_to_kid, best_slug_rank, v, kid, rank)
                     elif isinstance(entry, str):
                         key = entry.strip().lower()
                         if re.fullmatch(r"[0-9a-f]{32}", key):
@@ -102,9 +155,12 @@ class FlowKeyVault:
                 # Publicación atómica para lecturas lock-free concurrentes.
                 self._keys = new_keys
                 self._slug_to_kid = new_slug_to_kid
+                self._chid_to_kid = new_chid_to_kid
                 self._vault_path = vault_path
                 self._loaded = True
                 self._version += 1
+                del data, raw_keys
+                gc.collect()
                 log_info(f"Bóveda ClearKey Flow cargada: {count} claves")
                 return count
             except Exception as exc:
@@ -135,6 +191,7 @@ class FlowKeyVault:
         clean_id = raw_id.replace("-", "")
         keys = self._keys
         slug_to_kid = self._slug_to_kid
+        chid_to_kid = self._chid_to_kid
 
         if clean_id in keys:
             return f"{clean_id}:{keys[clean_id]}"
@@ -143,11 +200,69 @@ class FlowKeyVault:
         kid = slug_to_kid.get(raw_id) or slug_to_kid.get(clean_id)
         if kid and kid in keys:
             return f"{kid}:{keys[kid]}"
+
+        for v in _identifier_variants(kid_or_identifier):
+            kid = chid_to_kid.get(v)
+            if kid and kid in keys:
+                return f"{kid}:{keys[kid]}"
+            kid = slug_to_kid.get(v)
+            if kid and kid in keys:
+                return f"{kid}:{keys[kid]}"
         return None
 
     def get_kodiprop(self, kid_or_identifier: str) -> Optional[str]:
         """Genera la propiedad Kodi para InputStream Adaptive."""
         ck = self.get_clearkey_hex(kid_or_identifier)
+        if ck:
+            return f"#KODIPROP:inputstream.adaptive.drm_legacy=org.w3.clearkey|{ck}"
+        return None
+
+    def get_clearkey_hex_for_channel(
+        self,
+        slug: str,
+        seed_rel: str = "",
+        channel_id: str = "",
+        canonical_name: str = "",
+    ) -> Optional[str]:
+        """Resuelve '<kid_hex>:<key_hex>' para un canal sin bloquear lecturas."""
+        keys = self._keys
+        chid_to_kid = self._chid_to_kid
+        slug_to_kid = self._slug_to_kid
+
+        effective_chid = (channel_id or "").strip() or extract_cdn_channel_id(seed_rel)
+        if effective_chid:
+            for v in _identifier_variants(effective_chid):
+                kid = chid_to_kid.get(v)
+                if kid and kid in keys:
+                    return f"{kid}:{keys[kid]}"
+
+        if slug:
+            ck = self.get_clearkey_hex(slug)
+            if ck:
+                return ck
+
+        if canonical_name:
+            for v in _identifier_variants(canonical_name):
+                kid = slug_to_kid.get(v)
+                if kid and kid in keys:
+                    return f"{kid}:{keys[kid]}"
+
+        return None
+
+    def get_kodiprop_for_channel(
+        self,
+        slug: str,
+        seed_rel: str = "",
+        channel_id: str = "",
+        canonical_name: str = "",
+    ) -> Optional[str]:
+        """Genera la propiedad Kodi ClearKey para un canal usando múltiples identificadores."""
+        ck = self.get_clearkey_hex_for_channel(
+            slug,
+            seed_rel=seed_rel,
+            channel_id=channel_id,
+            canonical_name=canonical_name,
+        )
         if ck:
             return f"#KODIPROP:inputstream.adaptive.drm_legacy=org.w3.clearkey|{ck}"
         return None
@@ -204,7 +319,7 @@ _vault_lock = threading.Lock()
 
 
 def import_vault_from_source(source: str, target_dir: Optional[Path] = None) -> Tuple[int, Path]:
-    payload = json.loads(fetch_external_asset(source, max_bytes=2 * 1024 * 1024, verify_tls=True).decode("utf-8"))
+    payload = json.loads(fetch_external_asset(source, max_bytes=VAULT_MAX_BYTES, verify_tls=True).decode("utf-8"))
     raw = payload.get("keys", {}) if isinstance(payload, dict) else {}
     clean = {"keys": {}}
     for kid_raw, entry in raw.items() if isinstance(raw, dict) else []:
@@ -212,11 +327,25 @@ def import_vault_from_source(source: str, target_dir: Optional[Path] = None) -> 
         key = entry.get("key", "") if isinstance(entry, dict) else entry
         key = str(key).strip().lower()
         if re.fullmatch(r"[0-9a-f]{32}", kid) and re.fullmatch(r"[0-9a-f]{32}", key):
-            clean["keys"][kid] = {"key": key}
+            item = {"key": key}
+            if isinstance(entry, dict):
+                for field in ("channel_id", "name", "source", "first_seen", "last_verified"):
+                    value = entry.get(field)
+                    if isinstance(value, str) and value.strip():
+                        item[field] = value.strip()[:128]
+                aliases = entry.get("aliases")
+                if isinstance(aliases, list):
+                    clean_aliases = [str(a).strip() for a in aliases if a is not None and str(a).strip()]
+                    if clean_aliases:
+                        item["aliases"] = clean_aliases
+            clean["keys"][kid] = item
     destination = Path(target_dir) if target_dir else get_addon_profile_dir()
     path = destination / "flow_keys_vault.json"
     atomic_write_bytes(path, json.dumps(clean, separators=(",", ":")).encode("utf-8"), mode=0o600)
-    return len(clean["keys"]), path
+    total = len(clean["keys"])
+    del payload, raw, clean
+    gc.collect()
+    return total, path
 
 
 def get_default_vault() -> FlowKeyVault:

@@ -355,3 +355,128 @@ def test_strip_content_protection_adds_absolute_baseurl():
     raw = b'<MPD xmlns="urn:mpeg:dash:schema:mpd:2011"><Period/></MPD>'
     out = flow_proxy.strip_content_protection(raw, "https://cdn.example.invalid/live/x.mpd")
     assert b"<BaseURL>https://cdn.example.invalid/live/</BaseURL>" in out
+
+
+def test_vault_prefers_newer_last_verified_over_later_historical_backup(tmp_path):
+    payload = {
+        "keys": {
+            KID: {
+                "key": KEY,
+                "channel_id": "ArtearHD",
+                "name": "El Trece",
+                "source": "flow_official_harvester",
+                "last_verified": "2026-12-02T19:19:23+00:00",
+            },
+            KID2: {
+                "key": KEY2,
+                "channel_id": "ArtearHD",
+                "name": "El Trece",
+                "source": "historical_backup",
+                "last_verified": "2026-09-29T18:23:48+00:00",
+            },
+        }
+    }
+    vault, _ = _vault(tmp_path, payload)
+    assert vault.get_clearkey_hex("el-trece") == f"{KID}:{KEY}"
+    assert vault.get_clearkey_hex("ArtearHD") == f"{KID}:{KEY}"
+
+
+def test_vault_channel_id_disambiguates_espn_and_espn2(tmp_path):
+    payload = {
+        "keys": {
+            KID: {
+                "key": KEY,
+                "channel_id": "ESPN2HD",
+                "name": "ESPN 2",
+            },
+            KID2: {
+                "key": KEY2,
+                "channel_id": "ESPN2_Arg",
+                "name": "ESPN 2 Argentina",
+            },
+        }
+    }
+    vault, _ = _vault(tmp_path, payload)
+    assert (
+        vault.get_clearkey_hex_for_channel(
+            "espn",
+            seed_rel="live/c3eds/ESPN2HD/SA_Live_dash_cenc/ESPN2HD.mpd",
+            canonical_name="ESPN",
+        )
+        == f"{KID}:{KEY}"
+    )
+    assert (
+        vault.get_clearkey_hex_for_channel(
+            "espn-2",
+            seed_rel="live/c3eds/ESPN2_Arg/SA_Live_dash_cenc/ESPN2_Arg.mpd",
+            canonical_name="ESPN 2",
+        )
+        == f"{KID2}:{KEY2}"
+    )
+
+
+def test_vault_indexes_hyphenated_slugs_from_names(tmp_path):
+    payload = {
+        "keys": {
+            KID: {
+                "key": KEY,
+                "channel_id": "ArtearHD",
+                "name": "El Trece",
+            },
+            KID2: {
+                "key": KEY2,
+                "channel_id": "Fox_Sports_Premiun_HD",
+                "name": "ESPN Premium",
+            },
+        }
+    }
+    vault, _ = _vault(tmp_path, payload)
+    assert vault.get_clearkey_hex("el-trece") == f"{KID}:{KEY}"
+    assert vault.get_clearkey_hex("espn-premium") == f"{KID2}:{KEY2}"
+
+
+def test_import_vault_preserves_channel_metadata_and_strips_clearkey_hex(monkeypatch, tmp_path):
+    flow_keys = _m("resources.lib.flow_keys")
+    payload = {
+        "keys": {
+            KID: {
+                "key": KEY,
+                "channel_id": "ArtearHD",
+                "name": "El Trece",
+                "aliases": ["el-trece", "canal-13"],
+                "source": "flow_official_harvester",
+                "first_seen": "2026-10-01T00:00:00+00:00",
+                "last_verified": "2026-12-02T19:19:23+00:00",
+                "clearkey_hex": f"{KID}:{KEY}",
+                "http_cache": {"https://cdn.example.invalid/x.mpd": "cached"},
+                "key_history": [{"kid": KID, "key": KEY}],
+                "extra_unknown": "should-be-dropped",
+            }
+        },
+        "http_cache": {"https://cdn.example.invalid/top.mpd": "cached"},
+        "key_history": [{"kid": KID, "key": KEY}],
+        "unknown_top": "dropped",
+    }
+    monkeypatch.setattr(
+        flow_keys,
+        "fetch_external_asset",
+        lambda source, **kwargs: json.dumps(payload).encode("utf-8"),
+    )
+    count, path = flow_keys.import_vault_from_source("https://vault.example.invalid/v.json", tmp_path)
+    assert count == 1
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    assert set(doc) == {"keys"}
+    entry = doc["keys"][KID]
+    assert entry == {
+        "key": KEY,
+        "channel_id": "ArtearHD",
+        "name": "El Trece",
+        "aliases": ["el-trece", "canal-13"],
+        "source": "flow_official_harvester",
+        "first_seen": "2026-10-01T00:00:00+00:00",
+        "last_verified": "2026-12-02T19:19:23+00:00",
+    }
+    assert "clearkey_hex" not in entry
+    assert "http_cache" not in entry
+    assert "key_history" not in entry
+    assert "extra_unknown" not in entry

@@ -37,6 +37,7 @@ class HardwareInfo:
     cpu_count: int
     soc_hint: str
     py_version: Tuple[int, int]
+    embedded_linux: bool = False
 
 
 @dataclass(frozen=True)
@@ -55,6 +56,7 @@ class ProfileParams:
     m3u_cache_max_entries: int
     flow_pool_max_hosts: int
     flow_pool_max_per_host: int
+    subprofile: str = ""
 
 
 _CACHE_LOCK = threading.Lock()
@@ -62,6 +64,7 @@ _CACHED_HW: Optional[HardwareInfo] = None
 _PROFILES = {
     "light": (False, "720p", 4500000, 6, 2, 512 * 1024, 2, 256, 6, 12, 4),
     "balanced": (True, "720p", 8000000, 10, 3, 1024 * 1024, 2, 512, 12, 16, 5),
+    "light_linux": (False, "1080p", 8000000, 8, 3, 1024 * 1024, 2, 256, 10, 12, 4),
     "high": (True, "1080p", 16000000, 16, 6, 2 * 1024 * 1024, 4, 1024, 24, 24, 8),
 }
 
@@ -93,6 +96,30 @@ def _platform_name() -> str:
     if sys.platform.startswith("linux"):
         return "android" if os.environ.get("ANDROID_ROOT") or Path("/system/build.prop").is_file() else "linux"
     return "linux"
+
+
+def detect_embedded_linux() -> bool:
+    """True on CoreELEC/LibreELEC-style appliance distros (platform stays 'linux')."""
+    if not sys.platform.startswith("linux"):
+        return False
+    try:
+        text = Path("/etc/os-release").read_text(encoding="utf-8", errors="ignore").lower()
+        if "coreelec" in text or "libreelec" in text:
+            return True
+    except OSError:
+        pass
+    try:
+        return Path("/storage/.kodi").is_dir()
+    except OSError:
+        return False
+
+
+def _is_light_linux(hw: HardwareInfo) -> bool:
+    return bool(
+        hw.platform == "linux" and not hw.spoofed_ram
+        and hw.ram_mib is not None and hw.ram_mib <= 1536
+        and ((hw.ram_avail_mib is not None and hw.ram_avail_mib >= 400) or hw.embedded_linux)
+    )
 
 
 def _arch(bits: int) -> str:
@@ -163,7 +190,8 @@ def detect_hardware() -> HardwareInfo:
             total = int(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") // (1024 * 1024))
         except (AttributeError, OSError, ValueError): total = _kodi_memory()
     spoofed = bool(total is not None and ((bits == 32 and arch.startswith("arm") and total >= 4096) or (avail is not None and avail < 768 and total > 4 * max(avail, 1))))
-    return HardwareInfo(total, avail, cma, spoofed, arch, bits, plat, os.cpu_count() or 1, _soc_hint(), (sys.version_info.major, sys.version_info.minor))
+    return HardwareInfo(total, avail, cma, spoofed, arch, bits, plat, os.cpu_count() or 1, _soc_hint(), (sys.version_info.major, sys.version_info.minor),
+                        plat == "linux" and detect_embedded_linux())
 
 
 def classify_hardware(hw: HardwareInfo) -> str:
@@ -209,9 +237,11 @@ def get_device_profile(mode_override: Optional[str] = None, hw: Optional[Hardwar
             mode = xbmcaddon.Addon("service.iptv.flowproxy").getSetting("device_profile_mode")
         except Exception: mode = "auto"
     mode = str(mode or "auto").lower(); detected = hw or get_hardware_info(); tier = mode if mode in _PROFILES else classify_hardware(detected)
-    vals = _PROFILES[tier]
-    local = tier == "light" and ((detected.cma_mib is not None and detected.cma_mib <= 512) or (detected.ram_mib is not None and detected.ram_mib <= 1280))
-    return ProfileParams(tier, "manual" if mode in _PROFILES else "auto", vals[0], local, vals[1], vals[2], vals[3], vals[4], vals[5], vals[6], vals[7], vals[8], vals[9], vals[10])
+    sub = tier
+    if tier == "light" and mode not in _PROFILES and _is_light_linux(detected): sub = "light_linux"
+    vals = _PROFILES[sub]
+    local = tier == "light" and sub == "light" and ((detected.cma_mib is not None and detected.cma_mib <= 512) or (detected.ram_mib is not None and detected.ram_mib <= 1280))
+    return ProfileParams(tier, "manual" if mode in _PROFILES else "auto", vals[0], local, vals[1], vals[2], vals[3], vals[4], vals[5], vals[6], vals[7], vals[8], vals[9], vals[10], sub)
 
 
 def resolve_bool_with_profile(setting_val: str, profile_default: bool) -> bool:
@@ -223,6 +253,6 @@ def resolve_bool_with_profile(setting_val: str, profile_default: bool) -> bool:
 
 def resolve_disney_resolution(setting_val: str, profile: Optional[ProfileParams] = None) -> Tuple[str, int]:
     p = profile or get_device_profile(); value = str(setting_val or "auto").lower().strip()
-    if value == "1080p": return "1080p", max(8500000, p.disney_max_bandwidth_bps)
-    if value == "720p": return "720p", p.disney_max_bandwidth_bps
+    if value == "1080p": return "1080p", max(9000000, p.disney_max_bandwidth_bps)
+    if value == "720p": return "720p", max(5500000, p.disney_max_bandwidth_bps)
     return p.disney_default_resolution, p.disney_max_bandwidth_bps

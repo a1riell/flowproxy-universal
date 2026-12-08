@@ -262,9 +262,19 @@ def _patch_urlopen(monkeypatch, response):
     monkeypatch.setattr(flow_epg.urllib.request, "urlopen", lambda req, timeout=None, context=None: response)
 
 
+def _patch_epg_source(monkeypatch, url: str = "https://epg.example.invalid/guide.xml"):
+    flow_epg = _m("resources.lib.flow_epg")
+    monkeypatch.setattr(
+        flow_epg,
+        "get_addon_setting",
+        lambda key, default="": url if key == "epg_source" else default,
+    )
+
+
 @pytest.mark.parametrize("mode", ["plain", "gzip_header", "gzip_magic"])
 def test_download_streams_in_16kb_chunks_and_writes_both_files(epg_env, monkeypatch, mode):
     flow_epg = _m("resources.lib.flow_epg")
+    _patch_epg_source(monkeypatch)
     xml = _make_xmltv(70_000)
     if mode == "plain":
         wire, headers = xml, {"Content-Type": "application/xml"}
@@ -288,6 +298,7 @@ def test_download_streams_in_16kb_chunks_and_writes_both_files(epg_env, monkeypa
 
 def test_download_rejects_undersized_but_valid_xml(epg_env, monkeypatch):
     flow_epg = _m("resources.lib.flow_epg")
+    _patch_epg_source(monkeypatch)
     _patch_urlopen(monkeypatch, _FakeResponse(b"<tv><channel id='x'/></tv>"))
     provider = flow_epg.FlowEPGProvider()
     assert provider._download_epg_fallback(force=True) is None
@@ -296,6 +307,7 @@ def test_download_rejects_undersized_but_valid_xml(epg_env, monkeypatch):
 
 def test_download_rejects_large_but_incomplete_xml(epg_env, monkeypatch):
     flow_epg = _m("resources.lib.flow_epg")
+    _patch_epg_source(monkeypatch)
     bad = b"<html>" + b"error" * 20_000  # >50 KB pero sin <tv> ni </tv>
     _patch_urlopen(monkeypatch, _FakeResponse(bad))
     provider = flow_epg.FlowEPGProvider()
@@ -305,6 +317,7 @@ def test_download_rejects_large_but_incomplete_xml(epg_env, monkeypatch):
 
 def test_download_rejects_corrupt_gzip(epg_env, monkeypatch):
     flow_epg = _m("resources.lib.flow_epg")
+    _patch_epg_source(monkeypatch)
     _patch_urlopen(monkeypatch, _FakeResponse(b"\x1f\x8b\x08\x00" + "stream-corrupt-o".encode("ascii")))
     provider = flow_epg.FlowEPGProvider()
     assert provider._download_epg_fallback(force=True) is None
@@ -313,6 +326,7 @@ def test_download_rejects_corrupt_gzip(epg_env, monkeypatch):
 
 def test_download_cooldown_120s_and_force(epg_env, monkeypatch):
     flow_epg = _m("resources.lib.flow_epg")
+    _patch_epg_source(monkeypatch)
     clock = [1000.0]
     monkeypatch.setattr(flow_epg.time, "monotonic", lambda: clock[0])
     attempts = []
@@ -359,3 +373,138 @@ def test_schedule_refresh_is_single_flight(epg_env, monkeypatch):
     assert calls == [False]
     assert provider._schedule_epg_refresh() is True
     release.set()
+
+
+# ── Strip de <icon> remotos (Bloque R8.6 Track 1B) ─────────────────────────
+
+def _make_xmltv_with_icons(min_bytes: int = 60_000) -> bytes:
+    head = (
+        b'<?xml version="1.0" encoding="UTF-8"?>\n'
+        b'<tv generator-info-name="flowproxy-test" source-info-name="Test">\n'
+        b'  <channel id="ch1">\n'
+        b'    <display-name>Canal 1</display-name>\n'
+        b'    <icon src="https://cdn.example.com/ch1.png"/>\n'
+        b'    <icon src="/logo/ch1-local"/>\n'
+        b'  </channel>\n'
+    )
+    prog = (
+        b'  <programme start="20261128000000 +0000" stop="20261128010000 +0000" channel="ch1">\n'
+        b'    <title lang="es">Programa</title>\n'
+        b"    <icon src='HTTP://img.example.com/p.jpg'></icon>\n"
+        b'  </programme>\n'
+    )
+    repeats = max(1, (min_bytes - len(head) - len(b"</tv>\n")) // len(prog) + 1)
+    return head + prog * repeats + b"</tv>\n"
+
+
+def test_strip_remote_epg_icons_streaming_across_chunk_boundaries():
+    flow_epg = _m("resources.lib.flow_epg")
+    payload = _make_xmltv_with_icons(min_bytes=40_000)
+    assert b"https://cdn.example.com/ch1.png" in payload
+    assert b"HTTP://img.example.com/p.jpg" in payload
+
+    # Fuerza cortes de chunk justo en medio de <icon .../> y <icon ...>...</icon>
+    first_icon_mid = payload.index(b"cdn.example.com")
+    second_icon_mid = payload.index(b"img.example.com")
+    cut_points = [first_icon_mid, 16384, second_icon_mid, 32768, len(payload)]
+
+    out_chunks = []
+    pending = b""
+    prev = 0
+    for cp in cut_points:
+        if cp <= prev:
+            continue
+        cleaned, pending = flow_epg.strip_remote_epg_icons(payload[prev:cp], pending)
+        assert len(pending) <= 8192
+        out_chunks.append(cleaned)
+        prev = cp
+    out_chunks.append(flow_epg.flush_remote_epg_icons(pending))
+
+    result = b"".join(out_chunks)
+    assert b"https://cdn.example.com" not in result
+    assert b"HTTP://img.example.com" not in result
+    assert b'<icon src="/logo/ch1-local"/>' in result
+    assert b"<display-name>Canal 1</display-name>" in result
+    assert b"<title lang=\"es\">Programa</title>" in result
+    root = ET.fromstring(result)
+    assert root.tag == "tv"
+
+
+def test_download_gzipped_epg_recompresses_stripped_xml(epg_env, monkeypatch):
+    flow_epg = _m("resources.lib.flow_epg")
+    _patch_epg_source(monkeypatch)
+    raw_xml = _make_xmltv_with_icons(min_bytes=90_000)
+    gz_body = gzip.compress(raw_xml)
+    _patch_urlopen(monkeypatch, _FakeResponse(gz_body, headers={"Content-Encoding": "gzip"}))
+
+    provider = flow_epg.FlowEPGProvider(strip_remote_icons=True)
+    out = provider._download_epg_fallback(force=True)
+    assert out == epg_env.profile / "epg.xml"
+
+    disk_xml = (epg_env.profile / "epg.xml").read_bytes()
+    disk_gz_xml = gzip.decompress((epg_env.profile / "epg.xml.gz").read_bytes())
+    for data in (disk_xml, disk_gz_xml):
+        assert b"https://cdn.example.com" not in data
+        assert b"HTTP://img.example.com" not in data
+        assert b'<icon src="/logo/ch1-local"/>' in data
+        assert ET.fromstring(data).tag == "tv"
+
+
+def test_download_preserves_remote_icons_when_disabled(epg_env, monkeypatch):
+    flow_epg = _m("resources.lib.flow_epg")
+    _patch_epg_source(monkeypatch)
+    raw_xml = _make_xmltv_with_icons(min_bytes=60_000)
+    _patch_urlopen(monkeypatch, _FakeResponse(gzip.compress(raw_xml)))
+
+    provider = flow_epg.FlowEPGProvider(strip_remote_icons=False)
+    out = provider._download_epg_fallback(force=True)
+    assert out == epg_env.profile / "epg.xml"
+
+    disk_xml = (epg_env.profile / "epg.xml").read_bytes()
+    disk_gz_xml = gzip.decompress((epg_env.profile / "epg.xml.gz").read_bytes())
+    assert b"https://cdn.example.com/ch1.png" in disk_xml
+    assert b"https://cdn.example.com/ch1.png" in disk_gz_xml
+
+
+def test_sanitize_existing_epg_files_cleans_disk_and_invalidates_cache(epg_env):
+    flow_epg = _m("resources.lib.flow_epg")
+    dirty_xml = _make_xmltv_with_icons(min_bytes=60_000)
+    xml_path = epg_env.profile / "epg.xml"
+    gz_path = epg_env.profile / "epg.xml.gz"
+    xml_path.write_bytes(dirty_xml)
+    gz_path.write_bytes(gzip.compress(dirty_xml))
+
+    provider = flow_epg.FlowEPGProvider(strip_remote_icons=True)
+    provider._cached_xml = b"stale"
+    provider._cached_gz = b"stale"
+
+    ext_path, data, _etag, _mtime, _is_gz = provider.get_epg_stream(compressed=False)
+    assert ext_path is not None
+    assert data is None
+    assert provider._cached_xml is None
+    assert provider._cached_gz is None
+
+    clean_xml = xml_path.read_bytes()
+    clean_gz_xml = gzip.decompress(gz_path.read_bytes())
+    assert b"https://cdn.example.com" not in clean_xml
+    assert b"https://cdn.example.com" not in clean_gz_xml
+    assert b"HTTP://img.example.com" not in clean_xml
+    assert b"HTTP://img.example.com" not in clean_gz_xml
+    assert b'<icon src="/logo/ch1-local"/>' in clean_xml
+    assert provider.sanitize_existing_epg_files() is False
+
+
+def test_download_returns_none_without_urlopen_when_epg_source_and_fallback_empty(epg_env, monkeypatch):
+    flow_epg = _m("resources.lib.flow_epg")
+    _patch_epg_source(monkeypatch, url="")
+    urlopen_calls = []
+    monkeypatch.setattr(
+        flow_epg.urllib.request,
+        "urlopen",
+        lambda *a, **k: urlopen_calls.append((a, k)) or pytest.fail("urlopen must not be called"),
+    )
+    assert flow_epg.REMOTE_EPG_FALLBACK_URL == ""
+    provider = flow_epg.FlowEPGProvider()
+    assert provider.epg_source == ""
+    assert provider._download_epg_fallback(force=True) is None
+    assert urlopen_calls == []
