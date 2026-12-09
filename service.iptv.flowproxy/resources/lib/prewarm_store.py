@@ -169,6 +169,7 @@ def save_playlist_snapshot(
     port: int,
     channel_count: int = 0,
     fsync: bool = True,
+    app_version: str = "",
 ) -> bool:
     """Persist the local playlist. Refuses payloads with non-local URLs or secrets."""
     data = bytes(m3u_bytes or b"")
@@ -185,6 +186,7 @@ def save_playlist_snapshot(
                 etag_m3u=_etag(data),
                 channel_count=int(channel_count or 0),
                 port=int(port or 0),
+                app_version=str(app_version or ""),
                 **presence,
             )
         return True
@@ -205,6 +207,7 @@ def invalidate_playlist_snapshot(profile_dir: str, fsync: bool = False) -> None:
             "etag_m3u",
             "channel_count",
             "port",
+            "app_version",
             "has_disney_session",
             "has_dgo_session",
             "has_dgo_device_creds",
@@ -220,8 +223,12 @@ def invalidate_playlist_snapshot(profile_dir: str, fsync: bool = False) -> None:
             )
 
 
-def load_playlist_snapshot(profile_dir: str, expected_port: Optional[int] = None,
-                           max_age_s: float = 86400) -> Optional[Snapshot]:
+def load_playlist_snapshot(
+    profile_dir: str,
+    expected_port: Optional[int] = None,
+    max_age_s: float = 86400,
+    expected_version: str = "",
+) -> Optional[Snapshot]:
     try:
         with open(os.path.join(profile_dir, PLAYLIST_NAME), "rb") as fh:
             data = fh.read()
@@ -244,6 +251,8 @@ def load_playlist_snapshot(profile_dir: str, expected_port: Optional[int] = None
         if recorded is not None and bool(recorded) != exists_now:
             return None
     if expected_port is not None and int(meta.get("port") or 0) != int(expected_port):
+        return None
+    if expected_version and str(meta.get("app_version") or "") != str(expected_version):
         return None
     if meta.get("etag_m3u") and meta["etag_m3u"] != _etag(data):
         return None

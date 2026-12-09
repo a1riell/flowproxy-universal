@@ -100,7 +100,8 @@ def test_light_defaults_to_720p():
     profile = device_profile.get_device_profile(mode_override="light")
     res, bandwidth = device_profile.resolve_disney_resolution("auto", profile=profile)
     assert res == "720p"
-    assert bandwidth == 4_500_000
+    # 5.5 Mbps + 30fps is required for 720p@29.97fps streams on light devices
+    assert bandwidth == 5_500_000
 
 
 def test_high_profile_allows_1080p_16mbps():

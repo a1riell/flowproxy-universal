@@ -1,4 +1,4 @@
-"""Background service entrypoint for Kodi: service.iptv.flowproxy v2.1.4 Universal."""
+"""Background service entrypoint for Kodi: service.iptv.flowproxy v2.1.5 Universal."""
 
 from __future__ import annotations
 
@@ -38,6 +38,7 @@ from resources.lib.kodi_rpc import (
     set_addon_enabled,
     wait_for_pvr_settle,
 )
+from resources.lib.pvr_fullscreen_guard import PvrFullscreenGuard, create_kodi_player_hook
 from resources.lib.pvr_provision import ProvisionResult, provision_pvr
 from resources.lib.utils import (
     clear_active_port,
@@ -49,7 +50,7 @@ from resources.lib.utils import (
 )
 
 ADDON_ID = "service.iptv.flowproxy"
-ADDON_VERSION = "2.1.4"
+ADDON_VERSION = "2.1.5"
 DEFAULT_PORT = 18080
 DISNEY_CATALOG_POLL_INTERVAL = 60.0
 DISNEY_SNAPSHOT_PULL_INTERVAL = 600.0
@@ -162,7 +163,9 @@ def _valid_snapshot_on_disk(port: int) -> bool:
         from resources.lib.fs_utils import get_addon_profile_dir
 
         snap = prewarm_store.load_playlist_snapshot(
-            str(get_addon_profile_dir(ADDON_ID)), expected_port=int(port)
+            str(get_addon_profile_dir(ADDON_ID)),
+            expected_port=int(port),
+            expected_version=ADDON_VERSION,
         )
         return snap is not None and bool(snap.payload)
     except Exception:
@@ -715,6 +718,8 @@ def main() -> None:
 
     if IN_KODI and xbmc is not None:
         monitor = xbmc.Monitor()
+        fs_guard = PvrFullscreenGuard()
+        _fs_player = create_kodi_player_hook(fs_guard)
         prov_res = _ensure_dependencies_and_settings(_bound_port)
         if hasattr(xbmc, "executeJSONRPC") and not _aborted(monitor):
             threading.Thread(
@@ -733,12 +738,14 @@ def main() -> None:
         next_dgo_maint = time.monotonic() + 15.0
         try:
             while not _aborted(monitor):
-                if monitor.waitForAbort(2):
+                wait_sec = 0.5 if fs_guard.has_pending() else 2
+                if monitor.waitForAbort(wait_sec):
                     break
                 if _aborted(monitor):
                     break
                 _sample_kodi_playing()
                 now_mono = time.monotonic()
+                fs_guard.tick(now_mono)
                 _watchdog_tick(now_mono)
                 next_disney_check = _tick_disney_catalog_refresh(
                     now_mono, next_disney_check
@@ -753,6 +760,7 @@ def main() -> None:
                     now_mono, next_dgo_maint
                 )
         finally:
+            _fs_player = None
             _stop_event.set()
             try:
                 shutdown_server()

@@ -62,7 +62,16 @@ def test_http_server_uses_prewarm_only_before_resolver_and_live_after(monkeypatc
     monkeypatch.setattr(http_server, "_get_cached_profile_dir", lambda: tmp_path)
 
     stale = b'#EXTM3U\n#EXTINF:-1 tvg-id="old",Old Event\nhttp://127.0.0.1:18080/disney/live/old.m3u8\n'
-    assert prewarm_store.save_playlist_snapshot(str(tmp_path), stale, 18080, channel_count=1) is True
+    assert (
+        prewarm_store.save_playlist_snapshot(
+            str(tmp_path),
+            stale,
+            18080,
+            channel_count=1,
+            app_version=http_server.APP_VERSION,
+        )
+        is True
+    )
 
     class _Cap:
         def __init__(self):

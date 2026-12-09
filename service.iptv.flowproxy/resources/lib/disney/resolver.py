@@ -8,9 +8,10 @@ from typing import Any, Callable, Dict, Iterable, Optional, Tuple
 from .contract import ChromeWebContract, VALID_DISNEY_BINDING_RE
 from ..utils import HttpKeepAlivePool, create_verified_ssl_context, get_addon_setting
 try:
-    from ..device_profile import get_device_profile, resolve_disney_resolution
+    from ..device_profile import get_device_profile, resolve_disney_fps, resolve_disney_resolution
 except ImportError:
     get_device_profile = None
+    resolve_disney_fps = None
     resolve_disney_resolution = None
 
 MAX_BINDINGS = 64
@@ -43,6 +44,7 @@ class BindingRecord:
     session_epoch: int = 1
     playback_context: Optional[PlaybackContext] = None
     last_resolved_at: float = 0.0
+    resolved_variant: Tuple[str, int] = ("", 0)
 
 class DisneyResolverBusyError(RuntimeError):
     status = 503
@@ -87,6 +89,7 @@ class DisneyStreamResolver:
                     int(data.get("session_epoch", 1)),
                     old.playback_context if same_id else None,
                     old.last_resolved_at if same_id else 0.0,
+                    old.resolved_variant if same_id else ("", 0),
                 )
                 self._records[binding] = rec; self._records.move_to_end(binding)
             while len(self._records) > MAX_BINDINGS:
@@ -106,8 +109,8 @@ class DisneyStreamResolver:
             return self.http_pool.request(method, url, headers=headers, body=body, timeout=12.0, max_bytes=MAX_RESPONSE_BYTES, retry_reused=False)
         finally: self._http_gate.release()
 
-    def _resolve_once(self, rec: BindingRecord, resolution: str):
-        token, generation = self._snapshot(); payload = self.contract.build_playback_payload(rec.resource_id, rec.content_type, resolution, include_vp9=False)
+    def _resolve_once(self, rec: BindingRecord, resolution: str, fps: int = 60):
+        token, generation = self._snapshot(); payload = self.contract.build_playback_payload(rec.resource_id, rec.content_type, resolution, fps=fps, include_vp9=False)
         response = self._request("POST", self.contract.PLAYBACK_ENDPOINT, self.contract.build_playback_headers(token), json.dumps(payload).encode())
         if response.status == 401:
             err = PermissionError("Disney playback unauthorized")
@@ -126,14 +129,21 @@ class DisneyStreamResolver:
         kind = DrmEndpointKind.LINEAR if rec.content_type == "linear" or rec.binding.startswith("disney-linear-") else DrmEndpointKind.EVENT
         return PlaybackContext(url, rights, kind, expiry, rights_expiry, time.time()), token, generation
 
-    def resolve_manifest(self, binding: str, max_resolution: str = "1280x720") -> str:
+    def resolve_manifest(self, binding: str, max_resolution: str = "1280x720", max_fps: int = 60) -> str:
+        variant = (max_resolution, int(max_fps))
         deadline = time.monotonic() + 12.0
         for _attempt in range(2):
             with self._lock:
                 self._purge(); rec = self._records.get(binding)
                 if not rec: raise KeyError(binding)
                 self._records.move_to_end(binding); ctx = rec.playback_context
-                if ctx and time.time() - rec.last_resolved_at < self.reuse_ttl_seconds and not ctx.is_url_expired and not ctx.is_rights_expired:
+                if (
+                    ctx
+                    and time.time() - rec.last_resolved_at < self.reuse_ttl_seconds
+                    and not ctx.is_url_expired
+                    and not ctx.is_rights_expired
+                    and rec.resolved_variant == variant
+                ):
                     return ctx.manifest_url
                 cond = self._flight.get(binding)
                 if cond is not None:
@@ -144,13 +154,20 @@ class DisneyStreamResolver:
                         cond.wait(timeout=min(rem, 0.5))
                     rec2 = self._records.get(binding)
                     ctx2 = rec2.playback_context if rec2 else None
-                    if rec2 and ctx2 and time.time() - rec2.last_resolved_at < self.reuse_ttl_seconds and not ctx2.is_url_expired and not ctx2.is_rights_expired:
+                    if (
+                        rec2
+                        and ctx2
+                        and time.time() - rec2.last_resolved_at < self.reuse_ttl_seconds
+                        and not ctx2.is_url_expired
+                        and not ctx2.is_rights_expired
+                        and rec2.resolved_variant == variant
+                    ):
                         return ctx2.manifest_url
                     continue
                 cond = threading.Condition(self._lock); self._flight[binding] = cond
             try:
                 try:
-                    context, token, generation = self._resolve_once(rec, max_resolution)
+                    context, token, generation = self._resolve_once(rec, max_resolution, fps=variant[1])
                 except PermissionError as exc:
                     refresh = getattr(self.session_manager, "refresh_if_generation", None)
                     if not refresh: raise
@@ -158,11 +175,11 @@ class DisneyStreamResolver:
                         fallback_gen = self._tokens.get(binding, ("", 0))[1]
                     used_gen = getattr(exc, "used_generation", fallback_gen)
                     refresh(failed_generation=used_gen, timeout_seconds=12.0)
-                    context, token, generation = self._resolve_once(rec, max_resolution)
+                    context, token, generation = self._resolve_once(rec, max_resolution, fps=variant[1])
                 with self._lock:
                     current = self._records.get(binding)
                     if current:
-                        self._records[binding] = BindingRecord(binding, current.resource_ref, current.resource_id, current.content_type, current.profile_id, current.session_epoch, context, time.time())
+                        self._records[binding] = BindingRecord(binding, current.resource_ref, current.resource_id, current.content_type, current.profile_id, current.session_epoch, context, time.time(), variant)
                         self._tokens[binding] = (token, generation)
                         self._records.move_to_end(binding)
                 return context.manifest_url
@@ -195,6 +212,21 @@ class DisneyStreamResolver:
                     self._tokens[binding] = (token, used_gen)
                 response = self._request("POST", endpoint, self.contract.build_license_headers(token, ctx.rights_context, len(challenge_bytes)), challenge_bytes)
         return response.status, response.body, dict(response.headers.items()) if hasattr(response.headers, "items") else dict(response.headers or {})
+
+    def invalidate_playback_contexts(self) -> None:
+        with self._lock:
+            for key, rec in list(self._records.items()):
+                self._records[key] = BindingRecord(
+                    rec.binding,
+                    rec.resource_ref,
+                    rec.resource_id,
+                    rec.content_type,
+                    rec.profile_id,
+                    rec.session_epoch,
+                    None,
+                    0.0,
+                    ("", 0),
+                )
 
     def clear(self):
         with self._lock: self._records.clear(); self._tokens.clear()
@@ -311,14 +343,18 @@ class DisneyResolver:
         self.stream_resolver.register_bindings([{**bindings[binding], "binding": binding}])
         selected = self.max_resolution
         bandwidth = 0
+        fps = 60
         try:
+            profile = get_device_profile() if get_device_profile else None
             if resolve_disney_resolution:
-                selected, bandwidth = resolve_disney_resolution(selected, get_device_profile() if get_device_profile else None)
+                selected, bandwidth = resolve_disney_resolution(selected, profile)
+            if resolve_disney_fps:
+                fps = resolve_disney_fps(self.max_resolution, profile)
         except Exception:
             pass
         wh = "1920x1080" if selected == "1080p" else "1280x720"
         try:
-            return self.stream_resolver.resolve_manifest(binding, max_resolution=wh)
+            return self.stream_resolver.resolve_manifest(binding, max_resolution=wh, max_fps=fps)
         except KeyError as exc:
             raise ValueError(f"Binding Disney no encontrado: {binding}") from exc
 

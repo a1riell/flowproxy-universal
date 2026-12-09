@@ -59,10 +59,37 @@ class ChromeWebContract:
         return h
 
     @classmethod
-    def build_playback_payload(cls, resource_id: str, content_type: str = "live", max_resolution: str = "1280x720", fps: int = 60, include_vp9: bool = False) -> Dict[str, Any]:
+    def build_playback_payload(
+        cls,
+        resource_id: str,
+        content_type: str = "live",
+        max_resolution: str = "1280x720",
+        fps: int = 60,
+        include_vp9: bool = False,
+        max_slide_duration: str = "15_MIN",
+    ) -> Dict[str, Any]:
+        req_fps = 30 if int(60 if fps is None else fps) <= 30 else 60
+        slide_dur = (
+            "4_HOUR"
+            if str(max_slide_duration or "").strip().upper() == "4_HOUR"
+            else "15_MIN"
+        )
         codecs = ["h.264"] + (["vp9"] if include_vp9 else [])
-        attrs: Dict[str, Any] = {"resolution": {"max": [max_resolution]}, "protocol": "HTTPS", "assetInsertionStrategies": {"point": "SGAI", "range": "SGAI"}, "playbackInitiationContext": "ONLINE", "frameRates": [fps], "videoSegmentTypes": ["FMP4"], "encryption": ["ctr"], "codecs": {"video": codecs, "audio": [{"name": "aac", "muxed": False}]}, "maxSlideDuration": "4_HOUR", "supportsPlaylistFiltering": True, "iframe": False}
-        if content_type == "live": attrs.update({"minLiveSegmentTargetDuration": 3, "supportsVp9Hdr": bool(include_vp9)})
+        attrs: Dict[str, Any] = {
+            "resolution": {"max": [max_resolution]},
+            "protocol": "HTTPS",
+            "assetInsertionStrategies": {"point": "SGAI", "range": "SGAI"},
+            "playbackInitiationContext": "ONLINE",
+            "frameRates": [req_fps],
+            "videoSegmentTypes": ["FMP4"],
+            "encryption": ["ctr"],
+            "codecs": {"video": codecs, "audio": [{"name": "aac", "muxed": False}]},
+            "maxSlideDuration": slide_dur,
+            "supportsPlaylistFiltering": True,
+            "iframe": False,
+        }
+        if content_type == "live":
+            attrs.update({"minLiveSegmentTargetDuration": 3, "supportsVp9Hdr": bool(include_vp9)})
         return {"playbackId": resource_id, "playback": {"attributes": attrs}}
 
 

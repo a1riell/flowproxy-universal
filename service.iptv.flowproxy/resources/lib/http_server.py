@@ -305,7 +305,12 @@ def _repair_playlist_snapshot_async(body: bytes, port: int, channel_count: int) 
         global _playlist_repair_inflight
         try:
             if not save_playlist_snapshot(
-                profile_dir, body, port, channel_count=channel_count, fsync=False
+                profile_dir,
+                body,
+                port,
+                channel_count=channel_count,
+                fsync=False,
+                app_version=APP_VERSION,
             ):
                 logger.warning("No se pudo reparar el snapshot de playlist ausente")
         except (OSError, TypeError, ValueError) as exc:
@@ -324,7 +329,7 @@ def _repair_playlist_snapshot_async(body: bytes, port: int, channel_count: int) 
 # ---------------------------------------------------------------------------
 # Disney+ (v1.6.0): compuertas locales, sin red ni imports pesados
 # ---------------------------------------------------------------------------
-APP_VERSION = "2.1.4"
+APP_VERSION = "2.1.5"
 DISNEY_BINDING_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_\-]{0,159}$")
 DISNEY_LICENSE_MAX_BYTES = 1024 * 1024
 DGO_LICENSE_MAX_BYTES = 1024 * 1024
@@ -441,7 +446,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
     """Manejador de peticiones HTTP/1.1 para endpoints de Flow."""
 
     protocol_version = "HTTP/1.1"
-    server_version = "FlowProxy/2.1.4"
+    server_version = f"FlowProxy/{APP_VERSION}"
     timeout = 5.0
     disable_nagle_algorithm = True
     # No se instancia al importar: el resolver se crea de forma perezosa
@@ -1875,9 +1880,11 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
             log_warn(f"Error resolviendo Disney {binding}: {type(err).__name__}")
             self.send_error(503, "Error resolviendo stream Disney+")
             return
+        self.close_connection = True
         self.send_response(302)
         self.send_header("Location", target_url)
         self.send_header("Content-Length", "0")
+        self.send_header("Connection", "close")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Cache-Control", "no-cache, no-store")
         self.end_headers()
@@ -1931,7 +1938,13 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 if str(key).lower() == "content-type" and value:
                     ctype = str(value)
                     break
-        self._send_simple(int(status), bytes(resp_body or b""), ctype)
+        self.close_connection = True
+        self._send_simple(
+            int(status),
+            bytes(resp_body or b""),
+            ctype,
+            extra={"Connection": "close"},
+        )
 
     # -- DGO Backup (v2.1.0, opt-in) --------------------------------------
     def _handle_dgo_status(self, is_head: bool = False) -> None:
@@ -2089,7 +2102,13 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 if str(key).lower() == "content-type" and value:
                     ctype = str(value)
                     break
-        self._send_simple(int(status), bytes(resp_body or b""), ctype)
+        self.close_connection = True
+        self._send_simple(
+            int(status),
+            bytes(resp_body or b""),
+            ctype,
+            extra={"Connection": "close"},
+        )
 
     @staticmethod
     def _dgo_m3u_lines(
@@ -2371,7 +2390,11 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
     def _serve_prewarm_playlist(self, is_head: bool = False) -> bool:
         """Sirve el snapshot local sin instanciar resolvers durante el arranque."""
         try:
-            snap = load_playlist_snapshot(str(_get_cached_profile_dir()), expected_port=self.server.server_port)
+            snap = load_playlist_snapshot(
+                str(_get_cached_profile_dir()),
+                expected_port=self.server.server_port,
+                expected_version=APP_VERSION,
+            )
         except (OSError, TypeError, ValueError):
             snap = None
         if snap is None:
@@ -2590,6 +2613,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                     int(self.server.server_port),
                     channel_count=mappings_len + magma_len + dl + dgo_len,
                     fsync=False,
+                    app_version=APP_VERSION,
                 )
                 if not saved:
                     logger.warning("No se pudo guardar el snapshot de playlist")

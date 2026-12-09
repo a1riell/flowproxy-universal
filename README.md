@@ -1,9 +1,9 @@
-# Flow IPTV Universal v2.1.4 (`service.iptv.flowproxy`)
+# Flow IPTV Universal v2.1.5 (`service.iptv.flowproxy`)
 
 **Proxy IPTV local, autónomo y multi-dispositivo para Kodi 19, 20 y 21.**
 Resuelve **Flow Telecom Argentina**, la categoría **\[17\] MAGMA**, **\[18\]/\[19\] Disney+ / ESPN en Vivo** y la categoría opt-in **\[20\] DGO BACKUP**, sirve la **guía EPG oficial de Flow** y ofrece **TV en Vivo directa a 1 clic** sin exigir PVR. Funciona en Windows, Linux, macOS, Android/Android TV, CoreELEC/LibreELEC y Raspberry Pi, y convive sin conflictos con **Xuper TV**.
 
-> **Versión:** 2.1.4 · **ID:** `service.iptv.flowproxy` · **Nombre visible:** Flow IPTV Universal
+> **Versión:** 2.1.5 · **ID:** `service.iptv.flowproxy` · **Nombre visible:** Flow IPTV Universal
 > **Compatibilidad:** Kodi 19 (Matrix), Kodi 20 (Nexus), Kodi 21 (Omega) · Python 3.8 – 3.14
 
 ---
@@ -145,10 +145,10 @@ El add-on detecta **RAM total/disponible, arquitectura, bits, CMA y plataforma**
 | Perfil | Cuándo se elige | Resolución Disney+ | Bitrate máx. | Workers HTTP | Logos simultáneos | Caché FHD / M3U |
 |---|---|---|---|---|---|---|
 | **Auto** | Analiza el hardware y selecciona Light, Balanced o High | Según perfil | Según perfil | Según perfil | Según perfil | Según perfil |
-| **Light Android** | ≤ 1,5 GiB de RAM, ARM 32 bits, sticks Android de 1 GiB o CMA < 256 MiB | 720p | 4,5 Mbps | 6 | 2 | 256 / 6 |
-| **Light Linux (`light_linux`)** | CoreELEC/LibreELEC o Linux embebido con ~1 GiB (≤ 1,5 GiB; RAM disponible ≥ 400 MiB o Linux embebido) | 1080p | 8 Mbps | 8 | 3 | 256 / 10 |
-| **Balanced** | 2–4 GiB en Android TV/ARM; equipos sin clasificación específica | 720p | 8 Mbps | 10 | 3 | 512 / 12 |
-| **High** | Más de 4 GiB y 64 bits (PC, mini PC, Apple Silicon) | 1080p | 16 Mbps | 16 | 6 | 1024 / 24 |
+| **Light Android** | ≤ 1,5 GiB de RAM, ARM 32 bits, sticks Android de 1 GiB o CMA < 256 MiB | 720p (30 fps) | 5,5 Mbps | 6 | 2 | 256 / 6 |
+| **Light Linux (`light_linux`)** | CoreELEC/LibreELEC o Linux embebido con ~1 GiB (≤ 1,5 GiB; RAM disponible ≥ 400 MiB o Linux embebido) | 720p (30 fps) | 5,5 Mbps | 8 | 3 | 256 / 10 |
+| **Balanced** | 2–4 GiB en Android TV/ARM; equipos sin clasificación específica | 720p (60 fps) | 8,5 Mbps | 10 | 3 | 512 / 12 |
+| **High** | Más de 4 GiB y 64 bits (PC, mini PC, Apple Silicon) | 1080p (60 fps) | 16 Mbps | 16 | 6 | 1024 / 24 |
 
 Ajustes asociados al perfil:
 
