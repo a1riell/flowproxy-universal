@@ -352,3 +352,7 @@ msgctxt "#32148"
 msgid "DGO disabled (opt-in in Settings)"
 msgstr "DGO deshabilitado (opt-in en Ajustes)"
 
+msgctxt "#32149"
+msgid "HD 30 fps (720p30, low CPU)"
+msgstr "HD 30 fps (720p30, bajo CPU)"
+

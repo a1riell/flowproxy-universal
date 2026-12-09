@@ -157,6 +157,7 @@
                     <constraints>
                         <options>
                             <option label="32022">auto</option>
+                            <option label="32149">720p30</option>
                             <option label="32046">720p</option>
                             <option label="32047">1080p</option>
                         </options>

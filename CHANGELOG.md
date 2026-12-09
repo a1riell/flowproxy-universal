@@ -2,19 +2,22 @@
 
 ## [2.1.5] - 2026-12-09
 
-Endurecimiento de reproducción Disney+ BAMGrid (FPS/bitrate adaptativo por perfil, ventana `15_MIN` por defecto y cierre HTTP en rutas Disney) y guardia *one-shot* de transición a pantalla completa en PVR TV.
+Endurecimiento de reproducción Disney+ BAMGrid (`maxSlideDuration="15_MIN"` por defecto, `frameRates=[60]` por defecto + `stream_selection_type=manual-osd` para selector OSD completo, opción explícita `720p30` de bajo CPU y cierre HTTP en rutas Disney) y guardia *one-shot* de transición a pantalla completa en PVR TV.
 
 ### Added
 
 - **Guardia de transición a pantalla completa PVR (`resources/lib/pvr_fullscreen_guard.py`, `service.py`):**
   - Nuevo módulo puro Python 3.8+ `PvrFullscreenGuard` + `create_kodi_player_hook()` que registra canales `pvr://channels/tv/` iniciados desde ventanas launcher (`10000`, `10700`, `10702`, `10703`, `10705`) dentro de los callbacks de `xbmc.Player` sin invocar UI ni JSON-RPC en dichos callbacks.
-  - En el bucle principal de `service.py` (`wait_sec = 0.5` cuando está armado, `2` en reposo), tras `SETTLE_DELAY_SEC = 0.6` y dentro de `MAX_WAIT_SEC = 15.0`, verifica en el hilo principal que haya reproducción activa de video PVR, que no esté ya en `fullscreenvideo`, que la ventana siga siendo la de origen, que no haya diálogos bloqueantes ni OSD abiertos y que `pvrplayback.switchtofullscreenchanneltypes` esté en `(1, 3)` (cacheado `300 s`), ejecutando `Action(FullScreen)` una sola vez si falló la transición automática de Kodi.
+  - En el bucle principal de `service.py` (`wait_sec = 0.5` cuando está armado, `2` en reposo), tras `SETTLE_DELAY_SEC = 0.6` y dentro de `MAX_WAIT_SEC = 15.0`, verifica en el hilo principal que haya reproducción activa de video PVR, que no esté ya en `fullscreenvideo`, que la ventana siga siendo la de origen, que no haya diálogos bloqueantes ni OSD abiertos y que `pvrplayback.switchtofullscreenchanneltypes` esté en `(1, 3)` (cacheado `300 s`), ejecutando el builtin idempotente `ActivateWindow(fullscreenvideo)` una sola vez si falló la transición automática de Kodi.
+- **Opción explícita `720p30` (bajo CPU) en Disney+ (`resources/settings.xml`, `strings.po` `#32149`):**
+  - Añadida opción `<option label="32149">720p30</option>` (`HD 30 fps (720p30, low CPU)` / `HD 30 fps (720p30, bajo CPU)`) en `disney_max_resolution` entre `auto` y `720p`, aceptada por `DisneyResolver.refresh_settings()`, `_disney_m3u_lines()` y `resolve_disney_resolution()` / `resolve_disney_fps()` (`("720p", 5_500_000)` y `30 fps`).
 
 ### Changed
 
-- **Contrato y resolución adaptativa Disney+ (`resources/lib/disney/contract.py`, `resources/lib/device_profile.py`, `resources/lib/disney/resolver.py`):**
-  - `ChromeWebContract.build_playback_payload()` normaliza `frameRates=[30|60]` y `maxSlideDuration="15_MIN"` por defecto (aceptando solo `"15_MIN"` o `"4_HOUR"`).
-  - `ProfileParams` añade `disney_max_fps: int = 60`; `light` y `light_linux` pasan a `("720p", 5_500_000, fps=30)` (necesario para streams `720p@29.97fps`), `balanced` a `("720p", 8_500_000, fps=60)` y `high` a `("1080p", 16_000_000, fps=60)`. Nuevo helper `resolve_disney_fps()`.
+- **Contrato, selector `manual-osd` y perfiles Disney+ (`resources/lib/disney/contract.py`, `resources/lib/device_profile.py`, `resources/lib/disney/resolver.py`, `resources/lib/http_server.py`, `resources/lib/kodi_views.py`):**
+  - `ChromeWebContract.build_playback_payload()` normaliza `frameRates=[30|60]` (`[60]` por defecto) y `maxSlideDuration="15_MIN"` por defecto (aceptando solo `"15_MIN"` o `"4_HOUR"`).
+  - `ProfileParams` añade `disney_max_fps: int = 60`; todos los perfiles (`light`, `light_linux`, `balanced`, `high`) usan `disney_max_fps = 60` (`8_500_000 bps` en `light`/`light_linux`/`balanced` a `720p`, `16_000_000 bps` en `high` a `1080p`) para incluir `720p60`, `720p30` y `540p` en el manifiesto cuando `disney_max_resolution` es `auto`/`720p`/`1080p`, reservando `5_500_000 bps` + `30 fps` para la opción explícita `720p30`.
+  - `_disney_m3u_lines()` y `configure_live_inputstream()` emiten `stream_selection_type=manual-osd` uniformemente (reemplazando `fixed-res`) para exponer todas las calidades en el selector de video del OSD de Kodi.
   - `BindingRecord` incorpora `resolved_variant: Tuple[str, int]`; `DisneyStreamResolver.resolve_manifest()` acepta `max_fps` y solo reutiliza caché si coincide `(max_resolution, max_fps)`. `DisneyResolver.resolve_stream()` resuelve y pasa `max_fps`, y `refresh_settings()` invalida contextos cacheados al cambiar `disney_max_resolution`.
 - **Rutas HTTP Disney+ (`resources/lib/http_server.py`):**
   - `APP_VERSION = "2.1.5"`; `_handle_disney_live()` y `_handle_disney_license()` fuerzan `self.close_connection = True` y cabecera `Connection: close`.

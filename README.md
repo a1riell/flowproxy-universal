@@ -59,7 +59,7 @@ Flow IPTV Universal es un **servicio + add-on de video** que se ejecuta dentro d
 - **\[19\] Disney+ Eventos**: eventos en vivo.
 - Catálogo obtenido con la **API Explore v1.20** de Disney+ (sets lineales y eventos).
 - Reproducción HLS protegida con **Widevine** a través del CDM del dispositivo y `inputstream.adaptive`; el add-on **no incluye claves Widevine**.
-- Resolución y ancho de banda se ajustan al perfil de hardware (720p u 1080p).
+- Resolución, FPS y selector de calidad Disney+: todos los perfiles usan `maxSlideDuration="15_MIN"`, `frameRates=[60]` por defecto y `stream_selection_type=manual-osd` para exponer `720p60`, `720p30` y `540p` en el OSD de Kodi; los ajustes de Disney+ permiten además elegir explícitamente `720p30` (bajo CPU, `5,5 Mbps` / `30 fps`), `720p` o `1080p`.
 - **`PLAYING_STALE_REFRESH_SECONDS=900.0`**: durante una reproducción activa se aplica una ventana de gracia de **900 segundos** antes de refrescar el catálogo, para evitar cortes y micro-pausas. Fuera de reproducción el sondeo es más frecuente.
 - **ETag/304** en lista M3U y EPG: si el cliente envía `If-None-Match` y el recurso no cambió, el proxy responde `304 Not Modified` sin reenviar el cuerpo.
 - El fragmento XMLTV de Disney+ se inyecta en la guía y se procesa en **bloques de hasta 64 KB**, sin cargar el XMLTV completo en memoria.
@@ -145,8 +145,8 @@ El add-on detecta **RAM total/disponible, arquitectura, bits, CMA y plataforma**
 | Perfil | Cuándo se elige | Resolución Disney+ | Bitrate máx. | Workers HTTP | Logos simultáneos | Caché FHD / M3U |
 |---|---|---|---|---|---|---|
 | **Auto** | Analiza el hardware y selecciona Light, Balanced o High | Según perfil | Según perfil | Según perfil | Según perfil | Según perfil |
-| **Light Android** | ≤ 1,5 GiB de RAM, ARM 32 bits, sticks Android de 1 GiB o CMA < 256 MiB | 720p (30 fps) | 5,5 Mbps | 6 | 2 | 256 / 6 |
-| **Light Linux (`light_linux`)** | CoreELEC/LibreELEC o Linux embebido con ~1 GiB (≤ 1,5 GiB; RAM disponible ≥ 400 MiB o Linux embebido) | 720p (30 fps) | 5,5 Mbps | 8 | 3 | 256 / 10 |
+| **Light Android** | ≤ 1,5 GiB de RAM, ARM 32 bits, sticks Android de 1 GiB o CMA < 256 MiB | 720p (60 fps; opc. `720p30`) | 8,5 Mbps (`5,5` en `720p30`) | 6 | 2 | 256 / 6 |
+| **Light Linux (`light_linux`)** | CoreELEC/LibreELEC o Linux embebido con ~1 GiB (≤ 1,5 GiB; RAM disponible ≥ 400 MiB o Linux embebido) | 720p (60 fps; opc. `720p30`) | 8,5 Mbps (`5,5` en `720p30`) | 8 | 3 | 256 / 10 |
 | **Balanced** | 2–4 GiB en Android TV/ARM; equipos sin clasificación específica | 720p (60 fps) | 8,5 Mbps | 10 | 3 | 512 / 12 |
 | **High** | Más de 4 GiB y 64 bits (PC, mini PC, Apple Silicon) | 1080p (60 fps) | 16 Mbps | 16 | 6 | 1024 / 24 |
 

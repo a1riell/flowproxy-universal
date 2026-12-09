@@ -101,6 +101,16 @@ def test_settings_xml_valid_and_required_toggles_present():
     }
     assert expected.issubset(setting_ids)
 
+    disney_res = root.find(".//setting[@id='disney_max_resolution']")
+    assert disney_res is not None
+    opts = [(opt.attrib.get("label"), opt.text) for opt in disney_res.findall(".//option")]
+    assert opts == [
+        ("32022", "auto"),
+        ("32149", "720p30"),
+        ("32046", "720p"),
+        ("32047", "1080p"),
+    ]
+
 
 def test_exact_po_parity_between_es_es_and_en_gb():
     es = _parse_po(PO_ES)

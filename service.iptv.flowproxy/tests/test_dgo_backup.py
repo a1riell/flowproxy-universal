@@ -688,7 +688,7 @@ def test_m3u_dgo_backup_uses_isa21_drm_legacy_url_and_passes_prewarm_safe(tmp_pa
     assert prewarm_store._playlist_safe(body) is True
 
 
-def test_configure_live_inputstream_enforces_manual_osd_for_flow_dgo_and_fixed_res_for_disney():
+def test_configure_live_inputstream_enforces_manual_osd_uniformly():
     from resources.lib.kodi_views import configure_live_inputstream
 
     class _FakeItem:
@@ -704,7 +704,7 @@ def test_configure_live_inputstream_enforces_manual_osd_for_flow_dgo_and_fixed_r
 
     disney_item = _FakeItem()
     configure_live_inputstream(disney_item, manifest_kind="hls", max_bandwidth=9000000, max_resolution="1080p")
-    assert disney_item.props["inputstream.adaptive.stream_selection_type"] == "fixed-res"
+    assert disney_item.props["inputstream.adaptive.stream_selection_type"] == "manual-osd"
 
 
 def test_dgo_get_manifest_prunes_old_period_before_kid_check_and_allows_clear_period(tmp_path):

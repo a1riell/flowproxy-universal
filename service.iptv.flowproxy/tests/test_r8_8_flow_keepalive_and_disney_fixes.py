@@ -129,7 +129,7 @@ def test_http_server_uses_prewarm_only_before_resolver_and_live_after(monkeypatc
     assert b"Old Event" not in body2
 
 
-def test_disney_m3u_uses_fixed_res_and_adequate_bandwidth():
+def test_disney_m3u_uses_manual_osd_and_adequate_bandwidth():
     light_prof = device_profile.get_device_profile(
         mode_override="light",
         hw=device_profile.HardwareInfo(
@@ -150,7 +150,10 @@ def test_disney_m3u_uses_fixed_res_and_adequate_bandwidth():
     assert res1080 == "1080p" and bw1080 >= 9_000_000
 
     res720, bw720 = device_profile.resolve_disney_resolution("720p", light_prof)
-    assert res720 == "720p" and bw720 >= 5_500_000
+    assert res720 == "720p" and bw720 == 8_500_000
+
+    res720_30, bw720_30 = device_profile.resolve_disney_resolution("720p30", light_prof)
+    assert res720_30 == "720p" and bw720_30 == 5_500_000
 
     lines = http_server.FlowProxyHandler._disney_m3u_lines(
         "http://127.0.0.1:18080",
@@ -160,7 +163,8 @@ def test_disney_m3u_uses_fixed_res_and_adequate_bandwidth():
         None,
     )
     joined = "\n".join(lines)
-    assert "#KODIPROP:inputstream.adaptive.stream_selection_type=fixed-res" in joined
+    assert "#KODIPROP:inputstream.adaptive.stream_selection_type=manual-osd" in joined
+    assert "#KODIPROP:inputstream.adaptive.stream_selection_type=fixed-res" not in joined
     bw_lines = [
         int(line.split("=", 1)[1])
         for line in lines

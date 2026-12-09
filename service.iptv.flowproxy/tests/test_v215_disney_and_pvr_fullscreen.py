@@ -117,13 +117,13 @@ def test_profiles_disney_specs_and_fps_resolution():
     )
 
     assert light.disney_default_resolution == "720p"
-    assert light.disney_max_bandwidth_bps == 5_500_000
-    assert light.disney_max_fps == 30
+    assert light.disney_max_bandwidth_bps == 8_500_000
+    assert light.disney_max_fps == 60
 
     assert light_linux.subprofile == "light_linux"
     assert light_linux.disney_default_resolution == "720p"
-    assert light_linux.disney_max_bandwidth_bps == 5_500_000
-    assert light_linux.disney_max_fps == 30
+    assert light_linux.disney_max_bandwidth_bps == 8_500_000
+    assert light_linux.disney_max_fps == 60
 
     assert balanced.disney_default_resolution == "720p"
     assert balanced.disney_max_bandwidth_bps == 8_500_000
@@ -134,17 +134,29 @@ def test_profiles_disney_specs_and_fps_resolution():
     assert high.disney_max_fps == 60
 
     # resolve_disney_resolution
-    assert device_profile.resolve_disney_resolution("720p", light) == ("720p", 5_500_000)
-    assert device_profile.resolve_disney_resolution("720p", light_linux) == ("720p", 5_500_000)
+    assert device_profile.resolve_disney_resolution("720p30", light) == ("720p", 5_500_000)
+    assert device_profile.resolve_disney_resolution("720p30", light_linux) == ("720p", 5_500_000)
+    assert device_profile.resolve_disney_resolution("720p30", high) == ("720p", 5_500_000)
+    assert device_profile.resolve_disney_resolution("720p", light) == ("720p", 8_500_000)
+    assert device_profile.resolve_disney_resolution("720p", light_linux) == ("720p", 8_500_000)
     assert device_profile.resolve_disney_resolution("720p", balanced) == ("720p", 8_500_000)
+    assert device_profile.resolve_disney_resolution("720p", high) == ("720p", 16_000_000)
     assert device_profile.resolve_disney_resolution("1080p", light) == ("1080p", 9_000_000)
-    assert device_profile.resolve_disney_resolution("auto", light_linux) == ("720p", 5_500_000)
+    assert device_profile.resolve_disney_resolution("1080p", high) == ("1080p", 16_000_000)
+    assert device_profile.resolve_disney_resolution("auto", light) == ("720p", 8_500_000)
+    assert device_profile.resolve_disney_resolution("auto", light_linux) == ("720p", 8_500_000)
+    assert device_profile.resolve_disney_resolution("auto", balanced) == ("720p", 8_500_000)
+    assert device_profile.resolve_disney_resolution("auto", high) == ("1080p", 16_000_000)
 
     # resolve_disney_fps
-    assert device_profile.resolve_disney_fps("auto", light) == 30
-    assert device_profile.resolve_disney_fps("720p", light) == 30
+    assert device_profile.resolve_disney_fps("720p30", light) == 30
+    assert device_profile.resolve_disney_fps("720p30", light_linux) == 30
+    assert device_profile.resolve_disney_fps("720p30", balanced) == 30
+    assert device_profile.resolve_disney_fps("720p30", high) == 30
+    assert device_profile.resolve_disney_fps("auto", light) == 60
+    assert device_profile.resolve_disney_fps("720p", light) == 60
     assert device_profile.resolve_disney_fps("1080p", light) == 60
-    assert device_profile.resolve_disney_fps("auto", light_linux) == 30
+    assert device_profile.resolve_disney_fps("auto", light_linux) == 60
     assert device_profile.resolve_disney_fps("auto", balanced) == 60
     assert device_profile.resolve_disney_fps("720p", balanced) == 60
     assert device_profile.resolve_disney_fps("1080p", high) == 60
@@ -259,21 +271,73 @@ def test_disney_resolver_preserves_license_context_and_resolves_new_variant_on_s
     facade = DisneyResolver(session_manager=session, catalog_client=catalog, stream_resolver=sr)
     u_auto = facade.resolve_stream("disney-linear-espn")
     assert sent_payloads[-1]["playback"]["attributes"]["resolution"]["max"] == ["1280x720"]
-    assert sent_payloads[-1]["playback"]["attributes"]["frameRates"] == [30]
+    assert sent_payloads[-1]["playback"]["attributes"]["frameRates"] == [60]
 
-    # Change setting to 1080p and refresh_settings -> preserves active stream's license context (no 404!)
-    current_setting["disney_max_resolution"] = "1080p"
+    # Change setting to 720p30 and refresh_settings -> preserves active stream's license context (no 404!)
+    current_setting["disney_max_resolution"] = "720p30"
     facade.refresh_settings()
+    assert facade.max_resolution == "720p30"
     assert sr.get_license_context("disney-linear-espn") is not None
     lic_status, lic_body, _ = facade.proxy_license("disney-linear-espn", b"challenge")
     assert lic_status == 200 and lic_body == b"lic-ok"
 
-    # Next tune resolves 1080p@60 cleanly via variant-aware cache check
+    # Next tune resolves 720p@30 cleanly via variant-aware cache check
+    u_720p30 = facade.resolve_stream("disney-linear-espn")
+    assert u_720p30 != u_auto
+    assert sent_payloads[-1]["playback"]["attributes"]["resolution"]["max"] == ["1280x720"]
+    assert sent_payloads[-1]["playback"]["attributes"]["frameRates"] == [30]
+
+    # Change setting to 1080p and refresh_settings -> resolves 1080p@60 cleanly
+    current_setting["disney_max_resolution"] = "1080p"
+    facade.refresh_settings()
     u_1080 = facade.resolve_stream("disney-linear-espn")
-    assert u_1080 != u_auto
+    assert u_1080 != u_720p30
     assert sent_payloads[-1]["playback"]["attributes"]["resolution"]["max"] == ["1920x1080"]
     assert sent_payloads[-1]["playback"]["attributes"]["frameRates"] == [60]
     facade.close()
+
+
+def test_disney_m3u_and_configure_live_inputstream_emit_manual_osd_uniformly(monkeypatch):
+    from resources.lib.kodi_views import configure_live_inputstream
+
+    light = device_profile.get_device_profile("light", hw=_hw())
+    monkeypatch.setattr(device_profile, "get_device_profile", lambda: light)
+
+    for res_opt, expected_res, expected_bw in (
+        ("auto", "720p", "8500000"),
+        ("720p30", "720p", "5500000"),
+        ("720p", "720p", "8500000"),
+        ("1080p", "1080p", "9000000"),
+    ):
+        lines = http_server.FlowProxyHandler._disney_m3u_lines(
+            "http://127.0.0.1:18080",
+            {"disney-linear-espn": {"content_type": "linear", "title": "ESPN"}},
+            res_opt,
+            False,
+            None,
+        )
+        joined = "\n".join(lines)
+        assert "#KODIPROP:inputstream.adaptive.stream_selection_type=manual-osd" in joined
+        assert "#KODIPROP:inputstream.adaptive.stream_selection_type=fixed-res" not in joined
+        assert f"#KODIPROP:inputstream.adaptive.chooser_resolution_max={expected_res}" in joined
+        assert f"#KODIPROP:inputstream.adaptive.chooser_bandwidth_max={expected_bw}" in joined
+
+    class _FakeListItem:
+        def __init__(self):
+            self.props = {}
+
+        def setProperty(self, k, v):
+            self.props[k] = v
+
+    for kwargs in (
+        dict(manifest_kind="mpd", drm_legacy="org.w3.clearkey|abc"),
+        dict(manifest_kind="hls", max_bandwidth=5500000, max_resolution="720p"),
+        dict(manifest_kind="hls", max_bandwidth=8500000, max_resolution="720p"),
+        dict(manifest_kind="hls", max_bandwidth=16000000, max_resolution="1080p"),
+    ):
+        li = _FakeListItem()
+        configure_live_inputstream(li, **kwargs)
+        assert li.props["inputstream.adaptive.stream_selection_type"] == "manual-osd"
 
 
 # ---------------------------------------------------------------------------

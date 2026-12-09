@@ -18,7 +18,7 @@
         <assets>
             <icon>icon.png</icon>
         </assets>
-        <news lang="en">v2.1.5 Universal: Disney+ BAMGrid contract hardening (maxSlideDuration=15_MIN default, explicit frameRates=[30|60], light/light_linux 720p@30fps 5.5 Mbps, balanced 8.5 Mbps, variant-aware cache, Connection: close on /disney/live and /disney/license) and one-shot PVR TV fullscreen handoff recovery guard (pvr_fullscreen_guard.py).</news>
-        <news lang="es">v2.1.5 Universal: Endurecimiento de contrato Disney+ BAMGrid (maxSlideDuration=15_MIN por defecto, frameRates=[30|60] explícito, light/light_linux 720p@30fps 5,5 Mbps, balanced 8,5 Mbps, caché sensible a variante, Connection: close en /disney/live y /disney/license) y guardia one-shot de transición a pantalla completa en TV PVR (pvr_fullscreen_guard.py).</news>
+        <news lang="en">v2.1.5 Universal: Disney+ BAMGrid contract hardening (maxSlideDuration=15_MIN default, frameRates=[60] across profiles for manual-osd OSD quality selector including 720p60/720p30/540p, optional 720p30 low-CPU setting, variant-aware cache, Connection: close on /disney/live and /disney/license) and one-shot PVR TV fullscreen handoff recovery guard (pvr_fullscreen_guard.py).</news>
+        <news lang="es">v2.1.5 Universal: Endurecimiento de contrato Disney+ BAMGrid (maxSlideDuration=15_MIN por defecto, frameRates=[60] en todos los perfiles para selector manual-osd en OSD incluyendo 720p60/720p30/540p, opción 720p30 de bajo CPU, caché sensible a variante, Connection: close en /disney/live y /disney/license) y guardia one-shot de transición a pantalla completa en TV PVR (pvr_fullscreen_guard.py).</news>
     </extension>
 </addon>

@@ -123,11 +123,16 @@ def test_manual_profile_override(manual_mode):
 
 def test_resolve_disney_1080p_never_capped_at_4_5_mbps():
     light_prof = get_device_profile(mode_override="light", hw=_hw(ram_mib=1024, arch="armv7", bits=32))
-    # 5.5 Mbps + 30fps is required for 720p@29.97fps streams on light devices
-    assert light_prof.disney_max_bandwidth_bps == 5_500_000
+    # 8.5 Mbps + 60fps default exposes 720p60 + 720p30 for manual-osd; 720p30 opts into 5.5 Mbps + 30fps
+    assert light_prof.disney_max_bandwidth_bps == 8_500_000
+    assert light_prof.disney_max_fps == 60
     res_auto, bw_auto = resolve_disney_resolution("auto", light_prof)
     assert res_auto == "720p"
-    assert bw_auto == 5_500_000
+    assert bw_auto == 8_500_000
+
+    res_720p30, bw_720p30 = resolve_disney_resolution("720p30", light_prof)
+    assert res_720p30 == "720p"
+    assert bw_720p30 == 5_500_000
 
     res_1080, bw_1080 = resolve_disney_resolution("1080p", light_prof)
     assert res_1080 == "1080p"

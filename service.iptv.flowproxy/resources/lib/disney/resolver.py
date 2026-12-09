@@ -312,7 +312,7 @@ class DisneyResolver:
                     raw_ttl = str(get_addon_setting("disney_catalog_ttl_min", "10") or "10").strip()
             except Exception:
                 pass
-        if raw_res in ("auto", "720p", "1080p"):
+        if raw_res in ("auto", "720p30", "720p", "1080p"):
             res = raw_res
         if raw_ttl.isdigit():
             ttl_min = max(5, min(60, int(raw_ttl)))

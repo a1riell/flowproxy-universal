@@ -2205,7 +2205,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         from .device_profile import resolve_disney_resolution
 
         res, max_bw = resolve_disney_resolution(
-            max_resolution if max_resolution in ("720p", "1080p") else "auto"
+            max_resolution if max_resolution in ("720p30", "720p", "1080p") else "auto"
         )
         lines: list = []
         for bid, meta in sorted(bindings.items(), key=_key):
@@ -2238,7 +2238,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
             lines.append("#KODIPROP:inputstream=inputstream.adaptive")
             lines.append("#KODIPROP:mimetype=application/vnd.apple.mpegurl")
             lines.append("#KODIPROP:inputstream.adaptive.manifest_type=hls")
-            lines.append("#KODIPROP:inputstream.adaptive.stream_selection_type=fixed-res")
+            lines.append("#KODIPROP:inputstream.adaptive.stream_selection_type=manual-osd")
             lines.append(f"#KODIPROP:inputstream.adaptive.chooser_bandwidth_max={max_bw}")
             lines.append("#KODIPROP:inputstream.adaptive.license_type=com.widevine.alpha")
             lines.append(

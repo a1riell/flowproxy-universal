@@ -63,9 +63,9 @@ class ProfileParams:
 _CACHE_LOCK = threading.Lock()
 _CACHED_HW: Optional[HardwareInfo] = None
 _PROFILES = {
-    "light": (False, "720p", 5500000, 6, 2, 512 * 1024, 2, 256, 6, 12, 4, 30),
+    "light": (False, "720p", 8500000, 6, 2, 512 * 1024, 2, 256, 6, 12, 4, 60),
     "balanced": (True, "720p", 8500000, 10, 3, 1024 * 1024, 2, 512, 12, 16, 5, 60),
-    "light_linux": (False, "720p", 5500000, 8, 3, 1024 * 1024, 2, 256, 10, 12, 4, 30),
+    "light_linux": (False, "720p", 8500000, 8, 3, 1024 * 1024, 2, 256, 10, 12, 4, 60),
     "high": (True, "1080p", 16000000, 16, 6, 2 * 1024 * 1024, 4, 1024, 24, 24, 8, 60),
 }
 
@@ -255,11 +255,11 @@ def resolve_bool_with_profile(setting_val: str, profile_default: bool) -> bool:
 def resolve_disney_resolution(setting_val: str, profile: Optional[ProfileParams] = None) -> Tuple[str, int]:
     p = profile or get_device_profile()
     value = str(setting_val or "auto").lower().strip()
+    if value == "720p30":
+        return "720p", 5500000
     if value == "1080p":
         return "1080p", max(9000000, p.disney_max_bandwidth_bps)
     if value == "720p":
-        if int(getattr(p, "disney_max_fps", 60)) <= 30:
-            return "720p", 5500000
         return "720p", max(8500000, p.disney_max_bandwidth_bps)
     return p.disney_default_resolution, p.disney_max_bandwidth_bps
 
@@ -267,6 +267,8 @@ def resolve_disney_resolution(setting_val: str, profile: Optional[ProfileParams]
 def resolve_disney_fps(setting_val: str, profile: Optional[ProfileParams] = None) -> int:
     p = profile or get_device_profile()
     value = str(setting_val or "auto").lower().strip()
+    if value == "720p30":
+        return 30
     if value == "1080p":
         return 60
     return 30 if int(getattr(p, "disney_max_fps", 60)) <= 30 else 60

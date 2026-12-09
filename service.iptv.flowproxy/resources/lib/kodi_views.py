@@ -41,10 +41,7 @@ def configure_live_inputstream(list_item: Any, *, manifest_kind: str, stream_hea
             list_item.setProperty("inputstream.adaptive.drm_legacy", drm_val)
     if license_type: list_item.setProperty("inputstream.adaptive.license_type", str(license_type))
     if license_key: list_item.setProperty("inputstream.adaptive.license_key", str(license_key))
-    if max_bandwidth or max_resolution:
-        list_item.setProperty("inputstream.adaptive.stream_selection_type", "fixed-res")
-    else:
-        list_item.setProperty("inputstream.adaptive.stream_selection_type", "manual-osd")
+    list_item.setProperty("inputstream.adaptive.stream_selection_type", "manual-osd")
     if max_bandwidth: list_item.setProperty("inputstream.adaptive.chooser_bandwidth_max", str(int(max_bandwidth)))
     if max_resolution:
         list_item.setProperty("inputstream.adaptive.chooser_resolution_max", str(max_resolution))
