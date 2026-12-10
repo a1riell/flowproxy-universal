@@ -329,7 +329,7 @@ def _repair_playlist_snapshot_async(body: bytes, port: int, channel_count: int) 
 # ---------------------------------------------------------------------------
 # Disney+ (v1.6.0): compuertas locales, sin red ni imports pesados
 # ---------------------------------------------------------------------------
-APP_VERSION = "2.1.5"
+APP_VERSION = "2.1.6"
 DISNEY_BINDING_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_\-]{0,159}$")
 DISNEY_LICENSE_MAX_BYTES = 1024 * 1024
 DGO_LICENSE_MAX_BYTES = 1024 * 1024
@@ -1300,12 +1300,14 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
             if not canonical_name and isinstance(meta, dict):
                 canonical_name = str(meta.get("canonical_name") or "")
             vault = get_default_vault()
+            key_id = str(meta.get("key_id") or "") if isinstance(meta, dict) else ""
             if hasattr(vault, "get_clearkey_hex_for_channel"):
                 ck = vault.get_clearkey_hex_for_channel(
                     slug,
                     seed_rel=seed_rel,
                     channel_id=channel_id,
                     canonical_name=canonical_name,
+                    key_id=key_id,
                 )
             else:
                 ck = vault.get_clearkey_hex(slug)
@@ -1346,6 +1348,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
             entries = []
 
             mappings = getattr(resolver, "_slug_mappings", {}) or {}
+            vault = get_default_vault()
             if not source_f or source_f == "flow":
                 epg_ids = _get_epg_ids()
                 for slug, meta in sorted(mappings.items()):
@@ -1361,7 +1364,24 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                     has_logo = self._channel_has_logo(
                         str(slug), meta.get("tvg_logo"), local_logos_only, cached_logo_files
                     )
-                    entries.append({
+                    seed_rel = str(meta.get("seed_rel") or "")
+                    channel_id = extract_cdn_channel_id(seed_rel)
+                    key_id = str(meta.get("key_id") or "")
+                    drm_legacy = ""
+                    if key_id:
+                        if hasattr(vault, "get_clearkey_hex_for_channel"):
+                            ck = vault.get_clearkey_hex_for_channel(
+                                str(slug),
+                                seed_rel=seed_rel,
+                                channel_id=channel_id,
+                                canonical_name=name,
+                                key_id=key_id,
+                            )
+                        else:
+                            ck = vault.get_clearkey_hex(key_id)
+                        if ck:
+                            drm_legacy = f"org.w3.clearkey|{ck}"
+                    entry = {
                         "slug": str(slug),
                         "name": name,
                         "group": grp,
@@ -1372,8 +1392,12 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                         "stream_headers": hdrs,
                         "manifest_headers": hdrs,
                         "tvg_id": str(meta.get("tvg_id") or epg_ids.get(slug) or slug),
-                        "channel_id": extract_cdn_channel_id(str(meta.get("seed_rel") or "")),
-                    })
+                        "channel_id": channel_id,
+                        "key_id": key_id,
+                    }
+                    if drm_legacy:
+                        entry["drm_legacy"] = drm_legacy
+                    entries.append(entry)
 
             magma_on = get_addon_setting("magma_enabled", "true").strip().lower() not in ("false", "0", "no")
             if magma_on and (not source_f or source_f == "magma"):
@@ -2309,9 +2333,14 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
             entry_headers = meta.get("stream_headers") or stream_headers
             target_url = meta.get("direct_url") or f"{base_url}/kodi/live/{slug}.mpd"
             seed_rel = str(meta.get("seed_rel") or "")
+            key_id = str(meta.get("key_id") or "")
             if hasattr(vault, "get_kodiprop_for_channel"):
                 ck_prop = vault.get_kodiprop_for_channel(
-                    slug, seed_rel=seed_rel, canonical_name=canonical
+                    slug,
+                    seed_rel=seed_rel,
+                    channel_id=extract_cdn_channel_id(seed_rel),
+                    canonical_name=canonical,
+                    key_id=key_id,
                 )
             else:
                 ck_prop = vault.get_kodiprop(slug)

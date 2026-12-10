@@ -899,9 +899,10 @@ class FlowProxyResolver:
         seed_rel = self.get_seed_rel(slug) or ""
         entry = self._slug_mappings.get(slug.strip().lower()) or {}
         canonical = str(entry.get("canonical_name") or "") if isinstance(entry, dict) else ""
+        key_id = str(entry.get("key_id") or "") if isinstance(entry, dict) else ""
         if hasattr(vault, "get_clearkey_hex_for_channel"):
             clearkey = vault.get_clearkey_hex_for_channel(
-                slug, seed_rel=seed_rel, canonical_name=canonical
+                slug, seed_rel=seed_rel, canonical_name=canonical, key_id=key_id
             )
         else:
             clearkey = vault.get_clearkey_hex(slug)

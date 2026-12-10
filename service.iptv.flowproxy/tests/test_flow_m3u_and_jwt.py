@@ -9,8 +9,10 @@ recolección nunca dependa de que otros agentes estén editando ``resources/lib`
 from __future__ import annotations
 
 import base64
+import hashlib
 import importlib
 import json
+import re
 import sys
 import time
 from io import BytesIO
@@ -95,16 +97,22 @@ class _RealMagmaStub:
         return self._headers
 
 
-def _make_handler(monkeypatch, mappings, keyed_slugs=(), magma=None, disney=None):
+def _make_handler(monkeypatch, mappings, keyed_slugs=(), magma=None, disney=None,
+                  path=None, vault=None):
     http_server = _m("resources.lib.http_server")
     http_server._clear_m3u_cache()
     handler = object.__new__(http_server.FlowProxyHandler)
+    handler.path = path or "/playlist.m3u"
+    handler.command = "GET"
+    handler.close_connection = False
     handler.headers = {"Host": "127.0.0.1:18080"}
     handler.server = SimpleNamespace(server_port=18080)
     handler.wfile = BytesIO()
-    handler.send_response = lambda status, *a, **k: None
+    handler.last_status = None
+    handler.send_response = lambda status, *a, **k: setattr(handler, "last_status", int(status))
     handler.send_header = lambda key, value: None
     handler.end_headers = lambda: None
+    handler.send_error = lambda code, *a, **k: setattr(handler, "last_status", int(code))
     handler._write_body = lambda data: handler.wfile.write(data) or True
     handler.resolver = SimpleNamespace(
         _slug_mappings=mappings,
@@ -112,7 +120,8 @@ def _make_handler(monkeypatch, mappings, keyed_slugs=(), magma=None, disney=None
         local_logos_only=False,
     )
     handler.magma_resolver = magma if magma is not None else _RealMagmaStub()
-    monkeypatch.setattr(http_server, "get_default_vault", lambda: _VaultStub(keyed_slugs))
+    vault = vault if vault is not None else _VaultStub(keyed_slugs)
+    monkeypatch.setattr(http_server, "get_default_vault", lambda: vault)
     monkeypatch.setattr(
         http_server.FlowProxyHandler,
         "_disney_or_none",
@@ -121,8 +130,8 @@ def _make_handler(monkeypatch, mappings, keyed_slugs=(), magma=None, disney=None
     return handler
 
 
-def _serve(monkeypatch, mappings, keyed_slugs=(), magma=None, disney=None):
-    handler = _make_handler(monkeypatch, mappings, keyed_slugs, magma, disney)
+def _serve(monkeypatch, mappings, keyed_slugs=(), magma=None, disney=None, vault=None):
+    handler = _make_handler(monkeypatch, mappings, keyed_slugs, magma, disney, vault=vault)
     handler._serve_m3u()
     return handler.wfile.getvalue().decode("utf-8")
 
@@ -497,3 +506,197 @@ def test_m3u_emits_slug_img_when_local_logos_only_without_tvg_logo_url(monkeypat
     assert 'tvg-logo="http://127.0.0.1:18080/logo/telefe-hd"' in telefe_line
     assert "tvg-logo=" not in sin_logo_line
     assert 'tvg-logo="http://127.0.0.1:18080/logo/magma-slug"' in magma_line
+
+
+# ── Canales direct_url cifrados: key_id público (default_KID del MPD) ──────
+
+DIRECT_URL_KEY_IDS = {
+    "cazetv-live-1-60fps": "34475edab991ad5e92548aebd710410a",
+    "cazetv-live-2-60fps": "ac7abaa9c9481aacfbdac64fc3ec3312",
+    "dsports-2-60fps": "0db71325e4256f5f16b348b3b1b7832a",
+    "dsports-60fps": "f836853d8eac19446ed9535f5fc568b1",
+    "dsports-colombia-60fps": "f8b207c10f3f76aeba32a360ec52b9e4",
+    "fox-one-usa-60fps": "f6564ec2aee819046328a0e153be574d",
+    "fox-sports-2-mexico": "8836fb04d62dc64c9f8a39ef8640d5eb",
+    "fox-sports-3-mexico": "11c8c1c2ef0385cf1e64d44bb9c3a395",
+    "fox-sports-mexico": "2fbdaa3bea0d0323ae011b318d1db716",
+    "fox-sports-premium-mexico": "9f327d24c66fbd84e15ab5c9ead7c7a4",
+}
+
+
+def _synthetic_key(slug: str) -> str:
+    """Clave sintética de test (nunca un secreto real)."""
+    return hashlib.sha256(f"synthetic:{slug}".encode("utf-8")).hexdigest()[:32]
+
+
+def _write_vault(tmp_path, slugs, name="vault.json"):
+    flow_keys = _m("resources.lib.flow_keys")
+    keys = {
+        DIRECT_URL_KEY_IDS[slug]: {
+            "key": _synthetic_key(slug),
+            "name": slug,
+            "aliases": [slug],
+        }
+        for slug in slugs
+    }
+    path = tmp_path / name
+    path.write_text(json.dumps({"keys": keys}), encoding="utf-8")
+    return flow_keys.FlowKeyVault(custom_vault_path=path)
+
+
+def _direct_url_mappings(slugs=None):
+    all_mappings = _json("slug_mappings.json")
+    return {
+        slug: dict(all_mappings[slug])
+        for slug in (slugs if slugs is not None else DIRECT_URL_KEY_IDS)
+    }
+
+
+def _expected_prop(slug: str) -> str:
+    kid = DIRECT_URL_KEY_IDS[slug]
+    return (
+        "#KODIPROP:inputstream.adaptive.drm_legacy="
+        f"org.w3.clearkey|{kid}:{_synthetic_key(slug)}"
+    )
+
+
+def test_catalog_direct_url_key_ids_are_public_default_kids_only():
+    mappings = _json("slug_mappings.json")
+    for slug, kid in DIRECT_URL_KEY_IDS.items():
+        meta = mappings[slug]
+        assert meta["key_id"] == kid
+        assert re.fullmatch(r"[0-9a-f]{32}", kid)
+        assert ":" not in kid
+        assert meta["direct_url"].startswith("https://")
+
+
+def test_vault_key_id_fast_path_normalizes_and_skips_legacy_indexes(tmp_path):
+    slug = "fox-sports-mexico"
+    kid = DIRECT_URL_KEY_IDS[slug]
+    vault = _write_vault(tmp_path, [slug])
+    # Sin índices legacy: sólo el key_id puede resolver la clave.
+    vault._slug_to_kid = {}
+    vault._chid_to_kid = {}
+    messy_key_id = "-".join(kid.upper()[i:i + 4] for i in range(0, 32, 4))
+    expected = f"{kid}:{_synthetic_key(slug)}"
+
+    assert vault.get_clearkey_hex_for_channel("no-existe", key_id=messy_key_id) == expected
+    assert vault.get_kodiprop_for_channel("no-existe", key_id=messy_key_id) == (
+        f"#KODIPROP:inputstream.adaptive.drm_legacy=org.w3.clearkey|{expected}"
+    )
+    # Compatibilidad total cuando key_id no viene.
+    assert vault.get_clearkey_hex_for_channel("no-existe", key_id="") is None
+    assert vault.get_clearkey_hex_for_channel("no-existe", key_id="deadbeef") is None
+
+
+def test_playlist_m3u_emits_clearkey_for_all_ten_direct_url_key_id_channels(
+    monkeypatch, tmp_path
+):
+    mappings = _direct_url_mappings()
+    vault = _write_vault(tmp_path, list(DIRECT_URL_KEY_IDS))
+    text = _serve(monkeypatch, mappings, magma=_EmptyMagma(), vault=vault)
+    entries = _entries(text)
+    by_url = {entry[-1]: entry for entry in entries}
+
+    assert len(entries) == len(DIRECT_URL_KEY_IDS)
+    for slug, meta in mappings.items():
+        entry = by_url[meta["direct_url"]]
+        assert "#KODIPROP:inputstream.adaptive.manifest_type=mpd" in entry
+        assert _expected_prop(slug) in entry
+
+
+def test_playlist_m3u_omits_drm_legacy_when_key_ids_absent_from_vault(
+    monkeypatch, tmp_path
+):
+    mappings = _direct_url_mappings()
+    vault = _write_vault(tmp_path, [], name="empty_vault.json")
+    text = _serve(monkeypatch, mappings, magma=_EmptyMagma(), vault=vault)
+    entries = _entries(text)
+
+    assert len(entries) == len(DIRECT_URL_KEY_IDS)
+    for entry in entries:
+        assert not any(
+            line.startswith("#KODIPROP:inputstream.adaptive.drm_legacy=")
+            for line in entry
+        )
+        assert "#KODIPROP:inputstream.adaptive.manifest_type=mpd" in entry
+
+
+def test_api_clearkey_resolves_key_id_and_omits_when_key_id_absent(
+    monkeypatch, tmp_path
+):
+    slug = "fox-sports-premium-mexico"
+    mappings = _direct_url_mappings([slug])
+    vault = _write_vault(tmp_path, [slug])
+    handler = _make_handler(
+        monkeypatch, mappings, magma=_EmptyMagma(), vault=vault,
+        path=f"/api/clearkey/{slug}",
+    )
+    handler._handle_request()
+    doc = json.loads(handler.wfile.getvalue().decode("utf-8"))
+
+    assert handler.last_status == 200
+    assert doc["slug"] == slug
+    assert doc["found"] is True
+    assert doc["drm_legacy"] == (
+        f"org.w3.clearkey|{DIRECT_URL_KEY_IDS[slug]}:{_synthetic_key(slug)}"
+    )
+
+    empty_vault = _write_vault(tmp_path, [], name="empty_vault.json")
+    handler = _make_handler(
+        monkeypatch, mappings, magma=_EmptyMagma(), vault=empty_vault,
+        path=f"/api/clearkey/{slug}",
+    )
+    handler._handle_request()
+    doc = json.loads(handler.wfile.getvalue().decode("utf-8"))
+
+    assert doc["found"] is False
+    assert doc["drm_legacy"] == ""
+
+
+def test_api_channels_exposes_drm_legacy_for_key_id_and_omits_without_vault(
+    monkeypatch, tmp_path
+):
+    http_server = _m("resources.lib.http_server")
+    utils = _m("resources.lib.utils")
+    monkeypatch.setattr(http_server, "disney_active", lambda *a, **k: False)
+    monkeypatch.setattr(http_server, "_dgo_setting_enabled", lambda *a, **k: False)
+    monkeypatch.setattr(http_server, "_get_epg_ids", lambda: {})
+    monkeypatch.setattr(
+        utils,
+        "get_addon_setting",
+        lambda key, default="": "false" if key == "magma_enabled" else default,
+    )
+
+    mappings = _direct_url_mappings()
+    vault = _write_vault(tmp_path, list(DIRECT_URL_KEY_IDS))
+    handler = _make_handler(
+        monkeypatch, mappings, magma=_EmptyMagma(), vault=vault,
+        path="/api/channels?source=flow",
+    )
+    handler._handle_request()
+    doc = json.loads(handler.wfile.getvalue().decode("utf-8"))
+    by_slug = {item["slug"]: item for item in doc["channels"]}
+
+    assert handler.last_status == 200
+    assert set(by_slug) == set(DIRECT_URL_KEY_IDS)
+    for slug, expected_kid in DIRECT_URL_KEY_IDS.items():
+        item = by_slug[slug]
+        assert item["key_id"] == expected_kid
+        assert item["drm_legacy"] == (
+            f"org.w3.clearkey|{expected_kid}:{_synthetic_key(slug)}"
+        )
+
+    empty_vault = _write_vault(tmp_path, [], name="empty_vault.json")
+    handler = _make_handler(
+        monkeypatch, mappings, magma=_EmptyMagma(), vault=empty_vault,
+        path="/api/channels?source=flow",
+    )
+    handler._handle_request()
+    raw_body = handler.wfile.getvalue().decode("utf-8")
+    doc = json.loads(raw_body)
+
+    assert handler.last_status == 200
+    for item in doc["channels"]:
+        assert "drm_legacy" not in item
+    assert "clearkey" not in raw_body.lower()

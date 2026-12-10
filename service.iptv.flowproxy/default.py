@@ -541,6 +541,7 @@ def play_channel(source: str, slug: str) -> None:
     drm_legacy = str(ch.get("drm_legacy") or "")
     if not drm_legacy and ch_source == "flow" and kind == "mpd":
         ch_id = str(ch.get("channel_id") or "")
+        key_id = str(ch.get("key_id") or "")
         ck_params: Dict[str, str] = {}
         if ch_id:
             ck_params["channel_id"] = ch_id
@@ -559,7 +560,10 @@ def play_channel(source: str, slug: str) -> None:
                 vault = get_default_vault()
                 if hasattr(vault, "get_clearkey_hex_for_channel"):
                     ck = vault.get_clearkey_hex_for_channel(
-                        slug, channel_id=ch_id, canonical_name=name
+                        slug,
+                        channel_id=ch_id,
+                        canonical_name=name,
+                        key_id=key_id,
                     )
                 else:
                     ck = vault.get_clearkey_hex(slug)

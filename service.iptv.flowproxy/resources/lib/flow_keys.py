@@ -223,9 +223,23 @@ class FlowKeyVault:
         seed_rel: str = "",
         channel_id: str = "",
         canonical_name: str = "",
+        key_id: str = "",
     ) -> Optional[str]:
-        """Resuelve '<kid_hex>:<key_hex>' para un canal sin bloquear lecturas."""
+        """Resuelve '<kid_hex>:<key_hex>' para un canal sin bloquear lecturas.
+
+        ``key_id`` es el ``default_KID`` público del MPD (32 hex, sin clave).
+        Cuando está presente y existe en la bóveda se resuelve en O(1) antes de
+        cualquier búsqueda por ``channel_id``/slug/nombre. Si viene vacío o no
+        existe, se conserva intacto el comportamiento histórico.
+        """
         keys = self._keys
+        if key_id:
+            clean_kid = str(key_id).replace("-", "").strip().lower()
+            if re.fullmatch(r"[0-9a-f]{32}", clean_kid):
+                key = keys.get(clean_kid)
+                if key:
+                    return f"{clean_kid}:{key}"
+
         chid_to_kid = self._chid_to_kid
         slug_to_kid = self._slug_to_kid
 
@@ -255,6 +269,7 @@ class FlowKeyVault:
         seed_rel: str = "",
         channel_id: str = "",
         canonical_name: str = "",
+        key_id: str = "",
     ) -> Optional[str]:
         """Genera la propiedad Kodi ClearKey para un canal usando múltiples identificadores."""
         ck = self.get_clearkey_hex_for_channel(
@@ -262,6 +277,7 @@ class FlowKeyVault:
             seed_rel=seed_rel,
             channel_id=channel_id,
             canonical_name=canonical_name,
+            key_id=key_id,
         )
         if ck:
             return f"#KODIPROP:inputstream.adaptive.drm_legacy=org.w3.clearkey|{ck}"

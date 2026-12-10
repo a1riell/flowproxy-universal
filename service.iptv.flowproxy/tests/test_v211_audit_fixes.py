@@ -452,7 +452,7 @@ def test_fp0_5_api_clearkey_endpoint_and_default_play_skips_disk_vault(monkeypat
     key = "22" * 16
 
     class _FakeVault:
-        def get_clearkey_hex_for_channel(self, slug, seed_rel="", channel_id="", canonical_name=""):
+        def get_clearkey_hex_for_channel(self, slug, seed_rel="", channel_id="", canonical_name="", key_id=""):
             return f"{kid}:{key}" if slug == "el-trece" else None
 
     monkeypatch.setattr(http_server, "get_default_vault", lambda: _FakeVault())

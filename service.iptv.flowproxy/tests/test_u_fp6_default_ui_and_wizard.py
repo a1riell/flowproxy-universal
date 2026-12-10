@@ -29,7 +29,7 @@ def test_api_channels_and_status_for_native_live_tv():
             assert "\n" not in raw.strip()
             status = json.loads(raw)
             assert status["status"] == "ok"
-            assert status["version"] == "2.1.5"
+            assert status["version"] == "2.1.6"
             assert status["port"] == port
             assert status["counts"]["flow"] == 360
 

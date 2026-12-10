@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="service.iptv.flowproxy" name="Flow IPTV Universal" version="2.1.5" provider-name="TVStack Universal">
+<addon id="service.iptv.flowproxy" name="Flow IPTV Universal" version="2.1.6" provider-name="TVStack Universal">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
         <import addon="inputstream.adaptive" optional="true"/>
@@ -18,7 +18,7 @@
         <assets>
             <icon>icon.png</icon>
         </assets>
-        <news lang="en">v2.1.5 Universal: Disney+ BAMGrid contract hardening (maxSlideDuration=15_MIN default, frameRates=[60] across profiles for manual-osd OSD quality selector including 720p60/720p30/540p, optional 720p30 low-CPU setting, variant-aware cache, Connection: close on /disney/live and /disney/license) and one-shot PVR TV fullscreen handoff recovery guard (pvr_fullscreen_guard.py).</news>
-        <news lang="es">v2.1.5 Universal: Endurecimiento de contrato Disney+ BAMGrid (maxSlideDuration=15_MIN por defecto, frameRates=[60] en todos los perfiles para selector manual-osd en OSD incluyendo 720p60/720p30/540p, opción 720p30 de bajo CPU, caché sensible a variante, Connection: close en /disney/live y /disney/license) y guardia one-shot de transición a pantalla completa en TV PVR (pvr_fullscreen_guard.py).</news>
+        <news lang="en">v2.1.6 Universal: O(1) public key_id (MPD default_KID) ClearKey lookup for the 10 encrypted direct_url channels (dsports-60fps, dsports-2-60fps, dsports-colombia-60fps, cazetv-live-1-60fps, cazetv-live-2-60fps, fox-one-usa-60fps and fox-sports-*mexico) across M3U, /api/channels, /kodi/clear and playback; documents that BAMGrid ignores muxed=true on live, keeping contract.py unchanged.</news>
+        <news lang="es">v2.1.6 Universal: Lookup ClearKey O(1) por key_id público (default_KID del MPD) para los 10 canales direct_url cifrados (dsports-60fps, dsports-2-60fps, dsports-colombia-60fps, cazetv-live-1-60fps, cazetv-live-2-60fps, fox-one-usa-60fps y fox-sports-*mexico) en M3U, /api/channels, /kodi/clear y reproducción; documenta que BAMGrid ignora muxed=true en live manteniendo contract.py intacto.</news>
     </extension>
 </addon>

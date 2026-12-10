@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.1.6] - 2026-12-10
+
+Lookup O(1) por `key_id` público (default_KID del MPD) para los 10 canales `direct_url` cifrados y documentación del comportamiento de BAMGrid en live.
+
+### Added
+
+- **Lookup de ClearKey por `key_id` (`resources/lib/flow_keys.py`, `resources/lib/slug_mappings.json`, `resources/lib/http_server.py`, `resources/lib/flow_proxy.py`, `default.py`):**
+  - Cada entrada `direct_url` cifrada incorpora su `key_id` público (32 hex, sin clave): `dsports-60fps`, `dsports-2-60fps`, `dsports-colombia-60fps`, `cazetv-live-1-60fps`, `cazetv-live-2-60fps`, `fox-one-usa-60fps`, `fox-sports-mexico`, `fox-sports-2-mexico`, `fox-sports-3-mexico` y `fox-sports-premium-mexico`.
+  - `FlowKeyVault.get_clearkey_hex_for_channel()` y `get_kodiprop_for_channel()` aceptan `key_id` y lo resuelven directamente contra la bóveda en O(1) antes de los índices por `channel_id`/slug/nombre; el `kid` se normaliza (minúsculas y sin guiones) y solo se acepta si coincide con `[0-9a-f]{32}`. Sin `key_id` o si no existe en la bóveda, se conserva intacto el comportamiento histórico.
+  - `/playlist.m3u`, `/api/channels`, `/kodi/clear/*` y `default.play_channel()` emiten `#KODIPROP:inputstream.adaptive.drm_legacy=org.w3.clearkey|<kid>:<key>` para estos canales, omitiendo la propiedad cuando la clave no está disponible en la bóveda.
+
+### Documented
+
+- **BAMGrid y `muxed=true` en live (`resources/lib/disney/contract.py` sin cambios):**
+  - Se documenta que Disney+ BAMGrid **ignora** `muxed=true` en reproducción live (el audio sigue entregándose como pista separada), por lo que `contract.py` se mantiene intacto con `"muxed": False`; no se requiere ni se introduce ningún cambio en el contrato.
+
 ## [2.1.5] - 2026-12-09
 
 Endurecimiento de reproducción Disney+ BAMGrid (`maxSlideDuration="15_MIN"` por defecto, `frameRates=[60]` por defecto + `stream_selection_type=manual-osd` para selector OSD completo, opción explícita `720p30` de bajo CPU y cierre HTTP en rutas Disney) y guardia *one-shot* de transición a pantalla completa en PVR TV.
