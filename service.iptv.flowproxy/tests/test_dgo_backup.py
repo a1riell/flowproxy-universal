@@ -14,6 +14,7 @@ import time
 import urllib.error
 import urllib.request
 from unittest.mock import patch
+import xml.etree.ElementTree as ET
 
 import pytest
 
@@ -984,4 +985,340 @@ def test_dgo_http_422_sclpc_applies_per_slug_cooldown_without_global_circuit(tmp
     res.clear_caches()
     assert res._slug_backoff_until == {}
 
+
+
+# ── 16. DGO multi-Period SCTE-35 coalescing (MediaTailor ad breaks) ────────
+
+_KID_A = "11223344556677889900aabbccddeeff"
+_KID_B = "abcdef0123456789abcdef0123456789"
+
+
+def _dgo_period_xml(
+    pid,
+    *,
+    start,
+    pto,
+    start_number,
+    duration="PT10S",
+    kid=_KID_A,
+    init="init.mp4",
+    media="seg-$Number$.m4s",
+    timeline="<S t=\"0\" d=\"90000\" r=\"9\"/>",
+    as_id="as-main",
+    mime="video/mp4",
+):
+    duration_attr = f' duration="{duration}"' if duration is not None else ""
+    start_number_attr = f' startNumber="{start_number}"' if start_number is not None else ""
+    if kid:
+        cps = (
+            f'<ContentProtection schemeIdUri="urn:mpeg:dash:mp4protection:2011" '
+            f'cenc:default_KID="{kid}"/>'
+            f'<ContentProtection schemeIdUri="urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed"/>'
+        )
+    else:
+        cps = ""
+    return (
+        f'<Period id="{pid}" start="{start}"{duration_attr}>'
+        f'<AdaptationSet id="{as_id}" mimeType="{mime}" lang="es">'
+        f'{cps}'
+        f'<SegmentTemplate timescale="90000" presentationTimeOffset="{pto}" '
+        f'{start_number_attr} initialization="{init}" media="{media}">'
+        f'<SegmentTimeline>{timeline}</SegmentTimeline>'
+        f'</SegmentTemplate>'
+        f'<Representation id="v1" bandwidth="2000000" codecs="avc1.64001f"/>'
+        f'</AdaptationSet></Period>'
+    )
+
+
+def _dgo_mpd_root(*periods):
+    xml = (
+        '<?xml version="1.0"?>'
+        '<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" xmlns:cenc="urn:mpeg:cenc:2013" '
+        'type="dynamic" availabilityStartTime="2026-12-05T00:00:00Z" '
+        'publishTime="2026-12-05T01:00:00Z" minBufferTime="PT4S">'
+        + "".join(periods)
+        + "</MPD>"
+    )
+    return ET.fromstring(xml.encode("utf-8"))
+
+
+def _periods(root):
+    return [c for c in list(root) if c.tag.rsplit("}", 1)[-1] == "Period"]
+
+
+def _timeline_segments(period):
+    return [
+        e
+        for e in period.iter()
+        if e.tag.rsplit("}", 1)[-1] == "S"
+    ]
+
+
+def _clear_key_count(period):
+    return sum(
+        1
+        for e in period.iter()
+        if e.tag.rsplit("}", 1)[-1] == "ContentProtection"
+        and dgo_resolver.CLEARKEY_SCHEME_ID in (e.attrib.get("schemeIdUri") or "")
+    )
+
+
+def test_coalesce_contiguous_scte35_periods_merges_three_into_single_live_period():
+    """dsports-like case: 3 contiguous SCTE-35 Periods -> one Period that survives prune."""
+    root = _dgo_mpd_root(
+        _dgo_period_xml("p1", start="PT0S", pto="0", start_number="1",
+                        timeline='<S t="0" d="90000" r="9"/>'),
+        _dgo_period_xml("p2", start="PT10S", pto="900000", start_number="11",
+                        timeline='<S t="900000" d="90000" r="9"/>'),
+        _dgo_period_xml("p3", start="PT20S", pto="1800000", start_number="21",
+                        duration=None, timeline='<S t="1800000" d="90000" r="9"/>'),
+    )
+
+    assert dgo_resolver._coalesce_contiguous_periods(root) == 2
+    periods = _periods(root)
+    assert len(periods) == 1
+
+    merged = periods[0]
+    assert merged.attrib["id"] == "p1"
+    assert merged.attrib["start"] == "PT0S"
+    assert "duration" not in merged.attrib
+    tmpl = next(e for e in merged.iter() if e.tag.rsplit("}", 1)[-1] == "SegmentTemplate")
+    assert tmpl.attrib["presentationTimeOffset"] == "0"
+    assert tmpl.attrib["startNumber"] == "1"
+    assert tmpl.attrib["timescale"] == "90000"
+    as_elem = next(e for e in merged if e.tag.rsplit("}", 1)[-1] == "AdaptationSet")
+    assert as_elem.attrib["id"] == "as-main"
+    assert len(_timeline_segments(merged)) == 3
+
+    # Merged open Period (no duration) remains the live one after pruning.
+    assert dgo_resolver._prune_to_live_period(root) == 0
+    periods = _periods(root)
+    assert len(periods) == 1
+    assert periods[0].attrib["id"] == "p1"
+    assert "duration" not in periods[0].attrib
+    assert len(_timeline_segments(periods[0])) == 3
+
+
+def test_coalesce_does_not_merge_clear_ad_period_and_keeps_it_unprotected():
+    """A clear ad Period is neither merged nor given a spurious ClearKey ContentProtection."""
+    root = _dgo_mpd_root(
+        _dgo_period_xml("content", start="PT0S", pto="0", start_number="1",
+                        timeline='<S t="0" d="90000" r="9"/>'),
+        _dgo_period_xml("ad", start="PT10S", pto="900000", start_number="11",
+                        kid=None, timeline='<S t="900000" d="90000" r="9"/>'),
+    )
+
+    assert dgo_resolver._coalesce_contiguous_periods(root) == 0
+    periods = _periods(root)
+    assert [p.attrib["id"] for p in periods] == ["content", "ad"]
+
+    out = dgo_resolver._rewrite_dgo_mpd_root(
+        root,
+        "https://cdn.example.invalid/live/x/manifest.mpd?hdnts=exp=9999999999",
+        clearkey_default_kid=_KID_A,
+        already_pruned=True,
+    )
+    out_root = ET.fromstring(out)
+    by_id = {p.attrib["id"]: p for p in _periods(out_root)}
+    assert _clear_key_count(by_id["content"]) == 1
+    assert _clear_key_count(by_id["ad"]) == 0
+
+
+def test_coalesce_rejects_different_kid_init_startnumber_or_timeline_gap():
+    """Strict compatibility gates: KID, init, startNumber and timeline gaps block merging."""
+    scenarios = [
+        # Different KID.
+        [
+            _dgo_period_xml("p1", start="PT0S", pto="0", start_number="1",
+                            timeline='<S t="0" d="90000" r="9"/>'),
+            _dgo_period_xml("p2", start="PT10S", pto="900000", start_number="11",
+                            kid=_KID_B, timeline='<S t="900000" d="90000" r="9"/>'),
+        ],
+        # Different initialization template.
+        [
+            _dgo_period_xml("p1", start="PT0S", pto="0", start_number="1",
+                            timeline='<S t="0" d="90000" r="9"/>'),
+            _dgo_period_xml("p2", start="PT10S", pto="900000", start_number="11",
+                            init="init2.mp4", timeline='<S t="900000" d="90000" r="9"/>'),
+        ],
+        # startNumber gap (expected 11, got 12).
+        [
+            _dgo_period_xml("p1", start="PT0S", pto="0", start_number="1",
+                            timeline='<S t="0" d="90000" r="9"/>'),
+            _dgo_period_xml("p2", start="PT10S", pto="900000", start_number="12",
+                            timeline='<S t="900000" d="90000" r="9"/>'),
+        ],
+        # SegmentTimeline gap greater than one timescale unit.
+        [
+            _dgo_period_xml("p1", start="PT0S", pto="0", start_number="1",
+                            timeline='<S t="0" d="90000" r="9"/>'),
+            _dgo_period_xml("p2", start="PT10S", pto="900000", start_number="11",
+                            timeline='<S t="1000000" d="90000" r="9"/>'),
+        ],
+        # Missing SegmentTimeline segments.
+        [
+            _dgo_period_xml("p1", start="PT0S", pto="0", start_number="1",
+                            timeline='<S t="0" d="90000" r="9"/>'),
+            _dgo_period_xml("p2", start="PT10S", pto="900000", start_number="11",
+                            timeline=""),
+        ],
+    ]
+    for periods_xml in scenarios:
+        root = _dgo_mpd_root(*periods_xml)
+        assert dgo_resolver._coalesce_contiguous_periods(root) == 0
+        assert [p.attrib["id"] for p in _periods(root)] == ["p1", "p2"]
+
+
+def test_coalesce_period_level_drm_does_not_leak_clearkey_to_clear_ad_period():
+    """ContentProtection directly under one Period must not protect a different clear Period."""
+    kid = _KID_A
+    encrypted_period = (
+        f'<Period id="content" start="PT0S" duration="PT10S">'
+        f'<ContentProtection schemeIdUri="urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed" '
+        f'cenc:default_KID="{kid}"/>'
+        f'<AdaptationSet id="as-content" mimeType="video/mp4">'
+        f'<SegmentTemplate timescale="90000" startNumber="1" initialization="init.mp4" '
+        f'media="seg-$Number$.m4s"><SegmentTimeline><S t="0" d="90000" r="9"/>'
+        f'</SegmentTimeline></SegmentTemplate>'
+        f'<Representation id="v1" bandwidth="2000000"/>'
+        f'</AdaptationSet></Period>'
+    )
+    ad_period = (
+        f'<Period id="ad" start="PT10S" duration="PT10S">'
+        f'<AdaptationSet id="as-ad" mimeType="video/mp4">'
+        f'<SegmentTemplate timescale="90000" startNumber="11" initialization="ad-init.mp4" '
+        f'media="ad-seg-$Number$.m4s"><SegmentTimeline><S t="900000" d="90000" r="9"/>'
+        f'</SegmentTimeline></SegmentTemplate>'
+        f'<Representation id="v1" bandwidth="2000000"/>'
+        f'</AdaptationSet></Period>'
+    )
+    root = _dgo_mpd_root(encrypted_period, ad_period)
+
+    out = dgo_resolver._rewrite_dgo_mpd_root(
+        root,
+        "https://cdn.example.invalid/live/x/manifest.mpd?hdnts=exp=9999999999",
+        clearkey_default_kid=kid,
+        already_pruned=True,
+    )
+    out_root = ET.fromstring(out)
+    by_id = {p.attrib["id"]: p for p in _periods(out_root)}
+    assert _clear_key_count(by_id["content"]) == 1
+    assert _clear_key_count(by_id["ad"]) == 0
+    assert kid not in ET.tostring(by_id["ad"], encoding="unicode")
+
+
+def test_coalesce_partial_merge_keeps_clear_ad_and_following_content_separate():
+    """[P1 content, P2 content/SCTE35, P3 clear ad, P4 content] -> merge only P1+P2."""
+    root = _dgo_mpd_root(
+        _dgo_period_xml("p1", start="PT0S", pto="0", start_number="1",
+                        timeline='<S t="0" d="90000" r="9"/>'),
+        _dgo_period_xml("p2", start="PT10S", pto="900000", start_number="11",
+                        timeline='<S t="900000" d="90000" r="9"/>'),
+        _dgo_period_xml("p3", start="PT20S", pto="1800000", start_number="21",
+                        kid=None, timeline='<S t="1800000" d="90000" r="9"/>'),
+        _dgo_period_xml("p4", start="PT30S", pto="2700000", start_number="31",
+                        timeline='<S t="2700000" d="90000" r="9"/>'),
+    )
+
+    assert dgo_resolver._coalesce_contiguous_periods(root) == 1
+    periods = _periods(root)
+    assert [p.attrib["id"] for p in periods] == ["p1", "p3", "p4"]
+    assert len(_timeline_segments(periods[0])) == 2
+    assert len(_timeline_segments(periods[1])) == 1
+    assert len(_timeline_segments(periods[2])) == 1
+    assert periods[0].attrib["duration"] == "PT20.000S"
+
+
+def test_coalesce_ignores_static_or_single_period_mpd():
+    root = _dgo_mpd_root(
+        _dgo_period_xml("p1", start="PT0S", pto="0", start_number="1",
+                        timeline='<S t="0" d="90000" r="9"/>'),
+        _dgo_period_xml("p2", start="PT10S", pto="900000", start_number="11",
+                        timeline='<S t="900000" d="90000" r="9"/>'),
+    )
+    root.set("type", "static")
+    assert dgo_resolver._coalesce_contiguous_periods(root) == 0
+    assert len(_periods(root)) == 2
+
+    single = _dgo_mpd_root(
+        _dgo_period_xml("only", start="PT0S", pto="0", start_number="1",
+                        duration=None, timeline='<S t="0" d="90000" r="9"/>'),
+    )
+    assert dgo_resolver._coalesce_contiguous_periods(single) == 0
+    assert len(_periods(single)) == 1
+
+
+def test_coalesce_rejects_missing_startnumber_when_media_uses_number():
+    """``$Number$`` media requires an explicit integer ``startNumber`` on both Periods."""
+    for missing in ("p1", "p2"):
+        p1_sn = None if missing == "p1" else "1"
+        p2_sn = None if missing == "p2" else "11"
+        root = _dgo_mpd_root(
+            _dgo_period_xml("p1", start="PT0S", pto="0", start_number=p1_sn,
+                            timeline='<S t="0" d="90000" r="9"/>'),
+            _dgo_period_xml("p2", start="PT10S", pto="900000", start_number=p2_sn,
+                            timeline='<S t="900000" d="90000" r="9"/>'),
+        )
+        assert dgo_resolver._coalesce_contiguous_periods(root) == 0
+        assert [p.attrib["id"] for p in _periods(root)] == ["p1", "p2"]
+
+
+def test_coalesce_rejects_period_start_presentation_time_offset_break():
+    """``Period@start - presentationTimeOffset / timescale`` must stay continuous (<50 ms)."""
+    root = _dgo_mpd_root(
+        _dgo_period_xml("p1", start="PT0S", pto="0", start_number="1",
+                        timeline='<S t="0" d="90000" r="9"/>'),
+        _dgo_period_xml("p2", start="PT10S", pto="850000", start_number="11",
+                        timeline='<S t="900000" d="90000" r="9"/>'),
+    )
+    assert dgo_resolver._coalesce_contiguous_periods(root) == 0
+    assert [p.attrib["id"] for p in _periods(root)] == ["p1", "p2"]
+
+
+def test_coalesce_rejects_missing_explicit_t_on_first_segment_of_second_period():
+    """A missing @t on the incoming Period's first <S> must never be treated as 0."""
+    root = _dgo_mpd_root(
+        _dgo_period_xml("p1", start="PT0S", pto="0", start_number="1",
+                        timeline='<S t="-90000" d="90000" r="0"/>'),
+        _dgo_period_xml("p2", start="PT0S", pto="0", start_number="2",
+                        timeline='<S d="90000" r="0"/>'),
+    )
+    # Everything else (timeline continuity, startNumber, PTO invariant) would allow
+    # the merge; only the missing explicit @t must block it.
+    assert dgo_resolver._coalesce_contiguous_periods(root) == 0
+    assert [p.attrib["id"] for p in _periods(root)] == ["p1", "p2"]
+
+
+def test_rewrite_period_level_drm_does_not_inject_clearkey_into_clear_text_subtitles():
+    """Inherited Period/MPD DRM must not add ClearKey to text/image AdaptationSets."""
+    kid = _KID_A
+    period = (
+        f'<Period id="content" start="PT0S" duration="PT10S">'
+        f'<ContentProtection schemeIdUri="urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed" '
+        f'cenc:default_KID="{kid}"/>'
+        f'<AdaptationSet id="as-video" mimeType="video/mp4">'
+        f'<Representation id="v1" bandwidth="2000000"/>'
+        f'</AdaptationSet>'
+        f'<AdaptationSet id="as-subs" contentType="text" mimeType="application/ttml+xml" lang="es">'
+        f'<Representation id="s1" bandwidth="1000"/>'
+        f'</AdaptationSet></Period>'
+    )
+    root = _dgo_mpd_root(period)
+
+    out = dgo_resolver._rewrite_dgo_mpd_root(
+        root,
+        "https://cdn.example.invalid/live/x/manifest.mpd?hdnts=exp=9999999999",
+        clearkey_default_kid=kid,
+        already_pruned=True,
+    )
+    out_root = ET.fromstring(out)
+    period_out = {p.attrib["id"]: p for p in _periods(out_root)}["content"]
+    as_by_id = {
+        a.attrib["id"]: a
+        for a in period_out
+        if a.tag.rsplit("}", 1)[-1] == "AdaptationSet"
+    }
+    assert _clear_key_count(as_by_id["as-video"]) == 1
+    assert _clear_key_count(as_by_id["as-subs"]) == 0
+    assert kid not in ET.tostring(as_by_id["as-subs"], encoding="unicode")
 

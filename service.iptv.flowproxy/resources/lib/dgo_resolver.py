@@ -227,6 +227,328 @@ def _parse_dt(val: Optional[str]) -> Optional[dt.datetime]:
         return None
 
 
+def _normalize_kid_attr(value: Any) -> str:
+    return str(value or "").replace("-", "").strip().lower()
+
+
+def _content_protection_kids(cp: ET.Element) -> Set[str]:
+    kids: Set[str] = set()
+    for name, val in cp.attrib.items():
+        if _local(name).lower() == "default_kid":
+            kid = _normalize_kid_attr(val)
+            if _HEX32_RE.match(kid):
+                kids.add(kid)
+    for ch in cp:
+        if _local(ch.tag).lower() != "pssh" or not ch.text:
+            continue
+        try:
+            box = base64.b64decode("".join(ch.text.split()), validate=False)
+        except Exception:
+            continue
+        for kid in _kids_from_pssh(box):
+            if _HEX32_RE.match(kid):
+                kids.add(kid)
+    return kids
+
+
+def _adaptation_content_protections(as_elem: ET.Element) -> List[ET.Element]:
+    cps = [c for c in as_elem if _local(c.tag) == "ContentProtection"]
+    for rep in as_elem:
+        if _local(rep.tag) == "Representation":
+            cps.extend(c for c in rep if _local(c.tag) == "ContentProtection")
+    return cps
+
+
+def _kids_from_content_protections(cps: List[ET.Element]) -> Set[str]:
+    kids: Set[str] = set()
+    for cp in cps:
+        kids |= _content_protection_kids(cp)
+    return kids
+
+
+def _adaptation_kids(as_elem: ET.Element) -> Set[str]:
+    return _kids_from_content_protections(_adaptation_content_protections(as_elem))
+
+
+def _is_text_adaptation(as_elem: ET.Element) -> bool:
+    content_type = (as_elem.attrib.get("contentType") or "").strip().lower()
+    mime_type = (as_elem.attrib.get("mimeType") or "").strip().lower()
+    return content_type in ("text", "image") or mime_type.startswith(("text/", "application/"))
+
+
+def _adaptation_key(as_elem: ET.Element) -> Tuple[str, str, str, Tuple[Tuple[str, str], ...]]:
+    attrs = as_elem.attrib
+    content_type = (attrs.get("contentType") or "").strip().lower()
+    mime_type = (attrs.get("mimeType") or "").strip().lower()
+    primary = content_type or mime_type.split("/", 1)[0]
+    lang = (attrs.get("lang") or "").strip().lower()
+    codecs = (attrs.get("codecs") or "").strip().lower()
+    roles = tuple(sorted(
+        ((r.attrib.get("schemeIdUri") or "").strip().lower(), (r.attrib.get("value") or "").strip().lower())
+        for r in as_elem
+        if _local(r.tag) == "Role"
+    ))
+    return primary, lang, codecs, roles
+
+
+def _adaptation_representation_ids(as_elem: ET.Element) -> Tuple[str, ...]:
+    return tuple(sorted(
+        str(r.attrib.get("id") or "")
+        for r in as_elem
+        if _local(r.tag) == "Representation"
+    ))
+
+
+def _segment_timeline_bounds(timeline: ET.Element) -> Optional[Tuple[int, int, int, bool]]:
+    segs = [c for c in timeline if _local(c.tag) == "S"]
+    if not segs:
+        return None
+    first_t: Optional[int] = None
+    first_t_explicit = False
+    end_t = 0
+    count = 0
+    for idx, seg in enumerate(segs):
+        raw_t = seg.attrib.get("t")
+        if raw_t is not None:
+            try:
+                start = int(raw_t)
+            except (TypeError, ValueError):
+                return None
+        elif idx == 0:
+            start = 0
+        else:
+            start = end_t
+        try:
+            duration = int(seg.attrib.get("d", ""))
+            repeat = int(seg.attrib.get("r", "0"))
+        except (TypeError, ValueError):
+            return None
+        if duration <= 0 or repeat < 0:
+            return None
+        if idx == 0:
+            first_t = start
+            first_t_explicit = raw_t is not None
+        end_t = start + duration * (repeat + 1)
+        count += repeat + 1
+    return int(first_t or 0), int(end_t), count, first_t_explicit
+
+
+def _segment_template_details(as_elem: ET.Element) -> Optional[Dict[str, Any]]:
+    templates = [c for c in as_elem if _local(c.tag) == "SegmentTemplate"]
+    if len(templates) != 1:
+        return None
+    template = templates[0]
+    timelines = [c for c in template if _local(c.tag) == "SegmentTimeline"]
+    if len(timelines) != 1:
+        return None
+    try:
+        timescale = int(template.attrib.get("timescale", ""))
+    except (TypeError, ValueError):
+        return None
+    if timescale <= 0:
+        return None
+    initialization = template.attrib.get("initialization")
+    media = template.attrib.get("media")
+    if initialization is None or media is None:
+        return None
+    start_number: Optional[int] = None
+    if template.attrib.get("startNumber") is not None:
+        try:
+            start_number = int(template.attrib["startNumber"])
+        except (TypeError, ValueError):
+            return None
+    pto_raw = template.attrib.get("presentationTimeOffset")
+    try:
+        presentation_time_offset = 0.0 if pto_raw is None else float(pto_raw)
+    except (TypeError, ValueError):
+        return None
+    ato_raw = template.attrib.get("availabilityTimeOffset")
+    availability_time_offset: Any = None
+    if ato_raw is not None:
+        try:
+            availability_time_offset = float(ato_raw)
+        except (TypeError, ValueError):
+            availability_time_offset = ato_raw.strip()
+    bounds = _segment_timeline_bounds(timelines[0])
+    if bounds is None:
+        return None
+    return {
+        "timeline": timelines[0],
+        "timescale": timescale,
+        "initialization": initialization,
+        "media": media,
+        "startNumber": start_number,
+        "presentationTimeOffset": presentation_time_offset,
+        "availabilityTimeOffset": availability_time_offset,
+        "first_t": bounds[0],
+        "end_t": bounds[1],
+        "seg_count": bounds[2],
+        "first_t_explicit": bounds[3],
+    }
+
+
+def _period_adaptation_groups(period: ET.Element) -> Dict[Tuple[str, str, str, Tuple[Tuple[str, str], ...]], List[ET.Element]]:
+    groups: Dict[Tuple[str, str, str, Tuple[Tuple[str, str], ...]], List[ET.Element]] = {}
+    for as_elem in period:
+        if _local(as_elem.tag) != "AdaptationSet":
+            continue
+        groups.setdefault(_adaptation_key(as_elem), []).append(as_elem)
+    return groups
+
+
+def _adaptation_info(as_elem: ET.Element) -> Dict[str, Any]:
+    cps = _adaptation_content_protections(as_elem)
+    return {
+        "element": as_elem,
+        "tmpl": _segment_template_details(as_elem),
+        "rep_ids": _adaptation_representation_ids(as_elem),
+        "has_cps": bool(cps),
+        "kids": _kids_from_content_protections(cps),
+    }
+
+
+def _period_info(period: ET.Element) -> Dict[str, Any]:
+    groups = _period_adaptation_groups(period)
+    return {
+        "start": _parse_dur(period.attrib.get("start")),
+        "groups": groups,
+        "adaptations": {
+            key: [_adaptation_info(as_elem) for as_elem in as_list]
+            for key, as_list in groups.items()
+        },
+    }
+
+
+def _adaptation_sets_contiguous(
+    prev_info: Dict[str, Any],
+    cur_info: Dict[str, Any],
+    prev_start: Optional[float],
+    cur_start: Optional[float],
+) -> bool:
+    prev_tmpl = prev_info["tmpl"]
+    cur_tmpl = cur_info["tmpl"]
+    if prev_tmpl is None or cur_tmpl is None:
+        return False
+    if prev_tmpl["timescale"] != cur_tmpl["timescale"]:
+        return False
+    if prev_tmpl["initialization"] != cur_tmpl["initialization"]:
+        return False
+    if prev_tmpl["media"] != cur_tmpl["media"]:
+        return False
+    if prev_info["rep_ids"] != cur_info["rep_ids"]:
+        return False
+    if prev_info["has_cps"] != cur_info["has_cps"]:
+        return False
+    if prev_info["kids"] != cur_info["kids"]:
+        return False
+    if prev_tmpl["availabilityTimeOffset"] != cur_tmpl["availabilityTimeOffset"]:
+        return False
+    # The first <S> of the incoming Period must carry an explicit @t; otherwise
+    # a missing attribute would be misread as timeline position 0.
+    if not cur_tmpl["first_t_explicit"]:
+        return False
+    prev_sn, cur_sn = prev_tmpl["startNumber"], cur_tmpl["startNumber"]
+    if "$Number$" in prev_tmpl["media"] and "$Time$" not in prev_tmpl["media"]:
+        if prev_sn is None or cur_sn is None:
+            return False
+    if prev_sn is not None and cur_sn is not None:
+        if prev_sn + prev_tmpl["seg_count"] != cur_sn:
+            return False
+    tolerance = max(1, prev_tmpl["timescale"] // 20)
+    if abs(prev_tmpl["end_t"] - cur_tmpl["first_t"]) > tolerance:
+        return False
+    if prev_start is not None and cur_start is not None:
+        prev_base = prev_start - prev_tmpl["presentationTimeOffset"] / prev_tmpl["timescale"]
+        cur_base = cur_start - cur_tmpl["presentationTimeOffset"] / cur_tmpl["timescale"]
+        if abs(cur_base - prev_base) > 0.05:
+            return False
+    return True
+
+
+def _periods_are_contiguous(prev_info: Dict[str, Any], cur_info: Dict[str, Any]) -> bool:
+    prev_groups = prev_info["groups"]
+    cur_groups = cur_info["groups"]
+    if set(prev_groups) != set(cur_groups):
+        return False
+    for key, prev_list in prev_groups.items():
+        cur_list = cur_groups[key]
+        if len(prev_list) != len(cur_list):
+            return False
+        prev_adaptations = prev_info["adaptations"][key]
+        cur_adaptations = cur_info["adaptations"][key]
+        for prev_as, cur_as in zip(prev_adaptations, cur_adaptations):
+            if not _adaptation_sets_contiguous(
+                prev_as, cur_as, prev_info["start"], cur_info["start"]
+            ):
+                return False
+    return True
+
+
+def _merge_contiguous_period(
+    prev: ET.Element,
+    cur: ET.Element,
+    prev_info: Dict[str, Any],
+    cur_info: Dict[str, Any],
+) -> None:
+    for key in prev_info["groups"]:
+        cur_adaptations = cur_info["adaptations"][key]
+        for prev_as, cur_as in zip(prev_info["adaptations"][key], cur_adaptations):
+            prev_tmpl = prev_as["tmpl"]
+            cur_tmpl = cur_as["tmpl"]
+            if prev_tmpl is None or cur_tmpl is None:
+                continue
+            cur_timeline = cur_tmpl["timeline"]
+            first_seg = next((c for c in cur_timeline if _local(c.tag) == "S"), None)
+            if first_seg is not None and first_seg.attrib.get("t") is None:
+                if cur_tmpl["first_t"] != prev_tmpl["end_t"]:
+                    first_seg.set("t", str(cur_tmpl["first_t"]))
+            for seg in list(cur_timeline):
+                if _local(seg.tag) == "S":
+                    prev_tmpl["timeline"].append(seg)
+            prev_tmpl["end_t"] = cur_tmpl["end_t"]
+            prev_tmpl["seg_count"] += cur_tmpl["seg_count"]
+    prev_dur = _parse_dur(prev.attrib.get("duration"))
+    cur_dur = _parse_dur(cur.attrib.get("duration"))
+    if cur_dur is None:
+        prev.attrib.pop("duration", None)
+    elif prev_dur is not None:
+        prev.attrib["duration"] = f"PT{prev_dur + cur_dur:.3f}S"
+
+
+def _coalesce_contiguous_periods(root: ET.Element) -> int:
+    """Fusela Periods DGO adyacentes y estrictamente continuos (SCTE-35).
+
+    MediaTailor abre un ``<Period>`` nuevo en cada marca de inicio/fin de pausa
+    publicitaria aunque el contenido sea continuo.  ISA se congela al cruzar
+    esos Periods; fusionarlos en uno solo elimina la transición sin alterar la
+    línea de tiempo.  Nunca fusiona anuncios sin cifrar, KIDs/init distintos,
+    ``startNumber`` ausente con ``$Number$``, ni huecos de segmentos.  La
+    metadata por Period se calcula una sola vez para mantener el costo O(N).
+    Devuelve la cantidad de Periods eliminados.
+    """
+    if root.attrib.get("type", "").lower() != "dynamic":
+        return 0
+    periods = [c for c in list(root) if _local(c.tag) == "Period"]
+    if len(periods) <= 1:
+        return 0
+    infos = {period: _period_info(period) for period in periods}
+    merged = 0
+    idx = 0
+    while idx < len(periods) - 1:
+        prev = periods[idx]
+        prev_info = infos[prev]
+        nxt = idx + 1
+        while nxt < len(periods) and _periods_are_contiguous(prev_info, infos[periods[nxt]]):
+            cur = periods[nxt]
+            _merge_contiguous_period(prev, cur, prev_info, infos[cur])
+            infos.pop(cur, None)
+            root.remove(cur)
+            merged += 1
+            nxt += 1
+        idx = nxt
+    return merged
+
+
 def _prune_to_live_period(root: ET.Element, live_delay: float = 12.0, safety_window: float = 45.0) -> int:
     if root.attrib.get("type", "").lower() != "dynamic":
         return 0
@@ -356,6 +678,7 @@ def _inspect_live_mpd_drm(raw_mpd: bytes) -> Tuple[List[str], bool]:
     data = raw_mpd.encode("utf-8") if isinstance(raw_mpd, str) else bytes(raw_mpd or b"")
     try:
         root = ET.fromstring(data)
+        _coalesce_contiguous_periods(root)
         _prune_to_live_period(root)
         return _inspect_live_root_drm(root)
     except ET.ParseError:
@@ -377,6 +700,7 @@ def _rewrite_dgo_mpd_root(
     fallback_base = urllib.parse.urlunsplit((p.scheme, p.netloc, p.path.rsplit("/", 1)[0] + "/", "", ""))
 
     if not already_pruned:
+        _coalesce_contiguous_periods(root)
         _prune_to_live_period(root)
     if root.attrib.get("type", "").lower() == "dynamic":
         root.set("suggestedPresentationDelay", "PT12S")
@@ -419,10 +743,17 @@ def _rewrite_dgo_mpd_root(
     if _HEX32_RE.match(kid_clean):
         removed = 0
         had_drm_as: Set[ET.Element] = set()
+        had_drm_periods: Set[ET.Element] = set()
+        had_drm_mpd = False
         for par in list(root.iter()):
+            par_tag = _local(par.tag)
             for ch in list(par):
                 if _local(ch.tag) != "ContentProtection":
                     continue
+                if par_tag == "Period":
+                    had_drm_periods.add(par)
+                elif par_tag == "MPD":
+                    had_drm_mpd = True
                 sch = (ch.attrib.get("schemeIdUri") or "").lower()
                 if any(m in sch for m in _DRM_MARKERS):
                     anc = par
@@ -444,7 +775,17 @@ def _rewrite_dgo_mpd_root(
             ]
             schemes = [(c.attrib.get("schemeIdUri") or "").lower() for c in cps]
             has_ck = any(CLEARKEY_SCHEME_ID in s for s in schemes)
-            is_prot = (elem in had_drm_as) or any("mp4protection:2011" in s or "cenc" in s for s in schemes) or (removed > 0 and not had_drm_as)
+            period = parents.get(elem)
+            while period is not None and _local(period.tag) != "Period":
+                period = parents.get(period)
+            inherited_drm = had_drm_mpd or (period is not None and period in had_drm_periods)
+            is_prot = (
+                (elem in had_drm_as)
+                or any("mp4protection:2011" in s or "cenc" in s for s in schemes)
+                or inherited_drm
+            )
+            if inherited_drm and _is_text_adaptation(elem):
+                is_prot = False
             if is_prot and not has_ck:
                 as_kid = ""
                 for c in cps:
@@ -1108,6 +1449,7 @@ class DgoResolver:
                 raise RuntimeError(f"Akamai rechazó MPD DGO ({last_st}) para {norm}")
 
             root = ET.fromstring(raw_mpd)
+            _coalesce_contiguous_periods(root)
             _prune_to_live_period(root)
             ttl = _manifest_cache_ttl_from_root(root)
 

@@ -1012,7 +1012,7 @@ def test_magma_seg_slots_saturate_503_while_control_endpoints_stay_responsive(mo
             assert resp.status == 200
             assert resp.headers.get("Connection") == "close"
             doc = json.loads(resp.read().decode("utf-8"))
-            assert doc["version"] == "2.1.6"
+            assert doc["version"] == "2.1.7"
     finally:
         release.set()
         for _ in range(seg_slots_cap):

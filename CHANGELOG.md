@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.1.7] - 2026-12-13
+
+Fix del congelamiento de reproducción DGO en pausas publicitarias SCTE-35 multi-`<Period>` de MediaTailor: fusión de `<Period>`s contiguos en MPD dynamic (`da=0`) y corrección de herencia DRM que inyectaba ClearKey espurio en publicidad en claro y subtítulos.
+
+### Fixed
+
+- **Fusión de `<Period>`s contiguos SCTE-35 (`resources/lib/dgo_resolver.py`, `_coalesce_contiguous_periods`):**
+  - MediaTailor abre un `<Period>` nuevo al inicio y al fin de cada pausa publicitaria aunque el contenido sea continuo; ISA se congelaba al cruzar esa transición. La nueva rutina fusiona los `<Period>`s adyacentes en uno solo sin alterar la línea de tiempo.
+  - Solo fusiona cuando se cumplen **todas** las condiciones: MPD `type="dynamic"` (DGO `da=0`); `startNumber` obligatorio y explícito cuando `media` usa `$Number$`; `startNumber` consecutivo (`prev.startNumber + prev.seg_count == cur.startNumber`); invariante `Period@start - presentationTimeOffset/timescale <= 50 ms`; mismo `availabilityTimeOffset`; primer `<S>` del Period entrante con `t` explícito; continuidad de timeline `abs(prev.end_t - cur.first_t) <= 50 ms`; e idénticos `initialization`, `media`, `Representation@id` y KIDs (`default_KID`/PSSH).
+  - La metadata por `<Period>` se calcula una sola vez y se reutiliza, manteniendo el costo **O(N)** apto para el Stick #2.
+  - Se eliminan los `<Period>`s absorbidos y se ajusta `Period@duration` cuando ambos Periods la declaran; un Period abierto (sin `duration`) permanece abierto y sigue siendo el Period live tras `_prune_to_live_period`.
+  - Se invoca en `_inspect_live_mpd_drm`, `_rewrite_dgo_mpd_root` y `DgoResolver._fetch` antes del pruning.
+- **Corrección de `is_prot` en `_rewrite_dgo_mpd_root` (`resources/lib/dgo_resolver.py`):**
+  - La detección de DRM heredado ahora distingue `ContentProtection` a nivel `MPD`/`Period` y la asigna solo al `<Period>` que la declara, en lugar de marcar todo `<Period>` sin DRM propio. Un Period publicitario sin cifrar ya no recibe ClearKey espurio por DRM heredado de otro Period.
+  - Los `AdaptationSet` de subtítulos/imagen (`contentType="text"`/`"image"` o `mimeType` `text/*`/`application/*`) quedan explícitamente fuera de la inyección de ClearKey aun cuando el Period esté protegido.
+
+### Verified
+
+- **En vivo en `dsports`:** `5 Periods -> 1 Period continuo` con `905` segmentos, reproducción estable tras la pausa publicitaria.
+- **Suite completa:** `488 passed` con `pytest -q -W error::SyntaxWarning -W error::FutureWarning`.
+
 ## [2.1.6] - 2026-12-10
 
 Lookup O(1) por `key_id` público (default_KID del MPD) para los 10 canales `direct_url` cifrados y documentación del comportamiento de BAMGrid en live.
