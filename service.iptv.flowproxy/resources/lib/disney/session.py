@@ -373,7 +373,13 @@ class DisneySessionManager:
             self._last_remote_snapshot_fetch = now_mono
             try:
                 request = urllib.request.Request(source, headers={"User-Agent": "FlowProxy/2.0"})
-                with urllib.request.urlopen(request, timeout=15.0) as response:
+                try:
+                    response_cm = urllib.request.urlopen(
+                        request, timeout=15.0, context=create_verified_ssl_context()
+                    )
+                except TypeError:
+                    response_cm = urllib.request.urlopen(request, timeout=15.0)
+                with response_cm as response:
                     raw = response.read(MAX_RESPONSE_BYTES)
                 try:
                     parsed_doc = json.loads(raw.decode("utf-8"))
@@ -873,7 +879,13 @@ def import_session_from_source(
         raise ValueError("Fuente de sesión vacía")
     if value.lower().startswith("https://"):
         request = urllib.request.Request(value, headers={"User-Agent": "FlowProxy/2.0"})
-        with urllib.request.urlopen(request, timeout=15.0) as response:
+        try:
+            response_cm = urllib.request.urlopen(
+                request, timeout=15.0, context=create_verified_ssl_context()
+            )
+        except TypeError:
+            response_cm = urllib.request.urlopen(request, timeout=15.0)
+        with response_cm as response:
             raw = response.read(MAX_RESPONSE_BYTES)
     else:
         raw = Path(value).read_bytes()

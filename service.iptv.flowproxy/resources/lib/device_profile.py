@@ -190,7 +190,18 @@ def detect_hardware() -> HardwareInfo:
         try:
             total = int(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") // (1024 * 1024))
         except (AttributeError, OSError, ValueError): total = _kodi_memory()
-    spoofed = bool(total is not None and ((bits == 32 and arch.startswith("arm") and total >= 4096) or (avail is not None and avail < 768 and total > 4 * max(avail, 1))))
+    spoofed = bool(
+        total is not None
+        and (
+            (bits == 32 and arch.startswith("arm") and total >= 4096)
+            or (
+                avail is not None
+                and avail < 768
+                and total > 4 * max(avail, 1)
+                and not (2048 <= total <= 4096)
+            )
+        )
+    )
     return HardwareInfo(total, avail, cma, spoofed, arch, bits, plat, os.cpu_count() or 1, _soc_hint(), (sys.version_info.major, sys.version_info.minor),
                         plat == "linux" and detect_embedded_linux())
 
@@ -198,7 +209,7 @@ def detect_hardware() -> HardwareInfo:
 def classify_hardware(hw: HardwareInfo) -> str:
     if hw.spoofed_ram or (hw.bits == 32 and hw.arch.startswith("arm") and (hw.ram_mib is None or hw.ram_mib <= 1536)) or (hw.ram_mib is not None and hw.ram_mib <= 1536): return "light"
     if hw.ram_mib is not None and hw.ram_mib <= 4096 and (hw.platform == "android" or hw.arch.startswith("arm")):
-        return "light" if hw.cma_mib is not None and hw.cma_mib < 256 else "balanced"
+        return "balanced"
     if hw.ram_mib is not None and hw.ram_mib > 4096 and hw.bits == 64: return "high"
     return "balanced"
 

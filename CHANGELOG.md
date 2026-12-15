@@ -1,5 +1,35 @@
 # Changelog
 
+## [2.1.9] - 2026-12-15
+
+Optimización de rendimiento/primer arranque para Stick #2 (CoreELEC armv7 981 MiB) y endurecimiento integral para dispositivos Android TV 14 (API 34+) / TV Box 4K bloqueados.
+
+### Added / Hardened (Android TV 14 & Seguridad)
+
+- **Carga de certificados CA APEX Android 14+ (`resources/lib/utils.py`, `resources/lib/disney/session.py`):**
+  - `create_verified_ssl_context()` carga `SSL_CERT_FILE`/`SSL_CERT_DIR` y, si `x509_ca == 0`, intenta cargar `/apex/com.android.conscrypt/cacerts`, `/system/etc/security/cacerts` y `/etc/ssl/certs/ca-certificates.crt`.
+  - `disney/session.py` pasa explícitamente `context=create_verified_ssl_context()` en ambos `urlopen`.
+- **Scoped Storage / FUSE y rutas seguras (`utils.py`, `custom_m3u.py`, `flow_epg.py`, `flow_keys.py`, `flow_cdntoken.py`):**
+  - `get_addon_profile_dir()` crea el directorio si hace falta y verifica escritura real con `fs_utils.is_writable_dir()` antes de elegir fallback; `Path.home()` protegido con `(RuntimeError, OSError)` en todos los módulos y rutas `/sdcard/Download` protegidas con `OSError`.
+  - `custom_m3u.py` escribe vía `fs_utils.atomic_write_bytes` tolerando fallos de `chmod` sobre FUSE.
+- **Clasificación de hardware 4K TV Box (`resources/lib/device_profile.py`):**
+  - TV Boxes Android/ARM de `2048–4096 MiB` con `CmaTotal < 256 MiB` o `avail < 768 MiB` puntual ya no se degradan a `light` (`balanced`), manteniendo `light` estricto para dispositivos `<= 1536 MiB` (Stick #2 `981 MiB`).
+- **SSRF, gzip bomb y cabeceras cross-host (`custom_m3u.py`, `utils.py`, `flow_epg.py`):**
+  - `custom_m3u.py`: descompresión gzip incremental acotada a `max_bytes` (`2 MiB`), validación SSRF inicial y por cada salto de `_SafeRedirectHandler` (bloquea loopback, privadas, link-local/metadata, reservadas y multicast) y lectura en chunks con `stop_event`.
+  - `HttpKeepAlivePool.request()`: elimina `Authorization`, `Cookie` y `Proxy-Authorization` en redirects cross-host.
+  - `flow_epg.py`: fallback SSL inseguro limitado estrictamente a `ssl.SSLCertVerificationError` (nunca `HTTPError` ni DNS/timeout).
+- **Suspensión / Doze (`service.py`):**
+  - Detección de salto `wall - mono > 60 s` al despertar de standby para cerrar sockets idle e invalidar cachés Flow/DGO/M3U.
+
+### Changed / Fixed (Stick #2 & UX)
+
+- **Auto-recarga PVR `0 -> N` para M3U externa (`custom_m3u.py`, `service.py`):**
+  - `on_slot_updated` invalida caché M3U/snapshot y programa una recarga PVR debounced (`~8 s`) bajo `_PVR_REPAIR_LOCK` cuando un slot pasa de `0` a `N` canales en el primer arranque.
+- **Reintentos del primer EPG (`service.py`):**
+  - Si `reload_iptv_simple(require_settled=False)` devuelve `False` (ej. reproducción activa o PVR inicializándose), programa hasta 3 reintentos (`30 s`, `60 s`, `120 s`) conscientes de `stop_event`.
+- **Caché RAM / CPU / Shutdown (`custom_m3u.py`, `http_server.py`, `flow_epg.py`, `dgo_resolver.py`, `service.py`):**
+  - Caché en memoria `(mtime_ns, size, local_logos_only, group)` en `custom_m3u.py`, lectura O(1) de `count` en `/status`, offset `tvg-chno` por slot (`9000` / `10000`), `_m3u_cache_max_entries()` = `2` en `light`, `gc.collect()` solo tras EPG reemplazado, compresión EPG nivel `4`, ancla DGO para `Period` sin `@start` (`PT0.000S`) con cota `24 h`, y shutdown con `custom_m3u.stop()` + join acotado.
+
 ## [2.1.8] - 2026-12-15
 
 EPG sin caché vacía en primer arranque, ancla infinita de `Period` en DGO y soporte genérico opt-in para hasta 2 listas M3U externas.

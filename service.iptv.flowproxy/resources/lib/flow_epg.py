@@ -312,9 +312,16 @@ class FlowEPGProvider:
         candidates = [
             get_addon_profile_dir() / "epg.xml",
             get_addon_profile_dir() / "epg.xml.gz",
-            Path.home() / ".flow_cache" / "epg.xml",
-            Path.home() / ".flow_cache" / "epg.xml.gz",
         ]
+        try:
+            home_dir: Optional[Path] = Path.home()
+        except (RuntimeError, OSError):
+            home_dir = None
+        if home_dir is not None:
+            candidates.extend([
+                home_dir / ".flow_cache" / "epg.xml",
+                home_dir / ".flow_cache" / "epg.xml.gz",
+            ])
         if self.epg_source and not self.epg_source.lower().startswith(("http://", "https://")):
             candidates.insert(0, Path(self.epg_source).expanduser())
         best_xml: Optional[Tuple[float, Path]] = None
@@ -398,6 +405,7 @@ class FlowEPGProvider:
 
         tmp_xml: Optional[Path] = None
         tmp_gz: Optional[Path] = None
+        replaced = False
         try:
             if stop_event is not None and stop_event.is_set():
                 return None
@@ -414,8 +422,19 @@ class FlowEPGProvider:
             )
             try:
                 response = urllib.request.urlopen(req, timeout=20, context=ctx)
-            except (ssl.SSLError, urllib.error.URLError):
-                response = urllib.request.urlopen(req, timeout=20, context=create_insecure_ssl_context())
+            except urllib.error.HTTPError:
+                raise
+            except urllib.error.URLError as exc:
+                if isinstance(getattr(exc, "reason", None), ssl.SSLCertVerificationError):
+                    response = urllib.request.urlopen(
+                        req, timeout=20, context=create_insecure_ssl_context()
+                    )
+                else:
+                    raise
+            except ssl.SSLCertVerificationError:
+                response = urllib.request.urlopen(
+                    req, timeout=20, context=create_insecure_ssl_context()
+                )
             with response as resp:
                 headers = getattr(resp, "headers", None)
                 content_encoding = ""
@@ -434,7 +453,7 @@ class FlowEPGProvider:
                 comp = (
                     None
                     if (is_gzip and first_chunk[:2] == b"\x1f\x8b" and not self.strip_remote_icons)
-                    else zlib.compressobj(6, zlib.DEFLATED, 16 + zlib.MAX_WBITS, 5)
+                    else zlib.compressobj(4, zlib.DEFLATED, 16 + zlib.MAX_WBITS, 5)
                 )
 
                 profile_dir = get_addon_profile_dir()
@@ -557,6 +576,7 @@ class FlowEPGProvider:
                     saved_at=time.time(),
                     fsync=False,
                 )
+                replaced = True
 
             with self._cache_lock:
                 self._cached_xml = None
@@ -594,7 +614,8 @@ class FlowEPGProvider:
                 with self._refresh_lock:
                     self._refresh_in_flight = False
                     self._refresh_thread_id = None
-            gc.collect()
+            if replaced:
+                gc.collect()
 
     def _schedule_epg_refresh(
         self, force: bool = False, stop_event: Optional[threading.Event] = None
@@ -690,7 +711,7 @@ class FlowEPGProvider:
 
         if compressed:
             if self._synthetic_gz is None:
-                self._synthetic_gz = gzip.compress(self._synthetic_xml, compresslevel=6)
+                self._synthetic_gz = gzip.compress(self._synthetic_xml, compresslevel=4)
             payload = self._synthetic_gz
             suffix = "gz"
         else:
@@ -775,7 +796,7 @@ class FlowEPGProvider:
             tmp_xml = profile_dir / f".{xml_path.name}{suffix}"
             tmp_gz = profile_dir / f".{gz_path.name}{suffix}"
             opener = gzip.open if src_is_gz else open
-            comp = zlib.compressobj(6, zlib.DEFLATED, 16 + zlib.MAX_WBITS, 5)
+            comp = zlib.compressobj(4, zlib.DEFLATED, 16 + zlib.MAX_WBITS, 5)
             pending_icons = b""
             gz_hasher = hashlib.sha256()
 
@@ -983,7 +1004,7 @@ class FlowEPGProvider:
                         data = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
                     else:
                         raw = ext_path.read_bytes()
-                        data = raw if raw[:2] == b"\x1f\x8b" else gzip.compress(raw, compresslevel=6)
+                        data = raw if raw[:2] == b"\x1f\x8b" else gzip.compress(raw, compresslevel=4)
 
                     result = (data, etag, st.st_mtime)
                 except Exception as exc:

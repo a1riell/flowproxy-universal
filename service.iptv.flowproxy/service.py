@@ -1,4 +1,4 @@
-"""Background service entrypoint for Kodi: service.iptv.flowproxy v2.1.8 Universal."""
+"""Background service entrypoint for Kodi: service.iptv.flowproxy v2.1.9 Universal."""
 
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ from resources.lib.http_server import (
     close_http_pools,
     create_flow_server,
     disney_active,
+    get_custom_m3u_manager,
     set_cached_drm_capabilities,
 )
 from resources.lib.kodi_rpc import (
@@ -39,9 +40,11 @@ from resources.lib.kodi_rpc import (
     wait_for_pvr_settle,
 )
 from resources.lib.pvr_fullscreen_guard import PvrFullscreenGuard, create_kodi_player_hook
+from resources.lib.prewarm_store import invalidate_playlist_snapshot
 from resources.lib.pvr_provision import ProvisionResult, provision_pvr
 from resources.lib.utils import (
     clear_active_port,
+    get_addon_profile_dir,
     get_addon_setting,
     log_error,
     log_info,
@@ -50,7 +53,7 @@ from resources.lib.utils import (
 )
 
 ADDON_ID = "service.iptv.flowproxy"
-ADDON_VERSION = "2.1.8"
+ADDON_VERSION = "2.1.9"
 DEFAULT_PORT = 18080
 DISNEY_CATALOG_POLL_INTERVAL = 60.0
 DISNEY_SNAPSHOT_PULL_INTERVAL = 600.0
@@ -68,8 +71,15 @@ _dgo_maint_inflight = threading.Lock()
 _dgo_was_enabled: bool = False
 _is_playing_state: bool = False
 SHUTDOWN_JOIN_TIMEOUT = 0.6
+SHUTDOWN_DEADLINE_SECONDS = 4.0
+CUSTOM_M3U_PVR_RELOAD_DEBOUNCE_SECONDS = 8.0
+FIRST_EPG_RETRY_DELAYS = (30.0, 60.0, 120.0)
 _WATCHDOG_LOG_COOLDOWN = 60.0
 _WATCHDOG_STATE = {"heartbeat": 0.0, "stalls": 0, "last_dead_log": 0.0}
+_custom_m3u_pvr_lock = threading.Lock()
+_custom_m3u_pvr_pending = False
+_first_epg_retry_lock = threading.Lock()
+_first_epg_retry_pending = False
 
 
 def _aborted(monitor: object = None) -> bool:
@@ -410,6 +420,184 @@ def _tick_dgo_maintenance(
     return updated
 
 
+def _schedule_custom_m3u_pvr_reload(
+    delay: Optional[float] = None,
+) -> None:
+    """Programa una recarga PVR debounced tras pasar custom_m3u de 0 a N."""
+    global _custom_m3u_pvr_pending
+    wait_seconds = (
+        CUSTOM_M3U_PVR_RELOAD_DEBOUNCE_SECONDS
+        if delay is None
+        else max(0.0, float(delay))
+    )
+    with _custom_m3u_pvr_lock:
+        if _custom_m3u_pvr_pending:
+            return
+        if _stop_event.is_set():
+            return
+        _custom_m3u_pvr_pending = True
+
+    def _worker() -> None:
+        global _custom_m3u_pvr_pending
+        try:
+            if _stop_event.wait(wait_seconds):
+                return
+            if _aborted():
+                return
+            with _PVR_REPAIR_LOCK:
+                if _stop_event.is_set() or _aborted():
+                    return
+                if is_player_active():
+                    return
+                if should_wait_for_selector() and _active_tvstack_mode() in ("xuper", "gateway"):
+                    return
+                reload_iptv_simple(require_settled=False)
+        except Exception as exc:  # noqa: BLE001
+            log_warn(f"Aviso recarga PVR tras custom_m3u: {type(exc).__name__}")
+        finally:
+            with _custom_m3u_pvr_lock:
+                _custom_m3u_pvr_pending = False
+
+    try:
+        threading.Thread(
+            target=_worker,
+            name="flowproxy-custom-m3u-pvr",
+            daemon=True,
+        ).start()
+    except Exception as exc:  # noqa: BLE001
+        with _custom_m3u_pvr_lock:
+            _custom_m3u_pvr_pending = False
+        log_warn(f"No se pudo programar recarga PVR custom_m3u: {type(exc).__name__}")
+
+
+def _on_custom_m3u_slot_updated(slot: int, count: int, prev_count: int) -> None:
+    """Invalidación de cachés y recarga PVR cuando custom_m3u pasa de 0 a N."""
+    try:
+        _clear_m3u_cache()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        invalidate_playlist_snapshot(str(get_addon_profile_dir(ADDON_ID)))
+    except OSError:
+        pass
+    except Exception as exc:  # noqa: BLE001
+        log_warn(f"Aviso invalidando snapshot custom_m3u: {type(exc).__name__}")
+    if prev_count == 0 and count > 0:
+        _schedule_custom_m3u_pvr_reload()
+
+
+def _schedule_first_epg_retries() -> None:
+    """Hasta 3 reintentos (30/60/120 s) de recarga PVR tras primer EPG."""
+    global _first_epg_retry_pending
+    with _first_epg_retry_lock:
+        if _first_epg_retry_pending:
+            return
+        if _stop_event.is_set():
+            return
+        _first_epg_retry_pending = True
+
+    def _worker() -> None:
+        global _first_epg_retry_pending
+        try:
+            for delay in FIRST_EPG_RETRY_DELAYS:
+                if _stop_event.wait(max(0.0, float(delay))):
+                    return
+                if _aborted():
+                    return
+                if is_player_active():
+                    continue
+                try:
+                    with _PVR_REPAIR_LOCK:
+                        if _stop_event.is_set() or _aborted() or is_player_active():
+                            continue
+                        if should_wait_for_selector() and _active_tvstack_mode() in ("xuper", "gateway"):
+                            continue
+                        ok = reload_iptv_simple(require_settled=False) is not False
+                except Exception as exc:  # noqa: BLE001
+                    log_warn(f"Reintento recarga PVR tras EPG falló: {type(exc).__name__}")
+                    ok = False
+                if ok:
+                    return
+        finally:
+            with _first_epg_retry_lock:
+                _first_epg_retry_pending = False
+
+    try:
+        threading.Thread(
+            target=_worker,
+            name="flowproxy-first-epg-pvr-retry",
+            daemon=True,
+        ).start()
+    except Exception as exc:  # noqa: BLE001
+        with _first_epg_retry_lock:
+            _first_epg_retry_pending = False
+        log_warn(f"No se pudo programar reintentos PVR EPG: {type(exc).__name__}")
+
+
+def _on_first_epg_ready() -> bool:
+    """Recarga suave de PVR cuando aparece el primer EPG real del arranque."""
+    ok = False
+    try:
+        with _PVR_REPAIR_LOCK:
+            if _stop_event.is_set() or _aborted() or is_player_active():
+                ok = False
+            elif should_wait_for_selector() and _active_tvstack_mode() in ("xuper", "gateway"):
+                ok = False
+            else:
+                ok = reload_iptv_simple(require_settled=False) is not False
+    except Exception as exc:  # noqa: BLE001
+        log_warn(f"Aviso primer EPG listo: {type(exc).__name__}")
+        ok = False
+    if not ok:
+        _schedule_first_epg_retries()
+        return False
+    return True
+
+
+def _invalidate_caches_after_suspend(now_mono: float) -> None:
+    """Invalida pools/cachés tras un wake/doze de Android TV (>60 s)."""
+    log_info("Wake detectado tras suspensión > 60 s: cerrando pools e invalidando cachés")
+    try:
+        close_http_pools()
+    except Exception as exc:  # noqa: BLE001
+        log_warn(f"Aviso cerrando pools HTTP en wake: {type(exc).__name__}")
+    resolver = getattr(FlowProxyHandler, "resolver", None)
+    if resolver is None:
+        try:
+            getter = getattr(FlowProxyHandler, "get_resolver", None)
+            if callable(getter):
+                resolver = getter()
+        except Exception as exc:  # noqa: BLE001
+            log_warn(f"Aviso obteniendo resolver Flow en wake: {type(exc).__name__}")
+    if resolver is not None:
+        try:
+            clear_resolver = getattr(resolver, "clear_caches", None)
+            if callable(clear_resolver):
+                clear_resolver()
+        except Exception as exc:  # noqa: BLE001
+            log_warn(f"Aviso invalidando caché Flow en wake: {type(exc).__name__}")
+    dgo = getattr(FlowProxyHandler, "dgo_resolver", None)
+    if dgo is None:
+        try:
+            getter = getattr(FlowProxyHandler, "get_dgo_resolver", None)
+            if callable(getter):
+                dgo = getter()
+        except Exception as exc:  # noqa: BLE001
+            log_warn(f"Aviso obteniendo resolver DGO en wake: {type(exc).__name__}")
+    if dgo is not None:
+        try:
+            clear_dgo = getattr(dgo, "clear_caches", None)
+            if callable(clear_dgo):
+                clear_dgo()
+        except Exception as exc:  # noqa: BLE001
+            log_warn(f"Aviso invalidando caché DGO en wake: {type(exc).__name__}")
+    try:
+        _clear_m3u_cache()
+    except Exception as exc:  # noqa: BLE001
+        log_warn(f"Aviso invalidando caché M3U en wake: {type(exc).__name__}")
+    return now_mono
+
+
 def _repair_cold_start_pvr(
     provision_changed: bool = False,
     provision_created: bool = False,
@@ -520,6 +708,11 @@ def run_server(port: int, ready_event: Optional[threading.Event] = None) -> None
 def shutdown_server() -> None:
     """Cleanly stop HTTP server, close active sockets, and close upstream HTTP pools."""
     global _current_httpd, _is_playing_state, _dgo_was_enabled
+    deadline = time.monotonic() + SHUTDOWN_DEADLINE_SECONDS
+
+    def _remaining() -> float:
+        return max(0.0, deadline - time.monotonic())
+
     _stop_event.set()
     _is_playing_state = False
     _dgo_was_enabled = False
@@ -545,17 +738,36 @@ def shutdown_server() -> None:
 
         stopper = threading.Thread(target=_stop_httpd, name="flowproxy-stop", daemon=True)
         stopper.start()
-        stopper.join(timeout=SHUTDOWN_JOIN_TIMEOUT)
+        stopper.join(timeout=_remaining())
         if callable(close_socks):
             try:
                 close_socks()
             except Exception:
                 pass
         _current_httpd = None
-        thread = _server_thread
-        if thread is not None and thread is not threading.current_thread():
-            thread.join(timeout=SHUTDOWN_JOIN_TIMEOUT)
         log_info("Servidor HTTP FlowProxy detenido")
+
+    thread = _server_thread
+    if thread is not None and thread is not threading.current_thread():
+        join_fn = getattr(thread, "join", None)
+        if callable(join_fn):
+            join_fn(timeout=_remaining())
+
+    try:
+        custom_mgr = get_custom_m3u_manager()
+        stop_fn = getattr(custom_mgr, "stop", None)
+        if callable(stop_fn):
+            stop_fn()
+        wait_fn = getattr(custom_mgr, "wait_for_idle", None)
+        if callable(wait_fn):
+            wait_fn(min(0.4, _remaining()))
+    except Exception as exc:  # noqa: BLE001
+        log_warn(f"Aviso deteniendo custom_m3u: {type(exc).__name__}")
+
+    try:
+        close_http_pools()
+    except Exception as exc:  # noqa: BLE001
+        log_warn(f"Error cerrando pools HTTP: {type(exc).__name__}")
 
     if getattr(FlowProxyHandler, "disney_resolver", None) is not None:
         try:
@@ -574,11 +786,6 @@ def shutdown_server() -> None:
             FlowProxyHandler.close_magma_resolver()
         except Exception as exc:
             log_warn(f"Error cerrando resolver Magma: {type(exc).__name__}")
-
-    try:
-        close_http_pools()
-    except Exception as exc:
-        log_warn(f"Error cerrando pools HTTP: {type(exc).__name__}")
 
     _clear_m3u_cache()
     _clear_epg_gzip_cache()
@@ -648,11 +855,22 @@ def _warmup() -> None:
         )
         if _aborted():
             return
+        try:
+            custom_mgr = get_custom_m3u_manager()
+            set_slot_cb = getattr(custom_mgr, "set_on_slot_updated", None)
+            if callable(set_slot_cb):
+                set_slot_cb(_on_custom_m3u_slot_updated)
+        except Exception as exc:  # noqa: BLE001
+            log_warn(f"Aviso registrando callback custom_m3u: {type(exc).__name__}")
         vault_keys = vault.load()
         _refresh_drm_capabilities_cache(vault_keys=vault_keys)
         if not _aborted():
             try:
-                get_epg_provider()._maybe_sanitize_existing_epg_once()
+                epg_provider = get_epg_provider()
+                set_epg_cb = getattr(epg_provider, "set_on_first_epg_ready", None)
+                if callable(set_epg_cb):
+                    set_epg_cb(_on_first_epg_ready)
+                epg_provider._maybe_sanitize_existing_epg_once()
             except Exception as exc:  # noqa: BLE001
                 log_warn(f"Aviso sanitizando EPG en warmup: {type(exc).__name__}")
         magma_count = 0
@@ -699,6 +917,13 @@ def main() -> None:
     global _server_thread
     _stop_event.clear()
     set_abort_event(_stop_event)
+    try:
+        custom_mgr = get_custom_m3u_manager()
+        set_slot_cb = getattr(custom_mgr, "set_on_slot_updated", None)
+        if callable(set_slot_cb):
+            set_slot_cb(_on_custom_m3u_slot_updated)
+    except Exception as exc:  # noqa: BLE001
+        log_warn(f"Aviso registrando callback custom_m3u: {type(exc).__name__}")
     FlowProxyHandler.set_is_playing_fn(get_cached_is_playing)
     preferred_port = get_configured_port()
     server_ready = threading.Event()
@@ -732,10 +957,12 @@ def main() -> None:
                 name="flowproxy-pvr-repair",
                 daemon=True,
             ).start()
-        next_disney_check = time.monotonic() + DISNEY_CATALOG_POLL_INTERVAL
-        next_disney_pull = time.monotonic() + 5.0
-        next_flow_keepalive = time.monotonic() + 30.0
-        next_dgo_maint = time.monotonic() + 15.0
+        last_wall = time.time()
+        last_mono = time.monotonic()
+        next_disney_check = last_mono + DISNEY_CATALOG_POLL_INTERVAL
+        next_disney_pull = last_mono + 5.0
+        next_flow_keepalive = last_mono + 30.0
+        next_dgo_maint = last_mono + 15.0
         try:
             while not _aborted(monitor):
                 wait_sec = 0.5 if fs_guard.has_pending() else 2
@@ -744,7 +971,16 @@ def main() -> None:
                 if _aborted(monitor):
                     break
                 _sample_kodi_playing()
+                now_wall = time.time()
                 now_mono = time.monotonic()
+                if (now_wall - last_wall) - (now_mono - last_mono) > 60.0:
+                    _invalidate_caches_after_suspend(now_mono)
+                    next_disney_check = now_mono
+                    next_disney_pull = now_mono
+                    next_flow_keepalive = now_mono
+                    next_dgo_maint = now_mono
+                last_wall = now_wall
+                last_mono = now_mono
                 fs_guard.tick(now_mono)
                 _watchdog_tick(now_mono)
                 next_disney_check = _tick_disney_catalog_refresh(

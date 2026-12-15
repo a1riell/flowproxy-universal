@@ -76,8 +76,11 @@ class FlowKeyVault:
         if self._custom_path and self._custom_path.is_file():
             return self._custom_path
 
-        candidates = [get_addon_profile_dir() / "flow_keys_vault.json",
-                      Path.home() / ".flow_cache" / "flow_keys_vault.json"]
+        candidates = [get_addon_profile_dir() / "flow_keys_vault.json"]
+        try:
+            candidates.append(Path.home() / ".flow_cache" / "flow_keys_vault.json")
+        except (RuntimeError, OSError):
+            pass
         for p in candidates:
             if p.is_file():
                 return p

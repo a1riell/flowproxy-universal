@@ -15,6 +15,7 @@ from pathlib import Path
 import re
 import socket
 import ssl
+import tempfile
 import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -507,18 +508,20 @@ class HttpKeepAlivePool:
         current_method = method.upper()
         current_url = url
         current_body = body
+        current_headers = dict(headers) if headers else None
         if max_bytes is not None and max_bytes < 0:
             max_bytes = None
         effective_max_redirects = (
             self.default_max_redirects if max_redirects is None else int(max_redirects)
         )
         hops = max(0, effective_max_redirects) if follow_redirects else 0
+        sensitive_headers = ("authorization", "cookie", "proxy-authorization")
 
         for _ in range(hops + 1):
             resp = self._send_once(
                 current_method,
                 current_url,
-                headers=headers,
+                headers=current_headers,
                 timeout=timeout,
                 max_bytes=max_bytes,
                 drain_body=True,
@@ -532,7 +535,19 @@ class HttpKeepAlivePool:
             if not location:
                 resp.final_url = current_url
                 return resp
-            current_url = urllib.parse.urljoin(current_url, location)
+            previous_parts = urllib.parse.urlsplit(current_url)
+            next_url = urllib.parse.urljoin(current_url, location)
+            next_parts = urllib.parse.urlsplit(next_url)
+            if (
+                previous_parts.scheme.lower() != next_parts.scheme.lower()
+                or previous_parts.netloc.lower() != next_parts.netloc.lower()
+            ) and current_headers:
+                current_headers = {
+                    key: value
+                    for key, value in current_headers.items()
+                    if key.lower() not in sensitive_headers
+                }
+            current_url = next_url
             if resp.status == 303 or (resp.status in (301, 302) and current_method not in ("GET", "HEAD")):
                 current_method = "GET"
                 current_body = None
@@ -621,12 +636,32 @@ def get_addon_profile_dir(addon_id: str = "service.iptv.flowproxy") -> Path:
                 profile_str = translate_fn(addon.getAddonInfo("profile"))
                 if profile_str:
                     p = Path(profile_str)
-                    p.mkdir(parents=True, exist_ok=True)
-                    return p
+                    if str(p):
+                        try:
+                            p.mkdir(parents=True, exist_ok=True)
+                        except OSError:
+                            pass
+                        if fs_utils.is_writable_dir(p):
+                            return p
         except Exception:
             pass
     # Fallback para entorno standalone / pruebas
-    return fs_utils.get_addon_profile_dir(addon_id)
+    try:
+        fallback = fs_utils.get_addon_profile_dir(addon_id)
+        if fs_utils.is_writable_dir(fallback):
+            return fallback
+    except (RuntimeError, OSError):
+        pass
+    candidates: List[Path] = []
+    try:
+        candidates.append(Path.home() / ".flow_cache")
+    except (RuntimeError, OSError):
+        pass
+    candidates.append(Path(tempfile.gettempdir()) / "flowproxy_kodi" / "addon_data" / addon_id)
+    for candidate in candidates:
+        if fs_utils.is_writable_dir(candidate):
+            return candidate
+    return candidates[-1]
 
 
 def atomic_replace_file(source: Path, target: Path) -> Path:
@@ -689,7 +724,35 @@ def create_verified_ssl_context() -> ssl.SSLContext:
     if _VERIFIED_SSL_CTX is None:
         with _SSL_CTX_LOCK:
             if _VERIFIED_SSL_CTX is None:
-                _VERIFIED_SSL_CTX = ssl.create_default_context()
+                ctx = ssl.create_default_context()
+                for env_name in ("SSL_CERT_FILE", "SSL_CERT_DIR"):
+                    env_path = os.environ.get(env_name)
+                    if not env_path:
+                        continue
+                    try:
+                        if env_name == "SSL_CERT_FILE":
+                            ctx.load_verify_locations(cafile=env_path)
+                        else:
+                            ctx.load_verify_locations(capath=env_path)
+                    except (OSError, ssl.SSLError):
+                        pass
+                if ctx.cert_store_stats().get("x509_ca", 0) == 0:
+                    for capath in (
+                        "/apex/com.android.conscrypt/cacerts",
+                        "/system/etc/security/cacerts",
+                    ):
+                        try:
+                            ctx.load_verify_locations(capath=capath)
+                        except (OSError, ssl.SSLError):
+                            pass
+                        if ctx.cert_store_stats().get("x509_ca", 0) > 0:
+                            break
+                if ctx.cert_store_stats().get("x509_ca", 0) == 0:
+                    try:
+                        ctx.load_verify_locations(cafile="/etc/ssl/certs/ca-certificates.crt")
+                    except (OSError, ssl.SSLError):
+                        pass
+                _VERIFIED_SSL_CTX = ctx
     return _VERIFIED_SSL_CTX
 
 

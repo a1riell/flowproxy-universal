@@ -104,17 +104,23 @@ def _credential_candidates():
 
     try:
         yield Path.home() / ".flow_cache" / "flow_credentials.json"
-    except Exception:
+    except (RuntimeError, OSError):
         pass
 
     ext_storage = os.environ.get("EXTERNAL_STORAGE")
     if ext_storage:
-        yield Path(ext_storage) / "Download" / "flow_credentials.json"
-    yield Path("/sdcard/Download/flow_credentials.json")
+        try:
+            yield Path(ext_storage) / "Download" / "flow_credentials.json"
+        except OSError:
+            pass
+    try:
+        yield Path("/sdcard/Download/flow_credentials.json")
+    except OSError:
+        pass
 
     try:
         yield Path.home() / "flow_credentials.json"
-    except Exception:
+    except (RuntimeError, OSError):
         pass
 
 

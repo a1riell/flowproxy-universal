@@ -71,6 +71,7 @@ _LOGO_META_MAX_ENTRIES = 512
 _logo_meta_cache: OrderedDict[str, Tuple[int, int, str, str]] = OrderedDict()
 _logo_meta_lock = threading.Lock()
 _M3U_CACHE_MAX_ENTRIES = 8
+_M3U_CACHE_LIGHT_MAX_ENTRIES = 2
 EPG_STREAM_CHUNK_SIZE = 65536
 FORBIDDEN_PORTS = frozenset({80, 443, 8080, 9090, 9777, 18081, 18082, *range(18083, 18103)})
 
@@ -118,6 +119,20 @@ def reset_custom_m3u_manager() -> None:
     global _custom_m3u_manager
     with _custom_m3u_manager_lock:
         _custom_m3u_manager = None
+
+
+def _m3u_cache_max_entries() -> int:
+    """Tope de entradas de caché M3U según perfil (2 light, 8 balanced/high)."""
+    try:
+        from .device_profile import get_device_profile
+
+        prof = get_device_profile()
+        tier = str(getattr(prof, "tier", "") or "").strip().lower()
+    except Exception:  # noqa: BLE001
+        return _M3U_CACHE_MAX_ENTRIES
+    if tier == "light":
+        return _M3U_CACHE_LIGHT_MAX_ENTRIES
+    return _M3U_CACHE_MAX_ENTRIES
 
 # R7: DRM capabilities se calculan UNA vez en el hilo del servicio. Los hilos
 # HTTP de /status y /health leen únicamente este snapshot y jamás invocan
@@ -358,7 +373,7 @@ def _repair_playlist_snapshot_async(body: bytes, port: int, channel_count: int) 
 # ---------------------------------------------------------------------------
 # Disney+ (v1.6.0): compuertas locales, sin red ni imports pesados
 # ---------------------------------------------------------------------------
-APP_VERSION = "2.1.8"
+APP_VERSION = "2.1.9"
 DISNEY_BINDING_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_\-]{0,159}$")
 DISNEY_LICENSE_MAX_BYTES = 1024 * 1024
 DGO_LICENSE_MAX_BYTES = 1024 * 1024
@@ -2627,19 +2642,34 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         custom_m3u_count = 0
         custom_m3u_sig = ""
         try:
-            custom_mgr = get_custom_m3u_manager(trigger_refresh=True)
-            custom_m3u_lines = [
-                str(line)
-                for line in (custom_mgr.get_m3u_lines(local_logos_only=local_logos_only) or [])
-                if line
-            ]
-            custom_m3u_count = sum(
-                1 for line in custom_m3u_lines if line.upper().startswith("#EXTINF")
-            )
-            if custom_m3u_lines:
-                custom_m3u_sig = hashlib.sha256(
-                    "\n".join(custom_m3u_lines).encode("utf-8")
-                ).hexdigest()[:16]
+            # get_m3u_info()/get_m3u_lines() ya dispara refresh_async una sola vez.
+            custom_mgr = get_custom_m3u_manager()
+            info_fn = getattr(custom_mgr, "get_m3u_info", None)
+            if callable(info_fn):
+                raw_custom_lines, info_count, info_sha = info_fn(
+                    local_logos_only=local_logos_only
+                )
+                custom_m3u_lines = [
+                    str(line) for line in (raw_custom_lines or []) if line
+                ]
+                custom_m3u_count = int(info_count or 0)
+                custom_m3u_sig = str(info_sha or "")[:16] if custom_m3u_lines else ""
+            else:
+                custom_m3u_lines = [
+                    str(line)
+                    for line in (
+                        custom_mgr.get_m3u_lines(local_logos_only=local_logos_only)
+                        or []
+                    )
+                    if line
+                ]
+                custom_m3u_count = sum(
+                    1 for line in custom_m3u_lines if line.upper().startswith("#EXTINF")
+                )
+                if custom_m3u_lines:
+                    custom_m3u_sig = hashlib.sha256(
+                        "\n".join(custom_m3u_lines).encode("utf-8")
+                    ).hexdigest()[:16]
         except Exception as exc:  # noqa: BLE001
             log_warn(f"custom_m3u omitido en M3U: {type(exc).__name__}")
             custom_m3u_lines = []
@@ -2732,7 +2762,8 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                     epg_ids,
                 )
                 _m3u_cache.move_to_end(cache_key)
-                while len(_m3u_cache) > _M3U_CACHE_MAX_ENTRIES:
+                max_entries = _m3u_cache_max_entries()
+                while len(_m3u_cache) > max_entries:
                     _m3u_cache.popitem(last=False)
 
         m3u_cache_control = "no-cache" if (disney_bindings or dgo_channels) else "public, max-age=3600"
@@ -2864,7 +2895,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         self._send_epg_headers(
             compressed, etag, mtime, None, cacheable=ext_path is not None
         )
-        comp = zlib.compressobj(6, zlib.DEFLATED, 16 + zlib.MAX_WBITS, 5) if compressed else None
+        comp = zlib.compressobj(4, zlib.DEFLATED, 16 + zlib.MAX_WBITS, 5) if compressed else None
         try:
             pending = first
             while True:
@@ -2989,7 +3020,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                     return
                 with open(ext_path, "rb") as raw_fh:
                     self._send_epg_headers(compressed, etag, mtime, None, cacheable=cacheable)
-                    comp = zlib.compressobj(6, zlib.DEFLATED, 16 + zlib.MAX_WBITS, 5)
+                    comp = zlib.compressobj(4, zlib.DEFLATED, 16 + zlib.MAX_WBITS, 5)
                     while True:
                         chunk = raw_fh.read(EPG_STREAM_CHUNK_SIZE)
                         if not chunk:

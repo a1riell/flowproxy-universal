@@ -862,6 +862,7 @@ class DgoResolver:
     SAFETY_MARGIN = 60.0
     ANCHOR_MAX_ENTRIES = 32
     ANCHOR_DRIFT_SECONDS = 0.05
+    ANCHOR_MAX_AGE_SECONDS = 86400.0
     _ANCHOR_INVARIANTS = (
         "init",
         "media",
@@ -1428,10 +1429,14 @@ class DgoResolver:
         cls, period: ET.Element
     ) -> Optional[Tuple[Dict[str, Any], List[Tuple[ET.Element, ET.Element]]]]:
         """Extrae la firma anclable del único Period live y sus elementos XML."""
-        start = _parse_dur(period.attrib.get("start"))
         start_str = period.attrib.get("start")
-        if start is None or start_str is None:
-            return None
+        if start_str is None:
+            start = 0.0
+            start_str = "PT0.000S"
+        else:
+            start = _parse_dur(start_str)
+            if start is None:
+                return None
         adaptations: List[Dict[str, Any]] = []
         elements: List[Tuple[ET.Element, ET.Element]] = []
         for as_elem in period:
@@ -1478,6 +1483,8 @@ class DgoResolver:
         except (TypeError, ValueError):
             return False
         if cur_start < anchor_start:
+            return False
+        if cur_start - anchor_start > cls.ANCHOR_MAX_AGE_SECONDS:
             return False
         anchor_groups = cls._group_anchor_entries(anchor.get("adaptations") or [])
         cur_groups = cls._group_anchor_entries(snapshot.get("adaptations") or [])
@@ -1554,17 +1561,30 @@ class DgoResolver:
         snapshot, elements = built
 
         anchor: Optional[Dict[str, Any]] = None
+        expired_age: Optional[float] = None
         with self._lock:
             existing = self._coalesce_anchors.get(norm)
             if existing is not None and self._live_period_anchor_matches(existing, snapshot):
                 self._coalesce_anchors.move_to_end(norm)
                 anchor = existing
             else:
+                if existing is not None:
+                    try:
+                        age = float(snapshot.get("start")) - float(existing.get("start"))
+                    except (TypeError, ValueError):
+                        age = None
+                    if age is not None and age > self.ANCHOR_MAX_AGE_SECONDS:
+                        expired_age = age
                 self._coalesce_anchors[norm] = snapshot
                 self._coalesce_anchors.move_to_end(norm)
                 while len(self._coalesce_anchors) > self.ANCHOR_MAX_ENTRIES:
                     self._coalesce_anchors.popitem(last=False)
 
+        if expired_age is not None:
+            log_info(
+                f"Ancla DGO para {norm} superó {int(self.ANCHOR_MAX_AGE_SECONDS)}s "
+                f"({int(expired_age)}s); re-anclando Period live"
+            )
         if anchor is not None:
             self._rewrite_period_from_anchor(period, snapshot, anchor, elements)
 

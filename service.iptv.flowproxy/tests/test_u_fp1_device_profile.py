@@ -97,9 +97,10 @@ def test_zte_b866v2_2gb_android_tv_classified_as_balanced():
     assert prof.local_logos_only_default is False
 
 
-def test_android_tv_with_tiny_cma_downgrades_to_light():
+def test_android_tv_2gb_with_tiny_cma_stays_balanced():
+    # Android 14 TV boxes 4K usan DMA-BUF heaps y reportan CmaTotal bajo (0-128 MiB): no degradar a light si RAM >= 2048 MiB.
     hw = _hw(ram_mib=2048, ram_avail_mib=1000, cma_mib=128, arch="armv8", bits=64, platform="android")
-    assert classify_hardware(hw) == "light"
+    assert classify_hardware(hw) == "balanced"
 
 
 @pytest.mark.parametrize("plat", ["linux", "windows", "macos"])
