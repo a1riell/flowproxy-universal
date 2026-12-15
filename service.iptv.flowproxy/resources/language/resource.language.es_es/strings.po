@@ -356,3 +356,31 @@ msgctxt "#32149"
 msgid "HD 30 fps (720p30, low CPU)"
 msgstr "HD 30 fps (720p30, bajo CPU)"
 
+msgctxt "#32200"
+msgid "Custom external M3U lists"
+msgstr "Listas M3U externas"
+
+msgctxt "#32201"
+msgid "Enable external M3U list 1"
+msgstr "Habilitar lista M3U externa 1"
+
+msgctxt "#32202"
+msgid "External M3U list 1 URL (http/https)"
+msgstr "URL de lista M3U externa 1 (http/https)"
+
+msgctxt "#32203"
+msgid "External M3U list 1 group"
+msgstr "Grupo de lista M3U externa 1"
+
+msgctxt "#32204"
+msgid "Enable external M3U list 2"
+msgstr "Habilitar lista M3U externa 2"
+
+msgctxt "#32205"
+msgid "External M3U list 2 URL (http/https)"
+msgstr "URL de lista M3U externa 2 (http/https)"
+
+msgctxt "#32206"
+msgid "External M3U list 2 group"
+msgstr "Grupo de lista M3U externa 2"
+

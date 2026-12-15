@@ -19,7 +19,7 @@ import re
 import ssl
 import threading
 import time
-from typing import List, Optional, Tuple
+from typing import Any, Callable, List, Optional, Tuple
 import urllib.request
 import urllib.error
 import zlib
@@ -213,8 +213,17 @@ def _atomic_write_bytes(target: Path, payload: bytes) -> None:
 class FlowEPGProvider:
     """Proveedor y generador de guía XMLTV oficial de Telecom Flow."""
 
-    def __init__(self, strip_remote_icons: Optional[bool] = None):
+    def __init__(
+        self,
+        strip_remote_icons: Optional[bool] = None,
+        on_first_epg_ready: Optional[Callable[[], Any]] = None,
+    ):
         self._explicit_strip_remote_icons = strip_remote_icons
+        # Callback opcional que se ejecuta una sola vez tras la primera descarga
+        # válida del EPG en un arranque limpio (sin XMLTV previo en disco).
+        self.on_first_epg_ready = on_first_epg_ready
+        self._first_epg_ready_lock = threading.Lock()
+        self._first_epg_ready_done = False
         self.enabled = get_addon_setting("enable_epg", "true").strip().lower() not in ("false", "0", "no")
         self.epg_source = get_addon_setting("epg_source", "").strip()
         if self.epg_source:
@@ -264,6 +273,40 @@ class FlowEPGProvider:
                 self._clear_disk_meta_locked()
                 self._clear_synthetic_cache_locked()
                 self._sanitized_checked = False
+
+    def set_on_first_epg_ready(self, callback: Optional[Callable[[], Any]]) -> None:
+        """Registra el callback opcional de primera recarga suave de PVR."""
+        self.on_first_epg_ready = callback
+
+    def _notify_first_epg_ready(self) -> None:
+        """Ejecuta una única vez la recarga suave tras el primer EPG real.
+
+        Si no se registró un callback explícito se reutiliza ``kodi_rpc`` en modo
+        no bloqueante (``require_settled=False``). Fuera de Kodi o en tests la
+        llamada es inocua; cualquier fallo se silencia para no afectar la
+        descarga del EPG.
+        """
+        with self._first_epg_ready_lock:
+            if self._first_epg_ready_done:
+                return
+            self._first_epg_ready_done = True
+            callback = self.on_first_epg_ready
+        succeeded = False
+        if callable(callback):
+            try:
+                succeeded = callback() is not False
+            except Exception as exc:  # noqa: BLE001
+                log_warn(f"Callback on_first_epg_ready falló: {type(exc).__name__}")
+        else:
+            try:
+                from .kodi_rpc import reload_iptv_simple
+
+                succeeded = reload_iptv_simple(require_settled=False) is not False
+            except Exception as exc:  # noqa: BLE001
+                log_warn(f"Recarga PVR tras primer EPG omitida: {type(exc).__name__}")
+        if not succeeded:
+            with self._first_epg_ready_lock:
+                self._first_epg_ready_done = False
 
     def _find_external_epg(self) -> Optional[Path]:
         candidates = [
@@ -398,6 +441,16 @@ class FlowEPGProvider:
                 profile_dir.mkdir(parents=True, exist_ok=True)
                 xml_path = profile_dir / "epg.xml"
                 gz_path = profile_dir / "epg.xml.gz"
+
+                def _has_valid_epg(path: Path) -> bool:
+                    try:
+                        return path.is_file() and path.stat().st_size >= threshold
+                    except OSError:
+                        return False
+
+                # Primer arranque limpio: no había XMLTV válido antes del reemplazo.
+                had_valid_epg = _has_valid_epg(xml_path) or _has_valid_epg(gz_path)
+
                 suffix = f".tmp-{os.getpid()}-{threading.get_ident()}"
                 tmp_xml = profile_dir / f".{xml_path.name}{suffix}"
                 tmp_gz = profile_dir / f".{gz_path.name}{suffix}"
@@ -518,6 +571,11 @@ class FlowEPGProvider:
                 self._disk_size = 0
                 self._last_generated = 0.0
                 self._etag = ""
+
+            if not had_valid_epg:
+                # Primer EPG real del arranque: una única recarga suave de PVR
+                # para que deje de usar el XMLTV sintético mínimo.
+                self._notify_first_epg_ready()
 
             log_info(f"EPG remoto descargado desde Gist ({total_xml_bytes} bytes)")
             return xml_path

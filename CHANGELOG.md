@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.1.8] - 2026-12-15
+
+EPG sin caché vacía en primer arranque, ancla infinita de `Period` en DGO y soporte genérico opt-in para hasta 2 listas M3U externas.
+
+### Added
+
+- **Soporte opt-in de 2 listas M3U externas (`resources/lib/custom_m3u.py`, `resources/settings.xml`, `strings.po`, `resources/lib/http_server.py`):**
+  - `CustomM3uManager` y `parse_and_sanitize_custom_m3u()` aceptan únicamente pares `#EXTINF` + `http(s)://`, ignoran `#KODIPROP`/`#EXTVLCOPT` y rutas locales, reescriben `group-title`, deduplican por URL y nombre normalizado, y omiten `tvg-logo` cuando `local_logos_only=true` (Stick #2).
+  - Descarga en background single-flight (sin bloquear arranque, `/playlist.m3u` ni `/status`), caché atómica `.m3u` + `.meta.json` y cooldown de `300 s` en error.
+  - 6 nuevos settings (`enable_custom_m3u_1/2`, `custom_m3u_1/2_url`, `custom_m3u_1/2_group`) con paridad `default="..."` / `<default>...</default>`.
+
+### Fixed
+
+- **EPG en primer arranque (`resources/lib/http_server.py`, `resources/lib/flow_epg.py`):**
+  - `_serve_epg()` y `_send_epg_headers()` devuelven `Cache-Control: no-store, no-cache, must-revalidate` y omiten `304 Not Modified` cuando el payload es sintético (`ext_path is None`), manteniendo `public, max-age=3600` solo cuando existe EPG real en disco.
+  - `_download_epg_fallback()` dispara una recarga suave de PVR (`_notify_first_epg_ready`) cuando se descarga el primer EPG real desde cero (reintentable si `reload_iptv_simple` devuelve `False`).
+- **Ancla de `Period` infinita en DGO (`resources/lib/dgo_resolver.py`):**
+  - `_coalesce_anchors` (LRU 32 entradas bajo `_lock`, limpiado en `clear_caches()`) preserva `Period@id/start`, `AdaptationSet@id` y `SegmentTemplate@presentationTimeOffset` entre refreshes cuando `init`/`media`/`reps`/`KID`/`timescale`/`availabilityTimeOffset` y el invariante `Period@start - pto/timescale <= 50 ms` se mantienen, evitando saltos cuando el `Period[0]` original sale de la ventana DVR de 1 h.
+
 ## [2.1.7] - 2026-12-13
 
 Fix del congelamiento de reproducción DGO en pausas publicitarias SCTE-35 multi-`<Period>` de MediaTailor: fusión de `<Period>`s contiguos en MPD dynamic (`da=0`) y corrección de herencia DRM que inyectaba ClearKey espurio en publicidad en claro y subtítulos.

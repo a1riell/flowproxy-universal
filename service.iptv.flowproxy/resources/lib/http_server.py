@@ -23,7 +23,7 @@ import socketserver
 import sys
 import threading
 import time
-from typing import Any, Callable, Dict, Iterator, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 import urllib.parse
 import zlib
 
@@ -89,6 +89,35 @@ _epg_gzip_cache: Optional[Tuple[str, int, bytes]] = None
 _epg_gzip_cache_lock = threading.Lock()
 _playlist_repair_lock = threading.Lock()
 _playlist_repair_inflight = False
+
+_custom_m3u_manager: Optional[Any] = None
+_custom_m3u_manager_lock = threading.Lock()
+
+
+def get_custom_m3u_manager(*, trigger_refresh: bool = False) -> Any:
+    """Gestor singleton de listas M3U externas opt-in (sin red en /status ni bajo lock)."""
+    global _custom_m3u_manager
+    mgr = _custom_m3u_manager
+    if mgr is None:
+        with _custom_m3u_manager_lock:
+            if _custom_m3u_manager is None:
+                from .custom_m3u import CustomM3uManager
+
+                _custom_m3u_manager = CustomM3uManager()
+            mgr = _custom_m3u_manager
+    if trigger_refresh:
+        try:
+            mgr.refresh_async()
+        except Exception as exc:  # noqa: BLE001
+            log_warn(f"custom_m3u no pudo iniciar descarga: {type(exc).__name__}")
+    return mgr
+
+
+def reset_custom_m3u_manager() -> None:
+    """Limpia el singleton (tests/reconfiguración en caliente)."""
+    global _custom_m3u_manager
+    with _custom_m3u_manager_lock:
+        _custom_m3u_manager = None
 
 # R7: DRM capabilities se calculan UNA vez en el hilo del servicio. Los hilos
 # HTTP de /status y /health leen únicamente este snapshot y jamás invocan
@@ -329,7 +358,7 @@ def _repair_playlist_snapshot_async(body: bytes, port: int, channel_count: int) 
 # ---------------------------------------------------------------------------
 # Disney+ (v1.6.0): compuertas locales, sin red ni imports pesados
 # ---------------------------------------------------------------------------
-APP_VERSION = "2.1.7"
+APP_VERSION = "2.1.8"
 DISNEY_BINDING_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_\-]{0,159}$")
 DISNEY_LICENSE_MAX_BYTES = 1024 * 1024
 DGO_LICENSE_MAX_BYTES = 1024 * 1024
@@ -1211,6 +1240,13 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                         dgo_cnt = int(dgo_meta.get("channels") or len(dgo_inst.get_channels() or {}))
                     except Exception as exc:  # noqa: BLE001
                         dgo_meta = {"enabled": True, "error": type(exc).__name__}
+            custom_m3u_total = 0
+            try:
+                custom_m3u_total = int(
+                    (get_custom_m3u_manager().get_counts() or {}).get("total") or 0
+                )
+            except Exception as exc:  # noqa: BLE001
+                log_warn(f"custom_m3u oculto en /status: {type(exc).__name__}")
             status_doc: Dict[str, Any] = {
                 "status": "ok",
                 "service": "service.iptv.flowproxy",
@@ -1240,7 +1276,8 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                     "disney_linear": d_linear,
                     "disney_events": d_events,
                     "dgo": dgo_cnt,
-                    "total": flow_cnt + magma_cnt + d_linear + d_events + dgo_cnt,
+                    "custom_m3u": custom_m3u_total,
+                    "total": flow_cnt + magma_cnt + d_linear + d_events + dgo_cnt + custom_m3u_total,
                 },
                 "toggles": {
                     "magma_enabled": magma_on,
@@ -2304,6 +2341,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         dgo_channels: Optional[Dict[str, Dict[str, Any]]] = None,
         dgo_widevine_fallback: bool = False,
         dgo_clearkey_check: Optional[Callable[[str], bool]] = None,
+        custom_m3u_lines: Optional[List[str]] = None,
     ) -> Tuple[bytes, str]:
         lines = [f'#EXTM3U x-tvg-url="{_escape_attr(base_url)}/epg.xml.gz"']
         encoded_ua = urllib.parse.quote(USER_AGENT, safe="/")
@@ -2411,6 +2449,9 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                     mappings=mappings,
                 )
             )
+
+        if custom_m3u_lines:
+            lines.extend(str(line) for line in custom_m3u_lines if line)
 
         body = "\n".join(lines).encode("utf-8")
         etag = f'"{hashlib.sha256(body).hexdigest()[:16]}"'
@@ -2580,10 +2621,36 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 dgo_ver = ""
         dgo_len = len(dgo_channels)
 
+        # Listas M3U externas opt-in (2 slots): sólo líneas ya cacheadas en disco;
+        # el refresco remoto se dispara en background y nunca bloquea esta ruta.
+        custom_m3u_lines: List[str] = []
+        custom_m3u_count = 0
+        custom_m3u_sig = ""
+        try:
+            custom_mgr = get_custom_m3u_manager(trigger_refresh=True)
+            custom_m3u_lines = [
+                str(line)
+                for line in (custom_mgr.get_m3u_lines(local_logos_only=local_logos_only) or [])
+                if line
+            ]
+            custom_m3u_count = sum(
+                1 for line in custom_m3u_lines if line.upper().startswith("#EXTINF")
+            )
+            if custom_m3u_lines:
+                custom_m3u_sig = hashlib.sha256(
+                    "\n".join(custom_m3u_lines).encode("utf-8")
+                ).hexdigest()[:16]
+        except Exception as exc:  # noqa: BLE001
+            log_warn(f"custom_m3u omitido en M3U: {type(exc).__name__}")
+            custom_m3u_lines = []
+            custom_m3u_count = 0
+            custom_m3u_sig = ""
+
         cache_key = (
             f"{base_url}|ll={int(local_logos_only)}|lc={cached_logo_count}"
             f"|mv={magma_ver}|ml={magma_len}|dv={dv}|dl={dl}"
             f"|dgov={dgo_ver}|dgol={dgo_len}|dgowv={int(dgo_wv)}"
+            f"|cmc={custom_m3u_count}|cms={custom_m3u_sig}"
         )
         body: Optional[bytes] = None
         etag = ""
@@ -2613,8 +2680,11 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                     etag = c_etag
                     snapshot_path = _get_cached_profile_dir() / "playlist.m3u"
                     if not snapshot_path.exists():
-                        _repair_playlist_snapshot_async(body, int(self.server.server_port),
-                                                        mappings_len + magma_len + dl + dgo_len)
+                        _repair_playlist_snapshot_async(
+                            body,
+                            int(self.server.server_port),
+                            mappings_len + magma_len + dl + dgo_len + custom_m3u_count,
+                        )
 
         if body is None:
             build_kwargs: Dict[str, Any] = {}
@@ -2634,13 +2704,15 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 build_kwargs["dgo_clearkey_check"] = (
                     mk_ck() if callable(mk_ck) else getattr(dgo_inst, "has_clearkey_for_slug", None)
                 )
+            if custom_m3u_lines:
+                build_kwargs["custom_m3u_lines"] = custom_m3u_lines
             body, etag = self._build_m3u_payload(base_url, mappings, vault, epg_ids, **build_kwargs)
             try:
                 saved = save_playlist_snapshot(
                     str(_get_cached_profile_dir()),
                     body,
                     int(self.server.server_port),
-                    channel_count=mappings_len + magma_len + dl + dgo_len,
+                    channel_count=mappings_len + magma_len + dl + dgo_len + custom_m3u_count,
                     fsync=False,
                     app_version=APP_VERSION,
                 )
@@ -2694,8 +2766,17 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         etag: str,
         mtime: float,
         content_length: Optional[int],
+        cacheable: Optional[bool] = None,
     ) -> None:
-        """Envía cabeceras HTTP para respuestas EPG."""
+        """Envía cabeceras HTTP para respuestas EPG.
+
+        ``cacheable=False`` se usa para el XMLTV sintético mínimo servido antes
+        de que termine la primera descarga real del EPG: nunca debe quedar
+        cacheado por Kodi/PVR porque el archivo definitivo llegará después.
+        Si no se indica, una longitud desconocida se considera sintética.
+        """
+        if cacheable is None:
+            cacheable = content_length is not None
         ct = "application/gzip" if compressed else "application/xml; charset=utf-8"
         self.close_connection = True
         self.send_response(200)
@@ -2703,7 +2784,10 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         if etag:
             self.send_header("ETag", etag)
         self.send_header("Last-Modified", email.utils.formatdate(mtime, usegmt=True))
-        self.send_header("Cache-Control", "public, max-age=3600")
+        self.send_header(
+            "Cache-Control",
+            "public, max-age=3600" if cacheable else "no-store, no-cache, must-revalidate",
+        )
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Connection", "close")
         if content_length is not None:
@@ -2766,7 +2850,9 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
             from .disney.epg import iter_spliced_xmltv_chunks
 
             if is_head:
-                self._send_epg_headers(compressed, etag, mtime, None)
+                self._send_epg_headers(
+                    compressed, etag, mtime, None, cacheable=ext_path is not None
+                )
                 return True
             source = self._iter_epg_plain_chunks(ext_path, data, source_is_gz)
             spliced = iter_spliced_xmltv_chunks(source, fragment)
@@ -2775,7 +2861,9 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
             log_warn(f"EPG Disney no inyectado: {type(exc).__name__}")
             return False
 
-        self._send_epg_headers(compressed, etag, mtime, None)
+        self._send_epg_headers(
+            compressed, etag, mtime, None, cacheable=ext_path is not None
+        )
         comp = zlib.compressobj(6, zlib.DEFLATED, 16 + zlib.MAX_WBITS, 5) if compressed else None
         try:
             pending = first
@@ -2827,12 +2915,17 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         if disney_fragment is not None:
             etag = _suffix_etag(etag, disney_tag)
 
-        if _is_not_modified(getattr(self, "headers", None), etag, mtime=mtime):
+        cacheable = ext_path is not None
+        epg_cache_control = (
+            "public, max-age=3600" if cacheable else "no-store, no-cache, must-revalidate"
+        )
+
+        if cacheable and _is_not_modified(getattr(self, "headers", None), etag, mtime=mtime):
             self.close_connection = True
             self.send_response(304)
             self.send_header("ETag", etag)
             self.send_header("Last-Modified", email.utils.formatdate(mtime, usegmt=True))
-            self.send_header("Cache-Control", "public, max-age=3600")
+            self.send_header("Cache-Control", epg_cache_control)
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Connection", "close")
             self.send_header("Content-Length", "0")
@@ -2844,7 +2937,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         if compressed and disney_fragment is None and ext_path is None:
             cached_gzip = self._cached_epg_gzip(ext_path, data, etag, mtime, source_is_gz)
             if cached_gzip is not None:
-                self._send_epg_headers(True, etag, mtime, len(cached_gzip))
+                self._send_epg_headers(True, etag, mtime, len(cached_gzip), cacheable=cacheable)
                 if not is_head:
                     self._write_body(cached_gzip)
                 return
@@ -2860,10 +2953,10 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 if compressed == source_is_gz:
                     file_size = ext_path.stat().st_size
                     if is_head:
-                        self._send_epg_headers(compressed, etag, mtime, file_size)
+                        self._send_epg_headers(compressed, etag, mtime, file_size, cacheable=cacheable)
                         return
                     with open(ext_path, "rb") as fh:
-                        self._send_epg_headers(compressed, etag, mtime, file_size)
+                        self._send_epg_headers(compressed, etag, mtime, file_size, cacheable=cacheable)
                         while True:
                             chunk = fh.read(EPG_STREAM_CHUNK_SIZE)
                             if not chunk:
@@ -2876,10 +2969,10 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                     if is_head:
                         if not ext_path.is_file():
                             raise FileNotFoundError(ext_path)
-                        self._send_epg_headers(compressed, etag, mtime, None)
+                        self._send_epg_headers(compressed, etag, mtime, None, cacheable=cacheable)
                         return
                     with gzip.open(ext_path, "rb") as gz_fh:
-                        self._send_epg_headers(compressed, etag, mtime, None)
+                        self._send_epg_headers(compressed, etag, mtime, None, cacheable=cacheable)
                         while True:
                             chunk = gz_fh.read(EPG_STREAM_CHUNK_SIZE)
                             if not chunk:
@@ -2892,10 +2985,10 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 if is_head:
                     if not ext_path.is_file():
                         raise FileNotFoundError(ext_path)
-                    self._send_epg_headers(compressed, etag, mtime, None)
+                    self._send_epg_headers(compressed, etag, mtime, None, cacheable=cacheable)
                     return
                 with open(ext_path, "rb") as raw_fh:
-                    self._send_epg_headers(compressed, etag, mtime, None)
+                    self._send_epg_headers(compressed, etag, mtime, None, cacheable=cacheable)
                     comp = zlib.compressobj(6, zlib.DEFLATED, 16 + zlib.MAX_WBITS, 5)
                     while True:
                         chunk = raw_fh.read(EPG_STREAM_CHUNK_SIZE)
@@ -2914,7 +3007,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 return
 
         payload = data or b""
-        self._send_epg_headers(compressed, etag, mtime, len(payload))
+        self._send_epg_headers(compressed, etag, mtime, len(payload), cacheable=cacheable)
         if not is_head and payload:
             self._write_body(payload)
 

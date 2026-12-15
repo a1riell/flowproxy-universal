@@ -860,6 +860,16 @@ class DgoResolver:
 
     DEFAULT_TTL = 1800.0
     SAFETY_MARGIN = 60.0
+    ANCHOR_MAX_ENTRIES = 32
+    ANCHOR_DRIFT_SECONDS = 0.05
+    _ANCHOR_INVARIANTS = (
+        "init",
+        "media",
+        "reps",
+        "kids",
+        "timescale",
+        "availabilityTimeOffset",
+    )
 
     def __init__(
         self,
@@ -888,6 +898,9 @@ class DgoResolver:
         self._channels: Dict[str, Dict[str, Any]] = {}
         self._stream_cache: Dict[str, Tuple[str, float]] = {}
         self._manifest_cache: OrderedDict[str, Tuple[str, bytes, float]] = OrderedDict()
+        # Anclas de Period live por slug: evitan que ISA pierda el ancla cuando
+        # DGO rota el MediaTailor Period y el PTO/start derivan unos ms.
+        self._coalesce_anchors: OrderedDict[str, Dict[str, Any]] = OrderedDict()
         self._drm_token_cache: Dict[str, Tuple[str, float]] = {}
         self._slug_backoff_until: Dict[str, float] = {}
         self._vault_sig: Optional[Tuple[int, int]] = None
@@ -1400,6 +1413,161 @@ class DgoResolver:
                 self._stream_cache[f"{norm}:{actual}"] = (url, time.monotonic() + sttl)
             return url
 
+    @staticmethod
+    def _group_anchor_entries(
+        entries: List[Dict[str, Any]],
+    ) -> Dict[Any, List[Tuple[int, Dict[str, Any]]]]:
+        """Agrupa adaptaciones por ``_adaptation_key`` preservando el orden."""
+        groups: Dict[Any, List[Tuple[int, Dict[str, Any]]]] = {}
+        for idx, entry in enumerate(entries):
+            groups.setdefault(entry.get("key"), []).append((idx, entry))
+        return groups
+
+    @classmethod
+    def _build_live_period_anchor(
+        cls, period: ET.Element
+    ) -> Optional[Tuple[Dict[str, Any], List[Tuple[ET.Element, ET.Element]]]]:
+        """Extrae la firma anclable del único Period live y sus elementos XML."""
+        start = _parse_dur(period.attrib.get("start"))
+        start_str = period.attrib.get("start")
+        if start is None or start_str is None:
+            return None
+        adaptations: List[Dict[str, Any]] = []
+        elements: List[Tuple[ET.Element, ET.Element]] = []
+        for as_elem in period:
+            if _local(as_elem.tag) != "AdaptationSet":
+                continue
+            tmpl = _segment_template_details(as_elem)
+            templates = [c for c in as_elem if _local(c.tag) == "SegmentTemplate"]
+            if tmpl is None or len(templates) != 1:
+                return None
+            pto_raw = templates[0].attrib.get("presentationTimeOffset")
+            adaptations.append(
+                {
+                    "key": _adaptation_key(as_elem),
+                    "id": as_elem.attrib.get("id"),
+                    "init": tmpl["initialization"],
+                    "media": tmpl["media"],
+                    "reps": _adaptation_representation_ids(as_elem),
+                    "kids": tuple(sorted(_adaptation_kids(as_elem))),
+                    "timescale": tmpl["timescale"],
+                    "availabilityTimeOffset": tmpl["availabilityTimeOffset"],
+                    "pto": float(tmpl["presentationTimeOffset"]),
+                    "pto_str": pto_raw if pto_raw is not None else "0",
+                }
+            )
+            elements.append((as_elem, templates[0]))
+        if not adaptations:
+            return None
+        snapshot = {
+            "period_id": period.attrib.get("id"),
+            "period_start_str": start_str,
+            "start": float(start),
+            "adaptations": adaptations,
+        }
+        return snapshot, elements
+
+    @classmethod
+    def _live_period_anchor_matches(
+        cls, anchor: Dict[str, Any], snapshot: Dict[str, Any]
+    ) -> bool:
+        """Compara invariantes y tolera un drift máximo de 50 ms por adaptación."""
+        try:
+            anchor_start = float(anchor.get("start"))
+            cur_start = float(snapshot.get("start"))
+        except (TypeError, ValueError):
+            return False
+        if cur_start < anchor_start:
+            return False
+        anchor_groups = cls._group_anchor_entries(anchor.get("adaptations") or [])
+        cur_groups = cls._group_anchor_entries(snapshot.get("adaptations") or [])
+        if set(anchor_groups) != set(cur_groups):
+            return False
+        for key, anchor_list in anchor_groups.items():
+            cur_list = cur_groups.get(key) or []
+            if len(anchor_list) != len(cur_list):
+                return False
+            for (_ai, old), (_ci, cur) in zip(anchor_list, cur_list):
+                for field in cls._ANCHOR_INVARIANTS:
+                    if old.get(field) != cur.get(field):
+                        return False
+                try:
+                    old_ts = float(old.get("timescale") or 0.0)
+                    cur_ts = float(cur.get("timescale") or 0.0)
+                    old_pto = float(old.get("pto") or 0.0)
+                    cur_pto = float(cur.get("pto") or 0.0)
+                except (TypeError, ValueError):
+                    return False
+                if old_ts <= 0 or cur_ts <= 0:
+                    return False
+                old_base = anchor_start - old_pto / old_ts
+                cur_base = cur_start - cur_pto / cur_ts
+                if abs(cur_base - old_base) > cls.ANCHOR_DRIFT_SECONDS:
+                    return False
+        return True
+
+    @classmethod
+    def _rewrite_period_from_anchor(
+        cls,
+        period: ET.Element,
+        snapshot: Dict[str, Any],
+        anchor: Dict[str, Any],
+        elements: List[Tuple[ET.Element, ET.Element]],
+    ) -> None:
+        """Restaura id/start/PTO del ancla conservando timeline y startNumber."""
+        period_id = anchor.get("period_id")
+        if period_id is None:
+            period.attrib.pop("id", None)
+        else:
+            period.attrib["id"] = str(period_id)
+        period.attrib["start"] = str(anchor.get("period_start_str") or snapshot.get("period_start_str"))
+
+        anchor_groups = cls._group_anchor_entries(anchor.get("adaptations") or [])
+        cur_groups = cls._group_anchor_entries(snapshot.get("adaptations") or [])
+        anchor_by_index: Dict[int, Dict[str, Any]] = {}
+        for key, anchor_list in anchor_groups.items():
+            for (_ai, old), (cur_idx, _cur) in zip(anchor_list, cur_groups.get(key) or []):
+                anchor_by_index[cur_idx] = old
+
+        for idx, (as_elem, tmpl_elem) in enumerate(elements):
+            old = anchor_by_index.get(idx)
+            if old is None:
+                continue
+            as_id = old.get("id")
+            if as_id is None:
+                as_elem.attrib.pop("id", None)
+            else:
+                as_elem.attrib["id"] = str(as_id)
+            tmpl_elem.attrib["presentationTimeOffset"] = str(old.get("pto_str") or "0")
+
+    def _apply_live_period_anchor(self, norm: str, root: ET.Element) -> None:
+        """Ancla el Period live único de DGO para que ISA no pierda la referencia."""
+        if root.attrib.get("type", "").lower() != "dynamic":
+            return
+        periods = [c for c in list(root) if _local(c.tag) == "Period"]
+        if len(periods) != 1:
+            return
+        period = periods[0]
+        built = self._build_live_period_anchor(period)
+        if built is None:
+            return
+        snapshot, elements = built
+
+        anchor: Optional[Dict[str, Any]] = None
+        with self._lock:
+            existing = self._coalesce_anchors.get(norm)
+            if existing is not None and self._live_period_anchor_matches(existing, snapshot):
+                self._coalesce_anchors.move_to_end(norm)
+                anchor = existing
+            else:
+                self._coalesce_anchors[norm] = snapshot
+                self._coalesce_anchors.move_to_end(norm)
+                while len(self._coalesce_anchors) > self.ANCHOR_MAX_ENTRIES:
+                    self._coalesce_anchors.popitem(last=False)
+
+        if anchor is not None:
+            self._rewrite_period_from_anchor(period, snapshot, anchor, elements)
+
     def get_manifest(self, slug: str, prefer_clearkey: bool = True) -> bytes:
         """Fetch and rewrite a DASH MPD (single-flight & single-parse ET.fromstring)."""
         norm = re.sub(r"\.(mpd|m3u8)$", "", str(slug or ""), flags=re.IGNORECASE).strip().lower()
@@ -1451,6 +1619,7 @@ class DgoResolver:
             root = ET.fromstring(raw_mpd)
             _coalesce_contiguous_periods(root)
             _prune_to_live_period(root)
+            self._apply_live_period_anchor(norm, root)
             ttl = _manifest_cache_ttl_from_root(root)
 
             ck_kid = ""
@@ -1558,6 +1727,7 @@ class DgoResolver:
         with self._lock:
             self._stream_cache.clear()
             self._manifest_cache.clear()
+            self._coalesce_anchors.clear()
             self._drm_token_cache.clear()
             self._slug_backoff_until.clear()
             self._vault_sig = None

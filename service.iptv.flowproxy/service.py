@@ -1,4 +1,4 @@
-"""Background service entrypoint for Kodi: service.iptv.flowproxy v2.1.7 Universal."""
+"""Background service entrypoint for Kodi: service.iptv.flowproxy v2.1.8 Universal."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ from resources.lib.utils import (
 )
 
 ADDON_ID = "service.iptv.flowproxy"
-ADDON_VERSION = "2.1.7"
+ADDON_VERSION = "2.1.8"
 DEFAULT_PORT = 18080
 DISNEY_CATALOG_POLL_INTERVAL = 60.0
 DISNEY_SNAPSHOT_PULL_INTERVAL = 600.0

@@ -242,6 +242,52 @@
                 </setting>
             </group>
         </category>
+        <category id="custom_m3u" label="32200">
+            <group id="1">
+                <setting id="enable_custom_m3u_1" type="boolean" label="32201" default="false">
+                    <level>0</level>
+                    <default>false</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="custom_m3u_1_url" type="string" label="32202" default="">
+                    <level>0</level>
+                    <default></default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
+                <setting id="custom_m3u_1_group" type="string" label="32203" default="EXTERNA 1">
+                    <level>0</level>
+                    <default>EXTERNA 1</default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
+                <setting id="enable_custom_m3u_2" type="boolean" label="32204" default="false">
+                    <level>0</level>
+                    <default>false</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="custom_m3u_2_url" type="string" label="32205" default="">
+                    <level>0</level>
+                    <default></default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
+                <setting id="custom_m3u_2_group" type="string" label="32206" default="EXTERNA 2">
+                    <level>0</level>
+                    <default>EXTERNA 2</default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
+            </group>
+        </category>
         <category id="pvr_advanced" label="32004">
             <group id="1">
                 <setting id="auto_config_pvr" type="boolean" label="32050" default="true">
