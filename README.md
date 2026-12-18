@@ -1,9 +1,9 @@
-# Flow IPTV Universal v2.1.5 (`service.iptv.flowproxy`)
+# Flow IPTV Universal v2.1.9 (`service.iptv.flowproxy`)
 
 **Proxy IPTV local, autónomo y multi-dispositivo para Kodi 19, 20 y 21.**
-Resuelve **Flow Telecom Argentina**, la categoría **\[17\] MAGMA**, **\[18\]/\[19\] Disney+ / ESPN en Vivo** y la categoría opt-in **\[20\] DGO BACKUP**, sirve la **guía EPG oficial de Flow** y ofrece **TV en Vivo directa a 1 clic** sin exigir PVR. Funciona en Windows, Linux, macOS, Android/Android TV, CoreELEC/LibreELEC y Raspberry Pi, y convive sin conflictos con **Xuper TV**.
+Resuelve **Flow Telecom Argentina**, la categoría **\[17\] MAGMA**, **\[18\]/\[19\] Disney+ / ESPN en Vivo**, la categoría opt-in **\[20\] DGO BACKUP** y hasta **2 listas M3U externas opt-in**, sirve la **guía EPG oficial de Flow** y ofrece **TV en Vivo directa a 1 clic** sin exigir PVR. Funciona en Windows, Linux, macOS, Android/Android TV (incluido Android TV 14+), CoreELEC/LibreELEC y Raspberry Pi, y convive sin conflictos con **Xuper TV**.
 
-> **Versión:** 2.1.5 · **ID:** `service.iptv.flowproxy` · **Nombre visible:** Flow IPTV Universal
+> **Versión:** 2.1.9 · **ID:** `service.iptv.flowproxy` · **Nombre visible:** Flow IPTV Universal
 > **Compatibilidad:** Kodi 19 (Matrix), Kodi 20 (Nexus), Kodi 21 (Omega) · Python 3.8 – 3.14
 
 ---
@@ -33,6 +33,7 @@ Flow IPTV Universal es un **servicio + add-on de video** que se ejecuta dentro d
 | **MAGMA** | `[17]` | HLS **sin DRM** | 53 canales activos (`63` en catálogo, `10` caídos deshabilitados) |
 | **Disney+ / ESPN** | `[18]` lineales · `[19]` eventos | HLS + **Widevine** | Catálogo dinámico |
 | **DGO BACKUP** *(opt-in)* | `[20]` | DASH **ClearKey-first** + FAST HLS | 107 canales (`89` DASH + `18` HLS) |
+| **Listas M3U externas** *(opt-in)* | Personalizable (2 slots) | HLS / HTTP directo sin DRM | Sanitizado, deduplicado, carga en background |
 | **Guía EPG** | — | XMLTV oficial de Flow | Streaming por bloques |
 
 #### Flow Telecom Argentina — 360 canales únicos
@@ -113,13 +114,18 @@ El menú principal del add-on ofrece:
 
 La reproducción se invoca de forma nativa con `plugin://service.iptv.flowproxy/?action=play&source=flow|magma|disney&id=<slug>`. **No se necesita PVR para ver TV en Vivo**: el menú del add-on lista y reproduce los canales directamente.
 
-### 1.4 Novedades de v2.0.8
+### 1.4 Novedades destacadas (v2.1.5 – v2.1.9)
 
-- **Saneamiento de `<icon>` remotos en EPG (`flow_epg.py`):** helpers de streaming `strip_remote_epg_icons()` / `flush_remote_epg_icons()` y `_resolve_strip_remote_icons()` que eliminan `<icon src="http(s)://...` cuando `local_logos_only=True` (incluida recompresión gzip en `_download_epg_fallback()`), más `sanitize_existing_epg_files()` para sanear en disco en chunks de 64 KiB con reemplazo atómico e invalidación de caché.
-- **Fallback local `{slug}.img` en M3U (`http_server.py`):** `_build_m3u_payload()` emite `tvg-logo` apuntando al caché local cuando existe `{slug}.img` en `logos/`, incluso si el canal (Flow o MAGMA) no tiene URL `tvg_logo` remota en sus metadatos.
-- **Base heredada de v2.0.7:** conserva normalización ClearKey/perfil (`SA_Live_dash_cenc*` → `SA_Live_dash_enc`, promoción `prefer_fhd_wl`), ranking por frescura e índice `channel_id` CDN en `flow_keys.py`, invalidación automática de snapshot en `prewarm_store.py`, caché atómica `0o600` de `session_jwt` (`flow_session_cache.json`) + `cdntoken v2` en `flow_cdntoken.py`, y `resources/lib/disney/*` intacto (`SECRETS_CHECK=0_HITS`).
-- **Suite de pruebas:** **`345 passed`** (`5.64 s`).
-- **Artefacto certificado:** `dist/service.iptv.flowproxy-2.0.8.zip` · `150,208 B` (`33` files · `ZIP_CLEAN=OK`) · SHA-256 `edd39e788ff4c7e334f2d6e4c4d8ef4b25ac5912554567bccdec21a01e3cbed6`.
+- **`v2.1.9` (Android TV 14+ & optimización Stick/CoreELEC):**
+  - Carga automática de certificados CA APEX Conscrypt (`/apex/com.android.conscrypt/cacerts`) en Android 14+, escrituras FUSE/*scoped storage* tolerantes y clasificación `balanced` preservada para TV Boxes 4K de `2–4 GiB` (`light` estricto para `<= 1,5 GiB`).
+  - Seguridad HTTP: validación SSRF inicial y por redirect + límite gzip streaming `2 MiB` en `custom_m3u`, strip de cabeceras sensibles en redirects cross-host, fallback SSL en `flow_epg` restringido a `ssl.SSLCertVerificationError` y limpieza de cachés tras wake/Doze (`> 60 s`).
+  - Rendimiento en `light`: caché M3U acotada a `2` entradas, recarga PVR debounced (`0 -> N`) para M3U externas, hasta `3` reintentos de primer EPG y shutdown acotado.
+- **`v2.1.8`:** EPG en primer arranque sin caché vacía (`no-store` en payload sintético + recarga PVR automática), ancla de `Period` sin `@start` (`PT0.000S`) en DGO acotada a `24 h` y soporte opt-in de 2 listas M3U externas (`custom_m3u.py`).
+- **`v2.1.7`:** coalescencia de `Period`s MediaTailor SCTE-35 contiguos en DGO para eliminar freezes en cortes publicitarios.
+- **`v2.1.6`:** búsqueda ClearKey O(1) por `key_id` para canales `direct_url`.
+- **`v2.1.5`:** Disney+ `manual-osd`, opción `720p30`, `15_MIN` y `PvrFullscreenGuard`.
+- **Suite de pruebas:** **`532 passed`** (`22` archivos de test).
+- **Artefacto certificado:** `dist/service.iptv.flowproxy-2.1.9.zip` · `216,304 B` (`38` files · `ZIP_CLEAN=OK`) · SHA-256 `80ab7fc2c973a9a842f51d2efc37b66c1f9d9ea1b40f6e8d171ec8ac6fe0026b`.
 
 ---
 
@@ -157,7 +163,7 @@ Ajustes asociados al perfil:
 - **Balanced:** permite FHD por perfil, 3 logos simultáneos, 1 MB por logo, 2 llamadas Disney+ concurrentes y pool de 16 hosts / 5 por host.
 - **High:** 1080p por defecto, 6 logos simultáneos, 2 MB por logo, 4 llamadas Disney+ concurrentes y pool de 24 hosts / 8 por host.
 
-La detección también contempla **RAM falsificada** en dispositivos de 32 bits que reportan más de 4 GiB; en ese caso se aplica el perfil **Light** para proteger la estabilidad. El subperfil `light_linux` solo se activa en modo **Auto**; si el usuario fuerza `Light`, se respeta el perfil restrictivo de Android.
+La detección también contempla **RAM falsificada** en dispositivos de 32 bits que reportan más de 4 GiB; en ese caso se aplica el perfil **Light** para proteger la estabilidad. En TV Boxes Android/ARM de `2048–4096 MiB` con `CmaTotal < 256 MiB` o `avail < 768 MiB` puntual, se mantiene el perfil **Balanced** (reservando **Light** para `<= 1,5 GiB`). El subperfil `light_linux` solo se activa en modo **Auto**; si el usuario fuerza `Light`, se respeta el perfil restrictivo de Android.
 
 ---
 
@@ -421,11 +427,11 @@ El script:
 
 | Campo | Valor |
 |---|---|
-| Add-on | `service.iptv.flowproxy` v2.0.8 |
-| ZIP | `dist/service.iptv.flowproxy-2.0.8.zip` |
-| Tamaño | 150,208 B (33 files) |
-| SHA-256 | `edd39e788ff4c7e334f2d6e4c4d8ef4b25ac5912554567bccdec21a01e3cbed6` |
-| Pruebas | 345 passed (`5.64 s`) |
+| Add-on | `service.iptv.flowproxy` v2.1.9 |
+| ZIP | `dist/service.iptv.flowproxy-2.1.9.zip` |
+| Tamaño | 216,304 B (38 files) |
+| SHA-256 | `80ab7fc2c973a9a842f51d2efc37b66c1f9d9ea1b40f6e8d171ec8ac6fe0026b` |
+| Pruebas | 532 passed (`9.62 s`) |
 
 ### 5.4 Suites E2E
 
@@ -544,10 +550,19 @@ flowproxy-universal/
 │   │       ├── flow_epg.py
 │   │       ├── flow_cdntoken.py
 │   │       ├── magma_resolver.py
+│   │       ├── dgo_resolver.py
+│   │       ├── dgo_channels.json
+│   │       ├── custom_m3u.py
+│   │       ├── snapshot_sync.py
 │   │       ├── pvr_provision.py
+│   │       ├── pvr_fullscreen_guard.py
 │   │       ├── prewarm_store.py
 │   │       ├── device_profile.py
 │   │       ├── fs_utils.py
+│   │       ├── i18n.py
+│   │       ├── kodi_rpc.py
+│   │       ├── kodi_views.py
+│   │       ├── utils.py
 │   │       └── disney/
 │   └── tests/
 ├── scripts/
@@ -556,9 +571,11 @@ flowproxy-universal/
 │       ├── e2e_coexistence_pc.py
 │       └── e2e_zte_b866v2_adb.py
 ├── dist/
-│   ├── service.iptv.flowproxy-2.0.8.zip
+│   ├── service.iptv.flowproxy-2.1.9.zip
 │   ├── e2e_pc_coexistence_report.json
 │   └── e2e_zte_b866v2_report.json
+├── AGENTS.md
+├── CHANGELOG.md
 └── README.md
 ```
 
