@@ -1,9 +1,9 @@
-# Flow IPTV Universal v2.1.9 (`service.iptv.flowproxy`)
+# Flow IPTV Universal v2.1.10 (`service.iptv.flowproxy`)
 
 **Proxy IPTV local, autónomo y multi-dispositivo para Kodi 19, 20 y 21.**
 Resuelve **Flow Telecom Argentina**, la categoría **\[17\] MAGMA**, **\[18\]/\[19\] Disney+ / ESPN en Vivo**, la categoría opt-in **\[20\] DGO BACKUP** y hasta **2 listas M3U externas opt-in**, sirve la **guía EPG oficial de Flow** y ofrece **TV en Vivo directa a 1 clic** sin exigir PVR. Funciona en Windows, Linux, macOS, Android/Android TV (incluido Android TV 14+), CoreELEC/LibreELEC y Raspberry Pi, y convive sin conflictos con **Xuper TV**.
 
-> **Versión:** 2.1.9 · **ID:** `service.iptv.flowproxy` · **Nombre visible:** Flow IPTV Universal
+> **Versión:** 2.1.10 · **ID:** `service.iptv.flowproxy` · **Nombre visible:** Flow IPTV Universal
 > **Compatibilidad:** Kodi 19 (Matrix), Kodi 20 (Nexus), Kodi 21 (Omega) · Python 3.8 – 3.14
 
 ---
@@ -114,8 +114,11 @@ El menú principal del add-on ofrece:
 
 La reproducción se invoca de forma nativa con `plugin://service.iptv.flowproxy/?action=play&source=flow|magma|disney&id=<slug>`. **No se necesita PVR para ver TV en Vivo**: el menú del add-on lista y reproduce los canales directamente.
 
-### 1.4 Novedades destacadas (v2.1.5 – v2.1.9)
+### 1.4 Novedades destacadas (v2.1.5 – v2.1.10)
 
+- **`v2.1.10` (Headers STV consistentes & Mirror LAN opt-in):**
+  - `flow_cdntoken.py` emite `Origin: https://smarttv.app.flow.com.ar` y `x-request-id: Flow|STV|4.44.4|...` cuando `deviceInfo.type == "stationary"`.
+  - Nuevo ajuste `lan_mirror_url` (vacío por defecto): descarga snapshots/EPG desde la IP privada/loopback configurada (sin redirects) con *circuit breaker* de `120 s` y fallback transparente a Gist.
 - **`v2.1.9` (Android TV 14+ & optimización Stick/CoreELEC):**
   - Carga automática de certificados CA APEX Conscrypt (`/apex/com.android.conscrypt/cacerts`) en Android 14+, escrituras FUSE/*scoped storage* tolerantes y clasificación `balanced` preservada para TV Boxes 4K de `2–4 GiB` (`light` estricto para `<= 1,5 GiB`).
   - Seguridad HTTP: validación SSRF inicial y por redirect + límite gzip streaming `2 MiB` en `custom_m3u`, strip de cabeceras sensibles en redirects cross-host, fallback SSL en `flow_epg` restringido a `ssl.SSLCertVerificationError` y limpieza de cachés tras wake/Doze (`> 60 s`).
@@ -124,8 +127,8 @@ La reproducción se invoca de forma nativa con `plugin://service.iptv.flowproxy/
 - **`v2.1.7`:** coalescencia de `Period`s MediaTailor SCTE-35 contiguos en DGO para eliminar freezes en cortes publicitarios.
 - **`v2.1.6`:** búsqueda ClearKey O(1) por `key_id` para canales `direct_url`.
 - **`v2.1.5`:** Disney+ `manual-osd`, opción `720p30`, `15_MIN` y `PvrFullscreenGuard`.
-- **Suite de pruebas:** **`532 passed`** (`22` archivos de test).
-- **Artefacto certificado:** `dist/service.iptv.flowproxy-2.1.9.zip` · `216,304 B` (`38` files · `ZIP_CLEAN=OK`) · SHA-256 `80ab7fc2c973a9a842f51d2efc37b66c1f9d9ea1b40f6e8d171ec8ac6fe0026b`.
+- **Suite de pruebas:** **`556 passed`** (`23` archivos de test).
+- **Artefacto certificado:** `dist/service.iptv.flowproxy-2.1.10.zip` · `220,003 B` (`39` files · `ZIP_CLEAN=OK`) · SHA-256 `f3b0c2ac3af0ce9578c45a3527cdfecc1ad7505e2c455b5c5e23e02133734dfb`.
 
 ---
 
@@ -427,11 +430,11 @@ El script:
 
 | Campo | Valor |
 |---|---|
-| Add-on | `service.iptv.flowproxy` v2.1.9 |
-| ZIP | `dist/service.iptv.flowproxy-2.1.9.zip` |
-| Tamaño | 216,304 B (38 files) |
-| SHA-256 | `80ab7fc2c973a9a842f51d2efc37b66c1f9d9ea1b40f6e8d171ec8ac6fe0026b` |
-| Pruebas | 532 passed (`9.62 s`) |
+| Add-on | `service.iptv.flowproxy` v2.1.10 |
+| ZIP | `dist/service.iptv.flowproxy-2.1.10.zip` |
+| Tamaño | 220,003 B (39 files) |
+| SHA-256 | `f3b0c2ac3af0ce9578c45a3527cdfecc1ad7505e2c455b5c5e23e02133734dfb` |
+| Pruebas | 556 passed (`10.26 s`) |
 
 ### 5.4 Suites E2E
 
@@ -571,7 +574,7 @@ flowproxy-universal/
 │       ├── e2e_coexistence_pc.py
 │       └── e2e_zte_b866v2_adb.py
 ├── dist/
-│   ├── service.iptv.flowproxy-2.1.9.zip
+│   ├── service.iptv.flowproxy-2.1.10.zip
 │   ├── e2e_pc_coexistence_report.json
 │   └── e2e_zte_b866v2_report.json
 ├── AGENTS.md

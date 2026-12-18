@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.1.10] - 2026-12-18
+
+Coherencia de cabeceras Flow SmartTV (`stationary`) y soporte opt-in de mirror LAN local con fallback automático a GitHub Gist.
+
+### Added / Changed
+
+- **Cabeceras STV consistentes (`resources/lib/flow_cdntoken.py`):**
+  - `_is_stationary_credentials()` detecta `deviceInfo.type == "stationary"` y envía `Origin: https://smarttv.app.flow.com.ar`, `Referer: https://smarttv.app.flow.com.ar/` y `x-request-id: Flow|STV|4.44.4|...` en `/users/node/0/api/v1/session` y `/cdntoken/v2/generator` (preservando `Flow|WEB|4.44.1` para credenciales `cloud_client`).
+- **Mirror LAN opt-in (`resources/lib/lan_mirror.py`, `snapshot_sync.py`, `flow_epg.py`, `service.py`, `resources/settings.xml`):**
+  - Nuevo ajuste `lan_mirror_url` (vacío por defecto): acepta únicamente HTTP sobre IPs privadas o loopback, bloquea redirects (`_NoRedirect`) y aplica circuit breaker (`120 s` de cooldown, reiniciado en `onSettingsChanged`) con fallback transparente al URL remoto/Gist configurado.
+
 ## [2.1.9] - 2026-12-15
 
 Optimización de rendimiento/primer arranque para Stick #2 (CoreELEC armv7 981 MiB) y endurecimiento integral para dispositivos Android TV 14 (API 34+) / TV Box 4K bloqueados.

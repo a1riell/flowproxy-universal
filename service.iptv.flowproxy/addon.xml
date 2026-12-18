@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="service.iptv.flowproxy" name="Flow IPTV Universal" version="2.1.9" provider-name="TVStack Universal">
+<addon id="service.iptv.flowproxy" name="Flow IPTV Universal" version="2.1.10" provider-name="TVStack Universal">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
         <import addon="inputstream.adaptive" optional="true"/>
@@ -18,7 +18,7 @@
         <assets>
             <icon>icon.png</icon>
         </assets>
-        <news lang="en">v2.1.9 Universal: Stick #2 perf/boot/shutdown optimizations (0->N custom M3U debounced PVR reload, first-EPG 3x retry, bounded gzip &amp; in-memory M3U cache, 2-entry M3U cache on light, level-4 gzip, 0.4s bounded custom_m3u join) and Android TV 14 / 4K Box hardening (APEX CA fallback, writable profile probe, 2-4GB balanced profile, cross-host redirect header stripping, SSRF guard, wake/Doze cache invalidation).</news>
-        <news lang="es">v2.1.9 Universal: Optimización para Stick #2 (recarga PVR debounced 0->N en M3U externa, 3 reintentos de primer EPG, gunzip acotado y caché M3U en memoria, caché M3U=2 en light, gzip nivel 4, cierre limpio) y endurecimiento para Android TV 14 / TV Box 4K (CA APEX, probe de escritura de perfil, perfil balanced 2-4 GB, limpieza de headers en redirects, guardia SSRF, invalidación tras Doze/standby).</news>
+        <news lang="en">v2.1.10 Universal: Emit consistent Flow|STV|4.44.4 and smarttv.app.flow.com.ar headers when stationary Flow device credentials are active, and add opt-in LAN mirror URL (lan_mirror_url) with circuit breaker and automatic Gist fallback.</news>
+        <news lang="es">v2.1.10 Universal: Emite headers consistentes Flow|STV|4.44.4 y smarttv.app.flow.com.ar cuando se usan credenciales Flow stationary, y suma mirror LAN opt-in (lan_mirror_url) con circuit breaker y fallback automático a Gist.</news>
     </extension>
 </addon>
