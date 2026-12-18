@@ -34,6 +34,8 @@ from .utils import (
 
 FLOW_ORIGIN = "https://portal.app.flow.com.ar"
 FLOW_REFERER = "https://portal.app.flow.com.ar/"
+FLOW_STV_ORIGIN = "https://smarttv.app.flow.com.ar"
+FLOW_STV_REFERER = "https://smarttv.app.flow.com.ar/"
 SESSION_URL = "https://cdn.bo.flow.com.ar/users/node/0/api/v1/session"
 CDN_TOKEN_GENERATOR_URL = "https://cdn-token.app.flow.com.ar/cdntoken/v2/generator"
 FLOW_AR_SEED_HOSTS = ("cdn.cvattv.com.ar", "chromecast.cvattv.com.ar")
@@ -155,6 +157,15 @@ def _jwt_exp(token: str, fallback_ttl: float = _SESSION_FALLBACK_TTL_SECONDS) ->
 def _cred_fingerprint(credentials: Dict[str, Any]) -> str:
     tok = str(credentials.get("userDeviceToken") or "")
     return hashlib.sha256(tok.encode("utf-8")).hexdigest()[:16] if tok else ""
+
+
+def _is_stationary_credentials(credentials: Dict[str, Any]) -> bool:
+    """Return True when *credentials* belong to a stationary (SmartTV) device."""
+    device_info = credentials.get("deviceInfo") or {}
+    if not isinstance(device_info, dict):
+        return False
+    device_type = str(device_info.get("type") or "").lower()
+    return device_type == "stationary"
 
 
 class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -621,6 +632,12 @@ class FlowCdnTokenManager:
         device_id = credentials.get("deviceId")
         if device_id is None:
             device_id = ""
+        if _is_stationary_credentials(credentials):
+            return "Flow|STV|4.44.4|%s|%s|%d" % (
+                user_value,
+                device_id,
+                int(time.time() * 1000),
+            )
         return "Flow|WEB|4.44.1|%s|%s|%d" % (
             user_value,
             device_id,
@@ -628,10 +645,18 @@ class FlowCdnTokenManager:
         )
 
     def _base_headers(self) -> Dict[str, str]:
+        with self._lock:
+            credentials = dict(self._credentials or {})
+        if _is_stationary_credentials(credentials):
+            origin = FLOW_STV_ORIGIN
+            referer = FLOW_STV_REFERER
+        else:
+            origin = FLOW_ORIGIN
+            referer = FLOW_REFERER
         return {
             "User-Agent": USER_AGENT,
-            "Origin": FLOW_ORIGIN,
-            "Referer": FLOW_REFERER,
+            "Origin": origin,
+            "Referer": referer,
             "x-request-id": self._request_id(),
         }
 

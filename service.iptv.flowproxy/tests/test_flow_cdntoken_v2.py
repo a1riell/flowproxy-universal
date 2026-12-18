@@ -94,14 +94,14 @@ class _FakePool:
         return self.responses.pop(0)
 
 
-def _credentials(tmp_path: Path) -> Path:
+def _credentials(tmp_path: Path, device_info=None) -> Path:
     path = tmp_path / "flow_credentials.json"
     path.write_text(
         json.dumps(
             {
                 "userDeviceToken": "test-device-token-value",
                 "profile": {"id": "test-profile"},
-                "deviceInfo": {"model": "test-box"},
+                "deviceInfo": device_info or {"model": "test-box"},
                 "deviceId": "test-device-id",
                 "user": {"id": "test-user-id"},
             }
@@ -216,6 +216,87 @@ def test_get_session_jwt_manually_follows_307_redirect(tmp_path, caplog):
     assert manager.get_session_jwt() == session
     assert len(opener.requests) == 2
     assert session not in caplog.text
+
+
+def test_stationary_credentials_use_stv_headers_in_base_headers(tmp_path):
+    module = _m("resources.lib.flow_cdntoken")
+    manager = module.FlowCdnTokenManager(
+        credentials_path=_credentials(
+            tmp_path, device_info={"type": "stationary", "model": "SmartTV - SAMSUNG"}
+        )
+    )
+
+    headers = manager._base_headers()
+    assert headers["x-request-id"].startswith(
+        "Flow|STV|4.44.4|test-user-id|test-device-id|"
+    )
+    assert headers["Origin"] == module.FLOW_STV_ORIGIN
+    assert headers["Referer"] == module.FLOW_STV_REFERER
+    assert module.FLOW_STV_ORIGIN == "https://smarttv.app.flow.com.ar"
+    assert module.FLOW_STV_REFERER == "https://smarttv.app.flow.com.ar/"
+
+
+def test_stationary_session_post_uses_stv_headers(tmp_path):
+    module = _m("resources.lib.flow_cdntoken")
+    session = _make_jwt(time.time() + 3600)
+    opener = _FakeOpener(
+        [
+            _FakeResponse(
+                200,
+                json.dumps({"data": {"tokens": {"session": session}}}).encode("utf-8"),
+            ),
+        ]
+    )
+    manager = module.FlowCdnTokenManager(
+        credentials_path=_credentials(
+            tmp_path, device_info={"type": "stationary", "model": "SmartTV - SAMSUNG"}
+        ),
+        opener=opener,
+    )
+
+    assert manager.get_session_jwt() == session
+    request, _ = opener.requests[0]
+    assert request.get_method() == "POST"
+    assert request.full_url == module.SESSION_URL
+    assert _header(request, "x-request-id").startswith(
+        "Flow|STV|4.44.4|test-user-id|test-device-id|"
+    )
+    assert _header(request, "Origin") == module.FLOW_STV_ORIGIN
+    assert _header(request, "Referer") == module.FLOW_STV_REFERER
+    body = json.loads(request.data.decode("utf-8"))
+    assert body["deviceInfo"] == {"type": "stationary", "model": "SmartTV - SAMSUNG"}
+
+
+def test_cloud_client_credentials_keep_web_headers(tmp_path):
+    module = _m("resources.lib.flow_cdntoken")
+    session = _make_jwt(time.time() + 3600)
+    opener = _FakeOpener(
+        [
+            _FakeResponse(
+                200,
+                json.dumps({"data": {"tokens": {"session": session}}}).encode("utf-8"),
+            ),
+        ]
+    )
+    manager = module.FlowCdnTokenManager(
+        credentials_path=_credentials(
+            tmp_path, device_info={"type": "cloud_client", "model": "test-box"}
+        ),
+        opener=opener,
+    )
+
+    headers = manager._base_headers()
+    assert headers["x-request-id"].startswith(
+        "Flow|WEB|4.44.1|test-user-id|test-device-id|"
+    )
+    assert headers["Origin"] == module.FLOW_ORIGIN == "https://portal.app.flow.com.ar"
+    assert headers["Referer"] == module.FLOW_REFERER == "https://portal.app.flow.com.ar/"
+
+    assert manager.get_session_jwt() == session
+    request, _ = opener.requests[0]
+    assert _header(request, "x-request-id").startswith("Flow|WEB|4.44.1|")
+    assert _header(request, "Origin") == "https://portal.app.flow.com.ar"
+    assert _header(request, "Referer") == "https://portal.app.flow.com.ar/"
 
 
 def test_get_session_jwt_accepts_top_level_tokens_dict(tmp_path):
