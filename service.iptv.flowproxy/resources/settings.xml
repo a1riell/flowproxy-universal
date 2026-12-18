@@ -115,6 +115,14 @@
                     </constraints>
                     <control type="edit" format="string"/>
                 </setting>
+                <setting id="lan_mirror_url" type="string" label="32207" default="">
+                    <level>0</level>
+                    <default></default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
             </group>
         </category>
         <category id="disney" label="32003">

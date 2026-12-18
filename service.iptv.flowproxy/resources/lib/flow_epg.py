@@ -25,6 +25,13 @@ import urllib.error
 import zlib
 
 from .fs_utils import atomic_replace_file
+from .lan_mirror import (
+    build_lan_mirror_url,
+    open_lan_mirror_url,
+    record_mirror_failure,
+    record_mirror_success,
+    reset_mirror_state,
+)
 from .prewarm_store import get_epg_saved_at, update_epg_snapshot_meta
 from .utils import (create_insecure_ssl_context, create_verified_ssl_context,
                     get_addon_profile_dir, get_addon_setting,
@@ -49,6 +56,8 @@ EPG_GZ_PREFER_LAG_SECONDS = 60.0
 EPG_DOWNLOAD_CHUNK_SIZE = 16384
 EPG_SANITIZE_CHUNK_SIZE = 65536
 MIN_EPG_BYTES = 50000
+#: Timeout acotado del primer intento contra el mirror LAN del EPG.
+EPG_MIRROR_TIMEOUT_SECONDS = 4.0
 USER_AGENT = "FlowProxy/2.0 (XMLTV; compatible; stdlib)"
 
 _ICON_TAG_START_RE = re.compile(rb"<icon(?=\s|>|/)", re.IGNORECASE)
@@ -253,6 +262,7 @@ class FlowEPGProvider:
 
     def refresh_settings(self) -> None:
         """Relee ajustes EPG (enable_epg, epg_source, local_logos_only) en caliente."""
+        reset_mirror_state()
         new_enabled = get_addon_setting("enable_epg", "true").strip().lower() not in ("false", "0", "no")
         new_source = get_addon_setting("epg_source", "").strip()
         if new_source:
@@ -403,13 +413,61 @@ class FlowEPGProvider:
         threshold = MIN_EPG_BYTES if min_bytes is None else int(min_bytes)
         ctx = ssl_context if ssl_context is not None else create_verified_ssl_context()
 
+        # Intento opcional contra el mirror LAN (solo si está configurado y el
+        # circuit-breaker no está en cooldown). Ante cualquier fallo se activa
+        # el cooldown y se reintenta en esta misma llamada contra la fuente
+        # HTTPS/Gist original.
+        try:
+            mirror_url = build_lan_mirror_url(source_url)
+        except Exception:
+            mirror_url = None
+        try:
+            if mirror_url is not None:
+                mirrored = self._download_epg_from_url(
+                    mirror_url,
+                    mirror=True,
+                    threshold=threshold,
+                    ctx=ctx,
+                    stop_event=stop_event,
+                    fsync=fsync,
+                )
+                if mirrored is not None:
+                    record_mirror_success()
+                    return mirrored
+                record_mirror_failure()
+            return self._download_epg_from_url(
+                source_url,
+                mirror=False,
+                threshold=threshold,
+                ctx=ctx,
+                stop_event=stop_event,
+                fsync=fsync,
+            )
+        finally:
+            if not owns_flight:
+                with self._refresh_lock:
+                    self._refresh_in_flight = False
+                    self._refresh_thread_id = None
+
+    def _download_epg_from_url(
+        self,
+        source_url: str,
+        *,
+        mirror: bool,
+        threshold: int,
+        ctx: Optional[ssl.SSLContext],
+        stop_event: Optional[threading.Event],
+        fsync: bool,
+    ) -> Optional[Path]:
+        """Un único intento de descarga y validación del XMLTV (mirror o HTTPS)."""
         tmp_xml: Optional[Path] = None
         tmp_gz: Optional[Path] = None
         replaced = False
+        label = "mirror LAN" if mirror else "Gist"
         try:
             if stop_event is not None and stop_event.is_set():
                 return None
-            if source_url.lower().startswith("http://"):
+            if not mirror and source_url.lower().startswith("http://"):
                 raise ValueError("La fuente EPG debe usar HTTPS")
             profile_dir = get_addon_profile_dir()
             _cleanup_stale_epg_temps(profile_dir)
@@ -420,21 +478,32 @@ class FlowEPGProvider:
                     "Accept-Encoding": "gzip",
                 },
             )
-            try:
-                response = urllib.request.urlopen(req, timeout=20, context=ctx)
-            except urllib.error.HTTPError:
-                raise
-            except urllib.error.URLError as exc:
-                if isinstance(getattr(exc, "reason", None), ssl.SSLCertVerificationError):
+            if mirror:
+                # Mirror LAN: HTTP plano, timeout acotado y sin redirects.
+                response = open_lan_mirror_url(
+                    source_url,
+                    headers={
+                        "User-Agent": USER_AGENT,
+                        "Accept-Encoding": "gzip",
+                    },
+                    timeout=EPG_MIRROR_TIMEOUT_SECONDS,
+                )
+            else:
+                try:
+                    response = urllib.request.urlopen(req, timeout=20, context=ctx)
+                except urllib.error.HTTPError:
+                    raise
+                except urllib.error.URLError as exc:
+                    if isinstance(getattr(exc, "reason", None), ssl.SSLCertVerificationError):
+                        response = urllib.request.urlopen(
+                            req, timeout=20, context=create_insecure_ssl_context()
+                        )
+                    else:
+                        raise
+                except ssl.SSLCertVerificationError:
                     response = urllib.request.urlopen(
                         req, timeout=20, context=create_insecure_ssl_context()
                     )
-                else:
-                    raise
-            except ssl.SSLCertVerificationError:
-                response = urllib.request.urlopen(
-                    req, timeout=20, context=create_insecure_ssl_context()
-                )
             with response as resp:
                 headers = getattr(resp, "headers", None)
                 content_encoding = ""
@@ -597,10 +666,10 @@ class FlowEPGProvider:
                 # para que deje de usar el XMLTV sintético mínimo.
                 self._notify_first_epg_ready()
 
-            log_info(f"EPG remoto descargado desde Gist ({total_xml_bytes} bytes)")
+            log_info(f"EPG remoto descargado desde {label} ({total_xml_bytes} bytes)")
             return xml_path
         except Exception as exc:
-            log_warn(f"Error descargando EPG remoto de respaldo: {exc}")
+            log_warn(f"Error descargando EPG remoto de respaldo ({label}): {exc}")
             return None
         finally:
             for tmp_file in (tmp_xml, tmp_gz):
@@ -610,10 +679,6 @@ class FlowEPGProvider:
                             tmp_file.unlink()
                     except OSError:
                         pass
-            if not owns_flight:
-                with self._refresh_lock:
-                    self._refresh_in_flight = False
-                    self._refresh_thread_id = None
             if replaced:
                 gc.collect()
 

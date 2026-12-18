@@ -19,6 +19,12 @@ import urllib.parse
 import urllib.request
 
 from .fs_utils import atomic_write_bytes
+from .lan_mirror import (
+    build_lan_mirror_url,
+    open_lan_mirror_url,
+    record_mirror_failure,
+    record_mirror_success,
+)
 from .utils import (
     create_verified_ssl_context,
     fetch_external_asset,
@@ -32,6 +38,10 @@ _ETAG_CACHE: Dict[str, str] = {}
 _ETAG_CACHE_MAX_ENTRIES = 128
 _MAX_SNAPSHOT_BYTES = 512 * 1024
 _MAX_VAULT_BYTES = 8 * 1024 * 1024
+
+# Sentinels internos del intento de mirror LAN (nunca se exponen al caller).
+_MIRROR_NOT_MODIFIED = object()
+_MIRROR_UNAVAILABLE = object()
 
 
 def clear_etag_cache() -> None:
@@ -119,6 +129,63 @@ def _https_get_json_with_etag(
         raise
 
 
+def _fetch_snapshot_via_mirror(
+    mirror_url: str,
+    *,
+    etag_key: str,
+    dat_key: str,
+    timeout: float,
+    use_etag: bool,
+    max_bytes: int,
+):
+    """GET al mirror LAN del snapshot (sin redirects, timeout acotado).
+
+    Devuelve el dict decodificado, ``_MIRROR_NOT_MODIFIED`` cuando el mirror
+    responde ``304`` o propaga la excepción para que el llamador caiga al
+    flujo HTTPS/Gist existente.
+    """
+    headers = {
+        "User-Agent": "FlowProxy/2",
+        "Accept": "application/json, */*;q=0.1",
+    }
+    if use_etag:
+        with _ETAG_LOCK:
+            cached_etag = _ETAG_CACHE.get(etag_key)
+        if cached_etag:
+            headers["If-None-Match"] = cached_etag
+
+    try:
+        response = open_lan_mirror_url(
+            mirror_url,
+            headers=headers,
+            timeout=min(float(timeout), 3.0),
+        )
+    except urllib.error.HTTPError as exc:
+        if int(getattr(exc, "code", 0) or 0) == 304:
+            try:
+                exc.close()
+            except Exception:
+                pass
+            return _MIRROR_NOT_MODIFIED
+        raise
+
+    with response as resp:
+        status = getattr(resp, "status", getattr(resp, "code", 200))
+        if int(status) == 304:
+            return _MIRROR_NOT_MODIFIED
+        etag = resp.headers.get("ETag") if getattr(resp, "headers", None) else None
+        raw = resp.read(int(max_bytes) + 1)
+        if len(raw) > int(max_bytes):
+            raise ValueError("Snapshot remoto demasiado grande")
+        parsed = decode_snapshot_payload(raw, dat_key=dat_key)
+        if etag:
+            with _ETAG_LOCK:
+                _ETAG_CACHE[etag_key] = str(etag)
+                while len(_ETAG_CACHE) > _ETAG_CACHE_MAX_ENTRIES:
+                    _ETAG_CACHE.pop(next(iter(_ETAG_CACHE)))
+        return parsed
+
+
 def _is_github_gist_api_source(parsed: urllib.parse.SplitResult) -> bool:
     return (
         parsed.scheme == "https"
@@ -143,6 +210,31 @@ def fetch_remote_snapshot(
     parsed = urllib.parse.urlsplit(raw_source)
     if parsed.scheme == "http":
         raise ValueError("Solo se permiten fuentes HTTPS")
+
+    # Intento opcional del mirror LAN antes de cualquier descarga HTTPS/Gist.
+    try:
+        mirror_url = build_lan_mirror_url(raw_source)
+    except Exception:
+        mirror_url = None
+    if mirror_url is not None:
+        try:
+            mirrored = _fetch_snapshot_via_mirror(
+                mirror_url,
+                etag_key=f"lan:{raw_source}",
+                dat_key=dat_key,
+                timeout=timeout,
+                use_etag=use_etag,
+                max_bytes=max_bytes,
+            )
+        except Exception:
+            record_mirror_failure()
+            mirrored = _MIRROR_UNAVAILABLE
+        if mirrored is _MIRROR_NOT_MODIFIED:
+            record_mirror_success()
+            return None
+        if mirrored is not _MIRROR_UNAVAILABLE:
+            record_mirror_success()
+            return mirrored
 
     if _is_github_gist_api_source(parsed):
         api_url = urllib.parse.urlunsplit(parsed._replace(fragment=""))

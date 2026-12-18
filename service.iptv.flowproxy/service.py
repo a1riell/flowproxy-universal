@@ -115,6 +115,40 @@ class _StopAwareMonitor:
         return getattr(self._monitor, name)
 
 
+def onSettingsChanged() -> None:
+    """Hook de cambio de ajustes de Kodi: reinicia el circuit-breaker del mirror LAN."""
+    try:
+        from resources.lib.lan_mirror import reset_mirror_state
+
+        reset_mirror_state()
+    except Exception as exc:  # noqa: BLE001
+        log_warn(f"No se pudo reiniciar el estado del mirror LAN: {type(exc).__name__}")
+
+
+def _create_service_monitor():
+    """Crea el ``xbmc.Monitor`` del servicio con hook ``onSettingsChanged``.
+
+    Si la subclase no puede crearse se devuelve un monitor simple (sin hook)
+    para conservar el comportamiento previo sin comprometer el arranque.
+    """
+    base = getattr(xbmc, "Monitor", None)
+    if not callable(base):
+        return None
+    try:
+
+        class _FlowServiceMonitor(base):  # type: ignore[misc, valid-type]
+            def onSettingsChanged(self):  # noqa: N802
+                # Resolución global: limpia el cooldown del mirror LAN.
+                onSettingsChanged()
+
+        return _FlowServiceMonitor()
+    except Exception:  # noqa: BLE001
+        try:
+            return base()
+        except Exception:  # noqa: BLE001
+            return None
+
+
 def _sample_kodi_playing() -> bool:
     """Muestrea Player.HasMedia únicamente en el hilo principal de service.py."""
     global _is_playing_state
@@ -942,7 +976,7 @@ def main() -> None:
     threading.Thread(target=_warmup, name="flowproxy-warmup", daemon=True).start()
 
     if IN_KODI and xbmc is not None:
-        monitor = xbmc.Monitor()
+        monitor = _create_service_monitor()
         fs_guard = PvrFullscreenGuard()
         _fs_player = create_kodi_player_hook(fs_guard)
         prov_res = _ensure_dependencies_and_settings(_bound_port)
