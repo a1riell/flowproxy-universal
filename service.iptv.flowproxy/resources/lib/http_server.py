@@ -373,7 +373,7 @@ def _repair_playlist_snapshot_async(body: bytes, port: int, channel_count: int) 
 # ---------------------------------------------------------------------------
 # Disney+ (v1.6.0): compuertas locales, sin red ni imports pesados
 # ---------------------------------------------------------------------------
-APP_VERSION = "2.1.10"
+APP_VERSION = "2.1.11"
 DISNEY_BINDING_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_\-]{0,159}$")
 DISNEY_LICENSE_MAX_BYTES = 1024 * 1024
 DGO_LICENSE_MAX_BYTES = 1024 * 1024
@@ -1184,7 +1184,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
                 "enabled": d_active,
                 "active": d_active,
                 "state": "READY" if d_active else ("UNCONFIGURED" if _disney_setting_enabled() else "DISABLED"),
-                "role": get_addon_setting("disney_session_role", "single_writer") or "single_writer",
+                "role": get_addon_setting("disney_session_role", "snapshot_reader") or "snapshot_reader",
                 "bindings_count": 0,
                 "catalog_age_seconds": None,
                 "last_refresh_ts": 0,

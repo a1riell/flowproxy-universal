@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.1.11] - 2026-12-20
+
+Rol Disney+ seguro por defecto: las instalaciones limpias arrancan como lector de snapshot (`snapshot_reader`) para evitar que un equipo secundario rote `refresh_token` o compita con el escritor único.
+
+### Changed
+
+- **`resources/settings.xml`:** `disney_session_role` pasa a tener default `snapshot_reader`; el lector es la primera opción del selector y `single_writer` queda como elección explícita.
+- **Fallbacks de runtime (`default.py`, `service.py`, `http_server.py`, `resources/lib/disney/resolver.py`, `resources/lib/disney/session.py`):** si el ajuste falta o es inválido, el rol efectivo es `snapshot_reader`. El constructor de `DisneySessionManager` y `import_session_from_source()` usan el mismo default seguro.
+- **Asistente guiado (`default.py`):** el diálogo de rol muestra **Lector de snapshot** primero y lo preselecciona; en ese modo el importador elimina `refresh_token` y marca `coordinator_managed`.
+- **Cobertura nueva (`tests/test_v2111_reader_default.py`):** 5 pruebas verifican el default en `settings.xml`, los fallbacks de sesión y resolver, el importador y el asistente guiado.
+- **Compatibilidad:** actualizar un perfil existente no modifica el rol guardado; los coordinadores que dependían del default implícito anterior deben conservar `single_writer` explícitamente. Flow no tiene rol escritor/lector en el add-on: solo sincroniza el snapshot remoto a su perfil local y nunca publica credenciales; DGO ya usaba `snapshot_reader` por defecto sin credenciales locales.
+- **Artefacto:** `dist/service.iptv.flowproxy-2.1.11.zip` · 220,015 B · 39 files · SHA-256 `709f3cd35b1423c5897c4f66f06dd6ef4a62855cfe67b76e9c00e231a4c17d97` · suite **561 passed** (24 archivos de test).
+
 ## [2.1.10] - 2026-12-18
 
 Coherencia de cabeceras Flow SmartTV (`stationary`) y soporte opt-in de mirror LAN local con fallback automático a GitHub Gist.

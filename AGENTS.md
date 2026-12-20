@@ -1,6 +1,6 @@
-# AGENTS.md — Flow IPTV Universal (`service.iptv.flowproxy`) v2.1.10
+# AGENTS.md — Flow IPTV Universal (`service.iptv.flowproxy`) v2.1.11
 
-> **DOCUMENTACIÓN TÉCNICA VIGENTE v2.1.10.**
+> **DOCUMENTACIÓN TÉCNICA VIGENTE v2.1.11.**
 > Manual técnico de arquitectura, contratos críticos, reglas operativas innegociables y telemetría certificada para cualquier agente de IA o desarrollador que trabaje en `~/proyectos/flowproxy-universal/`.
 
 ---
@@ -32,7 +32,7 @@ Todo vive en `~/proyectos/flowproxy-universal/service.iptv.flowproxy/`.
 
 | Archivo | Responsabilidad única |
 |---|---|
-| `addon.xml` | Metadatos del add-on: `id="service.iptv.flowproxy"`, `version="2.1.10"`, requires (`xbmc.python` 3.0.0, `inputstream.adaptive` optional, `pvr.iptvsimple` optional), extensiones `xbmc.python.pluginsource` (video) y `xbmc.service`. |
+| `addon.xml` | Metadatos del add-on: `id="service.iptv.flowproxy"`, `version="2.1.11"`, requires (`xbmc.python` 3.0.0, `inputstream.adaptive` optional, `pvr.iptvsimple` optional), extensiones `xbmc.python.pluginsource` (video) y `xbmc.service`. |
 | `default.py` | **Dual modo de entrada**: modo *script* (`RunScript(..., sync)` o GUI) y modo *video plugin* (`plugin://service.iptv.flowproxy/?action=...`, handle entero). Render del menú nativo Live TV (incl. DGO y listas M3U externas), `/api/channels`, wizard y diagnóstico. |
 | `service.py` | **Servicio Kodi** (`xbmc.service`): **bind temprano** de `FlowHTTPServer` en puerto dinámico antes del warmup, `active_port.json`, `_warmup()` en segundo plano, `auto_config_pvr`, `_repair_cold_start_pvr` (`wait_for_pvr_settle`), poll Disney catalog, pull periódico `snapshot_reader` Disney/DGO, detección de despertar/Doze (`wall - mono > 60 s`) cerrando pools e invalidando cachés, recarga PVR `0 -> N` para `custom_m3u`, reintentos de primer EPG (`30/60/120 s`), `_StopAwareMonitor`, `PvrFullscreenGuard` y apagado acotado a <100 ms. |
 
@@ -136,6 +136,7 @@ Todo vive en `~/proyectos/flowproxy-universal/service.iptv.flowproxy/`.
 ### 2.6 Disciplina Single-Writer vs Snapshot-Reader (Disney+ / `disney_session.json`)
 
 - Roles: `single_writer` (renueva `refresh_token` aquí) y `snapshot_reader` (lee snapshot, nunca rota refresh).
+- **Default seguro desde v2.1.11:** las instalaciones limpias arrancan como `snapshot_reader` (`settings.xml`, fallbacks de runtime, constructor de `DisneySessionManager`, `import_session_from_source()` y asistente guiado con lector primero). `single_writer` requiere elección explícita; actualizar un perfil existente no reescribe el rol guardado.
 - `single_writer`: single-flight `Condition` + `InterProcessFileLock` + `retry_reused=False` + rotación GraphQL + persistencia atómica `0o600`.
 - `snapshot_reader`: lee desde `disney_session_source` (local o HTTPS snapshot cached) o `profile_dir/disney_session.json`; **nunca** llama `_post_refresh_graphql`; **nunca** rota/reescribe el `refresh_token`.
 - Si la sesión cargada tiene `"coordinator_managed": true` sin `refresh_token`, se auto-forza modo `snapshot_reader`.
@@ -205,11 +206,11 @@ Todo vive en `~/proyectos/flowproxy-universal/service.iptv.flowproxy/`.
 
 ### 3.3 Artefacto certificado
 
-- `dist/service.iptv.flowproxy-2.1.10.zip`
-- **SHA-256 actual**: `f3b0c2ac3af0ce9578c45a3527cdfecc1ad7505e2c455b5c5e23e02133734dfb`
-- **Tamaño**: 220,003 B
+- `dist/service.iptv.flowproxy-2.1.11.zip`
+- **SHA-256 actual**: `709f3cd35b1423c5897c4f66f06dd6ef4a62855cfe67b76e9c00e231a4c17d97`
+- **Tamaño**: 220,015 B
 - **Archivos**: 39
-- **Suite**: 556 passed (`23` archivos de test)
+- **Suite**: 561 passed (`24` archivos de test)
 
 ---
 
@@ -252,16 +253,16 @@ Todo vive en `~/proyectos/flowproxy-universal/service.iptv.flowproxy/`.
 
 | Campo | Valor |
 |---|---|
-| Add-on | `service.iptv.flowproxy` v2.1.10 ("Flow IPTV Universal") |
-| ZIP | `dist/service.iptv.flowproxy-2.1.10.zip` |
-| SHA-256 | `f3b0c2ac3af0ce9578c45a3527cdfecc1ad7505e2c455b5c5e23e02133734dfb` |
-| Tamaño ZIP | 220,003 B |
+| Add-on | `service.iptv.flowproxy` v2.1.11 ("Flow IPTV Universal") |
+| ZIP | `dist/service.iptv.flowproxy-2.1.11.zip` |
+| SHA-256 | `709f3cd35b1423c5897c4f66f06dd6ef4a62855cfe67b76e9c00e231a4c17d97` |
+| Tamaño ZIP | 220,015 B |
 | Archivos empaquetados | 39 |
-| Suite v2.1.10 | 556 passed (`23` test files) |
+| Suite v2.1.11 | 561 passed (`24` test files) |
 | PC Kodi 21.3 (base v2.0.0) | 19/19 PASS |
 | ZTE B866v2 (base v2.0.0) | 15/15 PASS |
 | Secretos filtrados | `false` |
 
 ---
 
-*Fin de la documentación técnica (`v2.1.10`).*
+*Fin de la documentación técnica (`v2.1.11`).*

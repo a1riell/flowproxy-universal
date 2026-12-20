@@ -781,7 +781,7 @@ def build_status_text() -> str:
     lines.append("Activo: %s | Estado: %s | Rol: %s" % (
         "sí" if disney_on else "no",
         _get(status, "disney", "state"),
-        _get(status, "disney", "role", default=_setting("disney_session_role", "single_writer"))))
+        _get(status, "disney", "role", default=_setting("disney_session_role", "snapshot_reader"))))
     lines.append("Bindings: %s | Catálogo: %s s | Último refresh: %s" % (
         _get(status, "disney", "bindings_count", default=0),
         _get(status, "disney", "catalog_age_seconds", default="n/d"),
@@ -872,11 +872,11 @@ def wizard_disney() -> bool:
         return False
     dialog = xbmcgui.Dialog()
     role_choice = dialog.select(L(32041, "Modo de sesión Disney+ (coordinación multi-equipo)"),
-                                [L(32042, "Escritor único (renueva sesión en este equipo)"),
-                                 L(32043, "Lector de snapshot (no rota refresh_token)")])
+                                [L(32043, "Lector de snapshot (no rota refresh_token)"),
+                                 L(32042, "Escritor único (renueva sesión en este equipo)")])
     if role_choice < 0:
         return False
-    role = "single_writer" if role_choice == 0 else "snapshot_reader"
+    role = "snapshot_reader" if role_choice == 0 else "single_writer"
     try:
         from resources.lib.disney.session import import_session_from_source  # type: ignore
         import_session_from_source(source, role=role)

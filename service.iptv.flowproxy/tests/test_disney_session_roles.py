@@ -179,7 +179,10 @@ def test_clock_skew_from_date_header_corrects_expiry(tmp_path):
             date_header=email.utils.formatdate(server_now, usegmt=True),
         )
     )
-    manager = sm.DisneySessionManager(session_path=path, pool=pool, clock=lambda: local_now)
+    manager = sm.DisneySessionManager(
+        session_path=path, pool=pool, clock=lambda: local_now,
+        role=sm.SESSION_ROLE_SINGLE_WRITER,
+    )
     snap = manager.get_access_token_snapshot(safety_margin_seconds=180.0)
     assert snap is not None
     assert snap.token == new_access
@@ -207,7 +210,10 @@ def test_refresh_without_usable_date_uses_local_clock(tmp_path, headers):
         return _http_response(_refresh_doc(new_access, REFRESH_V2, 900), date_header=headers.get("Date"))
 
     pool = RecordingPool(_responder)
-    manager = sm.DisneySessionManager(session_path=path, pool=pool, clock=lambda: NOW)
+    manager = sm.DisneySessionManager(
+        session_path=path, pool=pool, clock=lambda: NOW,
+        role=sm.SESSION_ROLE_SINGLE_WRITER,
+    )
     snap = manager.get_access_token_snapshot(safety_margin_seconds=180.0)
     assert snap is not None
     assert snap.expires_at == pytest.approx(new_exp)
@@ -220,7 +226,10 @@ def test_untrusted_device_clock_forces_refresh(tmp_path):
     path = tmp_path / "disney_session.json"
     _write_session(path, exp=UNTRUSTED_NOW + 3600.0)
     pool = RecordingPool(lambda *a, **k: _http_response(_refresh_doc(_jwt(UNTRUSTED_NOW + 1200), REFRESH_V2, 1200)))
-    manager = sm.DisneySessionManager(session_path=path, pool=pool, clock=lambda: UNTRUSTED_NOW)
+    manager = sm.DisneySessionManager(
+        session_path=path, pool=pool, clock=lambda: UNTRUSTED_NOW,
+        role=sm.SESSION_ROLE_SINGLE_WRITER,
+    )
     assert manager._clock_untrusted() is True
     snap = manager.get_access_token_snapshot(safety_margin_seconds=60.0)
     assert snap is not None
@@ -248,7 +257,10 @@ def test_single_writer_refresh_single_flight_four_threads(tmp_path):
         return _http_response(_refresh_doc(_jwt(new_exp), REFRESH_V2, 3600))
 
     pool = RecordingPool(_responder)
-    manager = sm.DisneySessionManager(session_path=path, pool=pool, clock=lambda: NOW)
+    manager = sm.DisneySessionManager(
+        session_path=path, pool=pool, clock=lambda: NOW,
+        role=sm.SESSION_ROLE_SINGLE_WRITER,
+    )
     barrier = threading.Barrier(4)
     results, errors = [], []
 
@@ -294,7 +306,10 @@ def test_refresh_post_uses_retry_reused_false(tmp_path, monkeypatch):
 
     monkeypatch.setattr(utils.HttpKeepAlivePool, "_send_once", _fake_send_once)
     pool = utils.HttpKeepAlivePool(max_hosts=1, max_per_host=1)
-    manager = sm.DisneySessionManager(session_path=path, pool=pool, clock=lambda: NOW)
+    manager = sm.DisneySessionManager(
+        session_path=path, pool=pool, clock=lambda: NOW,
+        role=sm.SESSION_ROLE_SINGLE_WRITER,
+    )
     assert manager.get_access_token_snapshot() is not None
     assert len(calls) == 1
     call = calls[0]
@@ -367,7 +382,7 @@ def test_pid_alive_never_calls_os_kill_on_windows_or_self(monkeypatch):
 def test_atomic_0600_persistence_and_no_token_leaks(tmp_path, monkeypatch, caplog):
     sm = _session_mod()
     path = tmp_path / "disney_session.json"
-    manager = sm.DisneySessionManager(session_path=path)
+    manager = sm.DisneySessionManager(session_path=path, role=sm.SESSION_ROLE_SINGLE_WRITER)
     replaced, fsyncs = [], []
     real_replace, real_fsync = os.replace, os.fsync
 
@@ -393,7 +408,10 @@ def test_atomic_0600_persistence_and_no_token_leaks(tmp_path, monkeypatch, caplo
         assert snap.token == ACCESS_V1
         _write_session(path, exp=NOW - 30.0, token=ACCESS_V1, refresh=REFRESH_V1)
         pool = RecordingPool(lambda *a, **k: _http_response(_refresh_doc(ACCESS_V2, REFRESH_V2, 3600)))
-        rotated = sm.DisneySessionManager(session_path=path, pool=pool, clock=lambda: NOW)
+        rotated = sm.DisneySessionManager(
+            session_path=path, pool=pool, clock=lambda: NOW,
+            role=sm.SESSION_ROLE_SINGLE_WRITER,
+        )
         new_snap = rotated.get_access_token_snapshot(safety_margin_seconds=180.0)
     assert new_snap.token == ACCESS_V2
     assert "redacted" in repr(new_snap)
@@ -412,7 +430,10 @@ def test_single_writer_refresh_rotates_generation(tmp_path):
     path = tmp_path / "disney_session.json"
     _write_session(path, exp=NOW - 10.0, generation=7)
     pool = RecordingPool(lambda *a, **k: _http_response(_refresh_doc(ACCESS_V2, REFRESH_V2, 3600)))
-    manager = sm.DisneySessionManager(session_path=path, pool=pool, clock=lambda: NOW)
+    manager = sm.DisneySessionManager(
+        session_path=path, pool=pool, clock=lambda: NOW,
+        role=sm.SESSION_ROLE_SINGLE_WRITER,
+    )
     snap = manager.get_access_token_snapshot()
     assert snap is not None
     assert snap.token_generation == 8
@@ -425,7 +446,10 @@ def test_single_writer_reauth_error_fails_closed(tmp_path, status):
     path = tmp_path / "disney_session.json"
     _write_session(path, exp=NOW - 10.0)
     pool = RecordingPool(lambda *a, **k: _http_response({}, status=status))
-    manager = sm.DisneySessionManager(session_path=path, pool=pool, clock=lambda: NOW)
+    manager = sm.DisneySessionManager(
+        session_path=path, pool=pool, clock=lambda: NOW,
+        role=sm.SESSION_ROLE_SINGLE_WRITER,
+    )
     assert manager.get_access_token_snapshot() is None
     assert manager.get_state() is sm.AuthState.REAUTH_REQUIRED
 

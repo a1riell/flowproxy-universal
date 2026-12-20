@@ -132,13 +132,13 @@
                     <default>true</default>
                     <control type="toggle"/>
                 </setting>
-                <setting id="disney_session_role" type="string" label="32041" default="single_writer">
+                <setting id="disney_session_role" type="string" label="32041" default="snapshot_reader">
                     <level>0</level>
-                    <default>single_writer</default>
+                    <default>snapshot_reader</default>
                     <constraints>
                         <options>
-                            <option label="32042">single_writer</option>
                             <option label="32043">snapshot_reader</option>
+                            <option label="32042">single_writer</option>
                         </options>
                     </constraints>
                     <control type="spinner" format="string"/>

@@ -1,4 +1,4 @@
-"""Background service entrypoint for Kodi: service.iptv.flowproxy v2.1.10 Universal."""
+"""Background service entrypoint for Kodi: service.iptv.flowproxy v2.1.11 Universal."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ from resources.lib.utils import (
 )
 
 ADDON_ID = "service.iptv.flowproxy"
-ADDON_VERSION = "2.1.10"
+ADDON_VERSION = "2.1.11"
 DEFAULT_PORT = 18080
 DISNEY_CATALOG_POLL_INTERVAL = 60.0
 DISNEY_SNAPSHOT_PULL_INTERVAL = 600.0
@@ -332,7 +332,7 @@ def _tick_disney_snapshot_pull(
         return updated
     if not _is_bool_setting("disney_enabled", True):
         return updated
-    role = get_addon_setting("disney_session_role", "single_writer").strip().lower()
+    role = get_addon_setting("disney_session_role", "snapshot_reader").strip().lower()
     source = get_addon_setting("disney_session_source", "").strip()
     if role != "snapshot_reader" or not source:
         return updated

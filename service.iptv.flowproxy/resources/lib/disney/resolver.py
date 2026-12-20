@@ -267,7 +267,7 @@ class DisneyResolver:
                     role = ""
             self.session_manager = DisneySessionManager(
                 pool=shared_pool,
-                role=role or "single_writer",
+                role=role or "snapshot_reader",
             )
         else:
             self.session_manager = session_manager

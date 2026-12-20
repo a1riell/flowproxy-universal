@@ -313,7 +313,7 @@ class DisneySessionManager:
         session_path: Optional[Union[str, Path]] = None,
         pool: Optional[HttpKeepAlivePool] = None,
         clock: Callable[[], float] = time.time,
-        role: str = SESSION_ROLE_SINGLE_WRITER,
+        role: str = SESSION_ROLE_SNAPSHOT_READER,
         session_source: Optional[str] = None,
         target_dir: Optional[Union[str, Path]] = None,
     ) -> None:
@@ -321,7 +321,7 @@ class DisneySessionManager:
         self._is_refreshing = False
         self._refresh_error: Optional[Exception] = None
         self._explicit_path = Path(session_path) if session_path else None
-        self.role = role if role in (SESSION_ROLE_SINGLE_WRITER, SESSION_ROLE_SNAPSHOT_READER) else SESSION_ROLE_SINGLE_WRITER
+        self.role = role if role in (SESSION_ROLE_SINGLE_WRITER, SESSION_ROLE_SNAPSHOT_READER) else SESSION_ROLE_SNAPSHOT_READER
         self.session_source = str(session_source or "").strip()
         self._target_dir = Path(target_dir) if target_dir else None
         self._pool = pool
@@ -870,7 +870,7 @@ class DisneySessionManager:
 
 def import_session_from_source(
     source: str,
-    role: str = SESSION_ROLE_SINGLE_WRITER,
+    role: str = SESSION_ROLE_SNAPSHOT_READER,
     target_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Importa una sesión local o snapshot HTTPS y la persiste con permisos privados."""

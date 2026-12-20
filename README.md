@@ -1,9 +1,9 @@
-# Flow IPTV Universal v2.1.10 (`service.iptv.flowproxy`)
+# Flow IPTV Universal v2.1.11 (`service.iptv.flowproxy`)
 
 **Proxy IPTV local, autónomo y multi-dispositivo para Kodi 19, 20 y 21.**
 Resuelve **Flow Telecom Argentina**, la categoría **\[17\] MAGMA**, **\[18\]/\[19\] Disney+ / ESPN en Vivo**, la categoría opt-in **\[20\] DGO BACKUP** y hasta **2 listas M3U externas opt-in**, sirve la **guía EPG oficial de Flow** y ofrece **TV en Vivo directa a 1 clic** sin exigir PVR. Funciona en Windows, Linux, macOS, Android/Android TV (incluido Android TV 14+), CoreELEC/LibreELEC y Raspberry Pi, y convive sin conflictos con **Xuper TV**.
 
-> **Versión:** 2.1.10 · **ID:** `service.iptv.flowproxy` · **Nombre visible:** Flow IPTV Universal
+> **Versión:** 2.1.11 · **ID:** `service.iptv.flowproxy` · **Nombre visible:** Flow IPTV Universal
 > **Compatibilidad:** Kodi 19 (Matrix), Kodi 20 (Nexus), Kodi 21 (Omega) · Python 3.8 – 3.14
 
 ---
@@ -114,8 +114,12 @@ El menú principal del add-on ofrece:
 
 La reproducción se invoca de forma nativa con `plugin://service.iptv.flowproxy/?action=play&source=flow|magma|disney&id=<slug>`. **No se necesita PVR para ver TV en Vivo**: el menú del add-on lista y reproduce los canales directamente.
 
-### 1.4 Novedades destacadas (v2.1.5 – v2.1.10)
+### 1.4 Novedades destacadas (v2.1.5 – v2.1.11)
 
+- **`v2.1.11` (Rol Disney+ seguro por defecto):**
+  - Las instalaciones limpias arrancan con `disney_session_role = snapshot_reader`: el default está en `resources/settings.xml`, en los fallbacks de runtime (`default.py`, `service.py`, `http_server.py`, `disney/resolver.py`, `disney/session.py`) y en `import_session_from_source()`.
+  - El asistente guiado muestra **Lector de snapshot** primero y lo preselecciona; solo se activa `single_writer` (rotación de `refresh_token`) por elección explícita.
+  - Actualizar un perfil existente no modifica el rol guardado. Los coordinadores que dependían del viejo default implícito `single_writer` deben conservarlo explícitamente. Flow no tiene rol escritor/lector en el add-on: solo sincroniza el snapshot remoto a su perfil local y nunca publica credenciales; DGO ya era `snapshot_reader` por defecto sin credenciales locales.
 - **`v2.1.10` (Headers STV consistentes & Mirror LAN opt-in):**
   - `flow_cdntoken.py` emite `Origin: https://smarttv.app.flow.com.ar` y `x-request-id: Flow|STV|4.44.4|...` cuando `deviceInfo.type == "stationary"`.
   - Nuevo ajuste `lan_mirror_url` (vacío por defecto): descarga snapshots/EPG desde la IP privada/loopback configurada (sin redirects) con *circuit breaker* de `120 s` y fallback transparente a Gist.
@@ -127,8 +131,8 @@ La reproducción se invoca de forma nativa con `plugin://service.iptv.flowproxy/
 - **`v2.1.7`:** coalescencia de `Period`s MediaTailor SCTE-35 contiguos en DGO para eliminar freezes en cortes publicitarios.
 - **`v2.1.6`:** búsqueda ClearKey O(1) por `key_id` para canales `direct_url`.
 - **`v2.1.5`:** Disney+ `manual-osd`, opción `720p30`, `15_MIN` y `PvrFullscreenGuard`.
-- **Suite de pruebas:** **`556 passed`** (`23` archivos de test).
-- **Artefacto certificado:** `dist/service.iptv.flowproxy-2.1.10.zip` · `220,003 B` (`39` files · `ZIP_CLEAN=OK`) · SHA-256 `f3b0c2ac3af0ce9578c45a3527cdfecc1ad7505e2c455b5c5e23e02133734dfb`.
+- **Suite de pruebas:** **`561 passed`** (`24` archivos de test).
+- **Artefacto certificado:** `dist/service.iptv.flowproxy-2.1.11.zip` · `220,015 B` (`39` files · `ZIP_CLEAN=OK`) · SHA-256 `709f3cd35b1423c5897c4f66f06dd6ef4a62855cfe67b76e9c00e231a4c17d97`.
 
 ---
 
@@ -184,7 +188,7 @@ La detección también contempla **RAM falsificada** en dispositivos de 32 bits 
 El paquete distribuible es:
 
 ```
-dist/service.iptv.flowproxy-2.0.8.zip
+dist/service.iptv.flowproxy-2.1.11.zip
 ```
 
 Si aún no está habilitado, active los orígenes desconocidos en Kodi:
@@ -197,7 +201,7 @@ Luego abra:
 
 #### Windows
 
-1. Copie `service.iptv.flowproxy-2.0.8.zip` a una carpeta accesible, por ejemplo `Descargas` o `C:\Kodi`.
+1. Copie `service.iptv.flowproxy-2.1.11.zip` a una carpeta accesible, por ejemplo `Descargas` o `C:\Kodi`.
 2. En **Instalar desde archivo .zip**, navegue hasta esa carpeta y seleccione el ZIP.
 3. Espere la notificación de instalación y habilite el add-on.
 
@@ -255,7 +259,7 @@ El asistente se abre desde el menú principal y también puede ejecutarse comple
 #### Paso 2 — Sesión / snapshot de Disney+ y rol
 
 - Importa una sesión o snapshot de Disney+ desde archivo local o URL HTTPS.
-- Permite elegir entre **Escritor Único** y **Lector de Snapshot**.
+- **Por defecto el rol es Lector de Snapshot (`snapshot_reader`)**: una instalación limpia nunca rota `refresh_token` salvo que se elija explícitamente **Escritor Único**.
 - El add-on **nunca registra tokens** en logs ni los expone en `/disney/status`.
 
 **Escritor Único (`single_writer`) vs Lector de Snapshot (`snapshot_reader`)**
@@ -339,7 +343,7 @@ Flow IPTV Universal está diseñado para ejecutarse **al mismo tiempo** que `plu
 
 | Servicio | Add-on | Instancia PVR | Puerto preferido | Fallback | Puertos reservados |
 |---|---|---|---|---|---|
-| **Flow IPTV** | `service.iptv.flowproxy` 2.0.8 | `Flow IPTV` | `18080` | `18110` – `18130` | No usa `18082` |
+| **Flow IPTV** | `service.iptv.flowproxy` 2.1.11 | `Flow IPTV` | `18080` | `18110` – `18130` | No usa `18082` |
 | **Xuper TV** | `plugin.video.xuper` 2.0.3 | `Xuper TV` | `18082` | Gestión propia | — |
 
 - Si `18080` está ocupado, FlowProxy prueba de forma secuencial **`18110` a `18130`**.
@@ -418,7 +422,7 @@ python3 scripts/build_zip.py
 
 El script:
 
-- Lee `id` y `version` desde `addon.xml` y genera `dist/service.iptv.flowproxy-2.0.8.zip`.
+- Lee `id` y `version` desde `addon.xml` y genera `dist/service.iptv.flowproxy-2.1.11.zip`.
 - Incluye todo bajo la raíz `service.iptv.flowproxy/`.
 - Excluye `tests/`, `__pycache__/`, `.pytest_cache/`, `*.pyc`, `*.pyo`, `*.bak`, `*.safe`, `*.tmp*`, `.DS_Store`, `Thumbs.db` y listas M3U estáticas.
 - Excluye archivos sensibles: `flow_keys_vault.json`, `disney_session.json`, `disney_bindings.json`, `disney_session.lock`, `flow_credentials.json` y `active_port.json`.
@@ -430,11 +434,11 @@ El script:
 
 | Campo | Valor |
 |---|---|
-| Add-on | `service.iptv.flowproxy` v2.1.10 |
-| ZIP | `dist/service.iptv.flowproxy-2.1.10.zip` |
-| Tamaño | 220,003 B (39 files) |
-| SHA-256 | `f3b0c2ac3af0ce9578c45a3527cdfecc1ad7505e2c455b5c5e23e02133734dfb` |
-| Pruebas | 556 passed (`10.26 s`) |
+| Add-on | `service.iptv.flowproxy` v2.1.11 |
+| ZIP | `dist/service.iptv.flowproxy-2.1.11.zip` |
+| Tamaño | 220,015 B (39 files) |
+| SHA-256 | `709f3cd35b1423c5897c4f66f06dd6ef4a62855cfe67b76e9c00e231a4c17d97` |
+| Pruebas | 561 passed (`9.38 s`) |
 
 ### 5.4 Suites E2E
 
@@ -574,7 +578,7 @@ flowproxy-universal/
 │       ├── e2e_coexistence_pc.py
 │       └── e2e_zte_b866v2_adb.py
 ├── dist/
-│   ├── service.iptv.flowproxy-2.1.10.zip
+│   ├── service.iptv.flowproxy-2.1.11.zip
 │   ├── e2e_pc_coexistence_report.json
 │   └── e2e_zte_b866v2_report.json
 ├── AGENTS.md
@@ -600,7 +604,7 @@ flowproxy-universal/
 ---
 
 <p align="center">
-  <strong>Flow IPTV Universal v2.0.8</strong><br>
+  <strong>Flow IPTV Universal v2.1.11</strong><br>
   Multi-dispositivo · Multi-SO · Kodi 19–21 · Python 3.8–3.14<br>
   Flow · MAGMA · Disney+ / ESPN · EPG oficial de Flow
 </p>
