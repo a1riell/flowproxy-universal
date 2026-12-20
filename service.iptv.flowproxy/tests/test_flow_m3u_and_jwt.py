@@ -309,6 +309,21 @@ def test_serve_m3u_headers_use_origin_without_trailing_slash(monkeypatch):
     assert "Referer=https%3A//portal.app.flow.com.ar/" in text
 
 
+def test_serve_m3u_counts_only_own_playlist_requests(monkeypatch):
+    mappings = {"america-tv": {"canonical_name": "América TV"}}
+    handler = _make_handler(monkeypatch, mappings, magma=_EmptyMagma())
+    handler._serve_m3u()
+    assert handler.server.playlist_request_count == 1
+    handler._serve_m3u()
+    assert handler.server.playlist_request_count == 2
+
+    other = _make_handler(
+        monkeypatch, mappings, magma=_EmptyMagma(), path="/channels.m3u"
+    )
+    other._serve_m3u()
+    assert getattr(other.server, "playlist_request_count", 0) == 0
+
+
 # ── JWT / TTL / reloj ──────────────────────────────────────────────────────
 
 def test_extract_exp_reads_jwt_payload_without_validating_signature():

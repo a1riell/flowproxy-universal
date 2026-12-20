@@ -74,6 +74,11 @@ SHUTDOWN_JOIN_TIMEOUT = 0.6
 SHUTDOWN_DEADLINE_SECONDS = 4.0
 CUSTOM_M3U_PVR_RELOAD_DEBOUNCE_SECONDS = 8.0
 FIRST_EPG_RETRY_DELAYS = (30.0, 60.0, 120.0)
+PVR_PLAYLIST_GRACE_SECONDS = 5.0
+PVR_PLAYLIST_POLL_SECONDS = 0.25
+# Outcomes where another instance already reloaded PVR or the instance has not
+# requested our playlist yet: no retry burst / late toggle is needed.
+PVR_RELOAD_SKIP_RETRY_OUTCOMES = frozenset({"recent_peer_reload"})
 _WATCHDOG_LOG_COOLDOWN = 60.0
 _WATCHDOG_STATE = {"heartbeat": 0.0, "stalls": 0, "last_dead_log": 0.0}
 _custom_m3u_pvr_lock = threading.Lock()
@@ -504,6 +509,38 @@ def _schedule_custom_m3u_pvr_reload(
         log_warn(f"No se pudo programar recarga PVR custom_m3u: {type(exc).__name__}")
 
 
+def _playlist_request_count(server: object) -> Optional[int]:
+    """Devuelve el contador de /playlist.m3u del servidor local (None si no hay)."""
+    if server is None:
+        return None
+    try:
+        value = getattr(server, "playlist_request_count", None)
+    except Exception:
+        return None
+    return value if isinstance(value, int) else None
+
+
+def _wait_for_playlist_request(server: object, monitor: object, grace: float) -> bool:
+    """Espera una gracia corta a que PVR pida nuestra playlist propia."""
+    deadline = time.monotonic() + max(0.0, float(grace))
+    while True:
+        count = _playlist_request_count(server)
+        if count is not None and count > 0:
+            return True
+        if _aborted(monitor):
+            return False
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return False
+        step = min(PVR_PLAYLIST_POLL_SECONDS, remaining)
+        wait_fn = getattr(monitor, "waitForAbort", None)
+        if callable(wait_fn):
+            if wait_fn(step):
+                return False
+        else:
+            time.sleep(step)
+
+
 def _on_custom_m3u_slot_updated(slot: int, count: int, prev_count: int) -> None:
     """Invalidación de cachés y recarga PVR cuando custom_m3u pasa de 0 a N."""
     try:
@@ -540,17 +577,18 @@ def _schedule_first_epg_retries() -> None:
                     return
                 if is_player_active():
                     continue
+                info: dict = {}
                 try:
                     with _PVR_REPAIR_LOCK:
                         if _stop_event.is_set() or _aborted() or is_player_active():
                             continue
                         if should_wait_for_selector() and _active_tvstack_mode() in ("xuper", "gateway"):
                             continue
-                        ok = reload_iptv_simple(require_settled=False) is not False
+                        ok = reload_iptv_simple(require_settled=False, info=info) is not False
                 except Exception as exc:  # noqa: BLE001
                     log_warn(f"Reintento recarga PVR tras EPG falló: {type(exc).__name__}")
                     ok = False
-                if ok:
+                if ok or info.get("outcome") in PVR_RELOAD_SKIP_RETRY_OUTCOMES:
                     return
         finally:
             with _first_epg_retry_lock:
@@ -577,8 +615,17 @@ def _on_first_epg_ready() -> bool:
                 ok = False
             elif should_wait_for_selector() and _active_tvstack_mode() in ("xuper", "gateway"):
                 ok = False
+            elif _playlist_request_count(_current_httpd) == 0:
+                # PVR todavía no pidió la playlist de Flow: al cargarla pedirá
+                # el EPG real ya descargado. Evita toggle temprano en arranque.
+                log_info("Primer EPG listo: PVR aún no solicitó la playlist Flow; se omite recarga")
+                ok = True
             else:
-                ok = reload_iptv_simple(require_settled=False) is not False
+                info: dict = {}
+                ok = reload_iptv_simple(require_settled=False, info=info) is not False
+                if not ok and info.get("outcome") in PVR_RELOAD_SKIP_RETRY_OUTCOMES:
+                    log_info("Primer EPG listo: recarga PVR omitida por recarga reciente de otra instancia")
+                    ok = True
     except Exception as exc:  # noqa: BLE001
         log_warn(f"Aviso primer EPG listo: {type(exc).__name__}")
         ok = False
@@ -639,6 +686,7 @@ def _repair_cold_start_pvr(
     poll_interval: float = 1.0,
     empty_confirm_samples: int = 5,
     monitor: object = None,
+    server: object = None,
 ) -> None:
     """Safely reload pvr.iptvsimple ONCE after CPVRManager settles if needed."""
     if not IN_KODI or xbmc is None or not hasattr(xbmc, "executeJSONRPC"):
@@ -682,12 +730,41 @@ def _repair_cold_start_pvr(
             reload_iptv_simple(monitor=safe_monitor, require_settled=False)
             return
         _, channel_count = settled
+        if channel_count >= 50:
+            req_count = _playlist_request_count(server)
+            if req_count is None:
+                # Sin contador disponible (tests/legado): conservar criterio previo.
+                if not provision_changed:
+                    return
+            elif req_count > 0:
+                log_info(
+                    f"PVR asentado (channels={channel_count}, playlist_requests={req_count}); "
+                    "la playlist propia ya fue solicitada, se omite recarga"
+                )
+                return
+            else:
+                # PVR poblado (quizás por otra instancia) pero nuestra playlist
+                # aún no fue pedida: dar una gracia corta al arranque de IPTV Simple.
+                if _wait_for_playlist_request(
+                    server, safe_monitor, PVR_PLAYLIST_GRACE_SECONDS
+                ):
+                    log_info(
+                        f"PVR asentado (channels={channel_count}); la playlist propia "
+                        f"fue solicitada durante la gracia ({_playlist_request_count(server)}), "
+                        "se omite recarga"
+                    )
+                    return
+                if _aborted(safe_monitor):
+                    return
+                if should_wait_for_selector() and _active_tvstack_mode() in ("xuper", "gateway"):
+                    return
+                if is_player_active():
+                    return
+        elif _aborted(safe_monitor):
+            return
         # Only reload if PVR is empty/incomplete (e.g. initial connection failure
-        # before bind or channels not loaded yet) OR our instance XML changed on boot.
-        if channel_count >= 50 and not provision_changed:
-            return
-        if _aborted(safe_monitor):
-            return
+        # before bind or channels not loaded yet), our instance XML changed on
+        # boot, or PVR never requested our playlist after the startup grace.
         log_info(
             f"PVR asentado (channels={channel_count}, changed={provision_changed}); "
             "ejecutando recarga segura única de pvr.iptvsimple"
@@ -987,6 +1064,7 @@ def main() -> None:
                     "provision_changed": prov_res.reload_needed,
                     "provision_created": prov_res.created,
                     "monitor": monitor,
+                    "server": _current_httpd,
                 },
                 name="flowproxy-pvr-repair",
                 daemon=True,

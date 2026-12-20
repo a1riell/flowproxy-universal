@@ -677,6 +677,21 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         except CLIENT_DISCONNECT_ERRORS:
             return False
 
+    def _note_playlist_request(self) -> None:
+        """Cuenta pedidos reales de la playlist propia (Kodi/PVR IPTV Simple)."""
+        try:
+            path = urllib.parse.urlsplit(getattr(self, "path", "") or "").path
+            if path not in ("/playlist.m3u", "/playlist.m3u8"):
+                return
+            server = getattr(self, "server", None)
+            if server is None:
+                return
+            server.playlist_request_count = int(
+                getattr(server, "playlist_request_count", 0)
+            ) + 1
+        except Exception:
+            pass
+
     @staticmethod
     def _mapping_host(resolver, slug: str) -> str:
         """Devuelve sólo el host de la URL conocida del canal, para logs."""
@@ -2492,6 +2507,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
             self.send_header("Connection", "close")
             self.send_header("Content-Length", "0")
             self.end_headers()
+            self._note_playlist_request()
             return True
         self.close_connection = True
         self.send_response(200)
@@ -2502,7 +2518,8 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(snap.payload)))
         self.end_headers()
         if not is_head:
-            self._write_body(snap.payload)
+            if self._write_body(snap.payload):
+                self._note_playlist_request()
         return True
 
     @staticmethod
@@ -2777,6 +2794,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
             self.send_header("Connection", "close")
             self.send_header("Content-Length", "0")
             self.end_headers()
+            self._note_playlist_request()
             return
 
         self.close_connection = True
@@ -2789,7 +2807,8 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         if not is_head:
-            self._write_body(body)
+            if self._write_body(body):
+                self._note_playlist_request()
 
     def _send_epg_headers(
         self,
@@ -3091,6 +3110,7 @@ class ThreadedHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
         self._active_lock = threading.Lock()
         self._active_sockets: set = set()
         self._active_upstream_sockets: set = set()
+        self.playlist_request_count: int = 0
         if max_workers is not None:
             self.max_workers = max(1, int(max_workers))
         elif type(self).max_workers != ThreadedHTTPServer.max_workers:

@@ -20,6 +20,7 @@ import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -602,13 +603,29 @@ def test_repair_cold_start_pvr_changed_unsettled_reloads_while_unchanged_skips(m
     assert len(reloaded) == 1
     assert reloaded[0]["require_settled"] is False
 
-    # Populated PVR (channel_count >= 50): reloads only when provision_changed=True
+    # Populated PVR (channel_count >= 50): if PVR already requested our own
+    # playlist, never reload (even when the instance XML changed); if it never
+    # requested it after the grace, a single reload is allowed.
     reloaded.clear()
     settle_result["val"] = (True, 50)
-    service._repair_cold_start_pvr(provision_changed=False, provision_created=False, monitor=_FakeMonitor())
+    monkeypatch.setattr(service, "PVR_PLAYLIST_GRACE_SECONDS", 0.0)
+    server_loaded = SimpleNamespace(playlist_request_count=1)
+    service._repair_cold_start_pvr(
+        provision_changed=False, provision_created=False, monitor=_FakeMonitor(), server=server_loaded
+    )
+    service._repair_cold_start_pvr(
+        provision_changed=True, provision_created=False, monitor=_FakeMonitor(), server=server_loaded
+    )
     assert reloaded == []
-    service._repair_cold_start_pvr(provision_changed=True, provision_created=False, monitor=_FakeMonitor())
+    server_idle = SimpleNamespace(playlist_request_count=0)
+    service._repair_cold_start_pvr(
+        provision_changed=False, provision_created=False, monitor=_FakeMonitor(), server=server_idle
+    )
     assert len(reloaded) == 1
+    service._repair_cold_start_pvr(
+        provision_changed=True, provision_created=False, monitor=_FakeMonitor(), server=server_idle
+    )
+    assert len(reloaded) == 2
 
 
 def test_ensure_dependencies_provisions_before_enabling_pvr(monkeypatch):

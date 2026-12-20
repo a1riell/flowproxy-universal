@@ -2,7 +2,16 @@
 
 ## [2.1.11] - 2026-12-20
 
-Rol Disney+ seguro por defecto: las instalaciones limpias arrancan como lector de snapshot (`snapshot_reader`) para evitar que un equipo secundario rote `refresh_token` o compita con el escritor único.
+Rol Disney+ seguro por defecto: las instalaciones limpias arrancan como lector de snapshot (`snapshot_reader`) para evitar que un equipo secundario rote `refresh_token` o compita con el escritor único. Coordinación PVR fail-closed con stamp compartido para evitar toggles en paralelo con Xuper TV durante el arranque.
+
+### Fixed
+
+- **Coordinación PVR entre instancias (`resources/lib/kodi_rpc.py`, `service.py`, `http_server.py`):**
+  - `reload_iptv_simple()` usa el lock compartido `addon_data/pvr.iptvsimple/.pvr_reload.lock` en modo fail-closed (timeout `15 s`) y escribe/consulta `.pvr_reload.stamp` con cooldown de `20 s` para recargas exitosas de otra instancia (ignora su propio stamp). Expone el resultado opcional en `info["outcome"]`.
+  - `FlowProxyHandler` cuenta solicitudes reales de `/playlist.m3u` (`playlist_request_count` en el servidor HTTP, también en la ruta prewarm) para saber si IPTV Simple ya cargó la lista propia.
+  - `_repair_cold_start_pvr()` omite la recarga si PVR ya está poblado y la playlist propia fue solicitada (aunque `provision_changed=True`); si hay canales pero ningún pedido propio, espera una gracia corta (`5 s`, abortable) antes de decidir una única recarga.
+  - `_on_first_epg_ready()` omite el toggle temprano cuando PVR todavía no pidió la playlist Flow y trata la recarga omitida por cooldown de otra instancia como resuelta, sin programar reintentos tardíos (`30/60/120 s`).
+- **Cobertura nueva (`tests/test_ola_pvr_reload_coordination.py`, `test_p22_fast_bind_and_profiles.py`, `test_v219_android14_and_perf.py`, `test_flow_m3u_and_jwt.py`):** lock fail-closed, stamp/cooldown entre instancias, cold start con y sin pedido de playlist, gracia abortable, callback de primer EPG y contador M3U; suite **568 passed**.
 
 ### Changed
 
@@ -11,7 +20,7 @@ Rol Disney+ seguro por defecto: las instalaciones limpias arrancan como lector d
 - **Asistente guiado (`default.py`):** el diálogo de rol muestra **Lector de snapshot** primero y lo preselecciona; en ese modo el importador elimina `refresh_token` y marca `coordinator_managed`.
 - **Cobertura nueva (`tests/test_v2111_reader_default.py`):** 5 pruebas verifican el default en `settings.xml`, los fallbacks de sesión y resolver, el importador y el asistente guiado.
 - **Compatibilidad:** actualizar un perfil existente no modifica el rol guardado; los coordinadores que dependían del default implícito anterior deben conservar `single_writer` explícitamente. Flow no tiene rol escritor/lector en el add-on: solo sincroniza el snapshot remoto a su perfil local y nunca publica credenciales; DGO ya usaba `snapshot_reader` por defecto sin credenciales locales.
-- **Artefacto:** `dist/service.iptv.flowproxy-2.1.11.zip` · 220,015 B · 39 files · SHA-256 `709f3cd35b1423c5897c4f66f06dd6ef4a62855cfe67b76e9c00e231a4c17d97` · suite **561 passed** (24 archivos de test).
+- **Artefacto:** `dist/service.iptv.flowproxy-2.1.11.zip` · 222,111 B · 39 files · SHA-256 `ec3c0a7415e534c93ea12cde3a1db2145aebbbf5dfd1e6dab352f72aa5bab1f8` · suite **568 passed** (25 archivos de test).
 
 ## [2.1.10] - 2026-12-18
 

@@ -495,6 +495,7 @@ def test_flow_epg_cooldown_early_return_skips_gc_collect(monkeypatch, tmp_path):
 
 def test_service_first_epg_callback_schedules_retry_when_reload_fails(monkeypatch):
     monkeypatch.setattr(service, "_stop_event", threading.Event())
+    monkeypatch.setattr(service, "_current_httpd", None)
     monkeypatch.setattr(service, "is_player_active", lambda: False)
     monkeypatch.setattr(service, "should_wait_for_selector", lambda: False)
     monkeypatch.setattr(service, "reload_iptv_simple", lambda **kwargs: False)

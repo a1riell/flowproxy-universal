@@ -24,6 +24,14 @@ _LOG = logging.getLogger("flowproxy.kodi_rpc")
 _LOCAL_LOCK = threading.Lock()
 _ABORT_EVENT: Optional[threading.Event] = None
 
+# Fail-closed PVR reload coordination shared with Xuper via
+# special://profile/addon_data/pvr.iptvsimple/.pvr_reload.lock + .pvr_reload.stamp.
+PVR_RELOAD_LOCK_TIMEOUT = 15.0
+PVR_RELOAD_STAMP_COOLDOWN = 20.0
+# Own-process stamp is not "another reload": keeps back-to-back restore/failure
+# tests meaningful while cross-process stamps are honoured normally.
+_LAST_LOCAL_RELOAD_STAMP: float = 0.0
+
 
 def set_abort_event(event: Optional[threading.Event]) -> None:
     """Registra el evento de parada del servicio para abortar esperas rápido."""
@@ -181,27 +189,82 @@ def wait_for_pvr_settle(
     return last_snapshot
 
 
-def reload_iptv_simple(monitor: Any = None, require_settled: bool = True) -> bool:
-    """Safely reload pvr.iptvsimple with interprocess lock and active-playback guard."""
+def _read_reload_stamp(stamp_path) -> Optional[float]:
+    try:
+        return float(stamp_path.read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return None
+
+
+def _recent_reload_stamp(stamp_path) -> bool:
+    """True when *another* process reloaded successfully within the cooldown."""
+    stamp = _read_reload_stamp(stamp_path)
+    if stamp is None or stamp <= 0.0:
+        return False
+    if _LAST_LOCAL_RELOAD_STAMP and abs(stamp - _LAST_LOCAL_RELOAD_STAMP) < 0.01:
+        return False  # written by this process, not "another reload"
+    age = time.time() - stamp
+    # Ignore absurd future stamps (clock skew) instead of suppressing forever.
+    return -300.0 < age < PVR_RELOAD_STAMP_COOLDOWN
+
+
+def _write_reload_stamp(stamp_path) -> None:
+    global _LAST_LOCAL_RELOAD_STAMP
+    payload = f"{time.time():.6f}"
+    try:
+        fs_utils.atomic_write_text(stamp_path, payload, fsync=False)
+        _LAST_LOCAL_RELOAD_STAMP = float(payload)
+    except Exception as exc:  # noqa: BLE001 - stamp is advisory only
+        _LOG.warning("No se pudo escribir .pvr_reload.stamp: %s", exc)
+
+
+def reload_iptv_simple(
+    monitor: Any = None,
+    require_settled: bool = True,
+    info: Optional[Dict[str, Any]] = None,
+) -> bool:
+    """Safely reload pvr.iptvsimple with interprocess lock and active-playback guard.
+
+    Fail-closed: if the shared lock cannot be acquired or another instance
+    (Xuper TV) reloaded moments ago, the add-on is left untouched.  ``info``
+    may be provided to receive the machine-readable ``outcome``.
+    """
+
+    def _result(ok: bool, outcome: str) -> bool:
+        if info is not None:
+            try:
+                info["outcome"] = outcome
+            except Exception:
+                pass
+        return ok
+
     if _abort_requested(monitor):
-        return False
-    if not IN_KODI or is_player_active() or not is_addon_installed("pvr.iptvsimple"):
-        return False
+        return _result(False, "aborted")
+    if not IN_KODI:
+        return _result(False, "not_in_kodi")
+    if is_player_active():
+        return _result(False, "player_active")
+    if not is_addon_installed("pvr.iptvsimple"):
+        return _result(False, "pvr_missing")
     if require_settled and monitor is not None:
         if wait_for_pvr_settle(monitor) is None:
-            return False
+            return _result(False, "settle_timeout")
 
     lock_path = fs_utils.get_kodi_userdata_dir() / "addon_data" / "pvr.iptvsimple" / ".pvr_reload.lock"
+    stamp_path = lock_path.parent / ".pvr_reload.stamp"
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     with _LOCAL_LOCK:
         handle = open(str(lock_path), "a+b")
         locked_win = False
         locked_posix = False
+        lock_supported = False
         disabled = False
         try:
             try:
                 import fcntl
-                deadline = time.monotonic() + 3.0
+
+                lock_supported = True
+                deadline = time.monotonic() + max(0.0, float(PVR_RELOAD_LOCK_TIMEOUT))
                 while True:
                     try:
                         fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -214,7 +277,9 @@ def reload_iptv_simple(monitor: Any = None, require_settled: bool = True) -> boo
             except ImportError:
                 try:
                     import msvcrt
-                    deadline = time.monotonic() + 3.0
+
+                    lock_supported = True
+                    deadline = time.monotonic() + max(0.0, float(PVR_RELOAD_LOCK_TIMEOUT))
                     while not _abort_requested(monitor) and time.monotonic() < deadline:
                         try:
                             handle.seek(0)
@@ -227,23 +292,37 @@ def reload_iptv_simple(monitor: Any = None, require_settled: bool = True) -> boo
                     pass
 
             if _abort_requested(monitor):
-                return False
+                return _result(False, "aborted")
+            if lock_supported and not (locked_posix or locked_win):
+                _LOG.warning(
+                    "No se pudo adquirir .pvr_reload.lock en el tiempo límite; "
+                    "se cancela la recarga (fail-closed)"
+                )
+                return _result(False, "lock_timeout")
+            if _recent_reload_stamp(stamp_path):
+                _LOG.info("Recarga PVR reciente de otra instancia; se omite el toggle")
+                return _result(False, "recent_peer_reload")
             if is_player_active():
-                return False
+                return _result(False, "player_active")
             if not set_addon_enabled("pvr.iptvsimple", False):
-                return False
+                return _result(False, "disable_failed")
             disabled = True
             if _abortable_sleep(2.5, monitor):
-                return False
+                return _result(False, "aborted")
             if is_addon_enabled("pvr.iptvsimple"):
                 _LOG.warning("pvr.iptvsimple did not confirm disabled state; aborting reload")
-                return False
+                return _result(False, "disable_unconfirmed")
             if _abortable_sleep(1.0, monitor):
-                return False
+                return _result(False, "aborted")
             ok = set_addon_enabled("pvr.iptvsimple", True)
             if ok:
                 disabled = False
-            return ok
+                _write_reload_stamp(stamp_path)
+                return _result(True, "ok")
+            return _result(False, "reenable_failed")
+        except Exception as exc:  # noqa: BLE001
+            _LOG.warning("Error recargando pvr.iptvsimple: %s", exc)
+            return _result(False, "error")
         finally:
             # Si el reload falló antes de terminar y Kodi NO se está apagando,
             # restaurar PVR habilitado; en shutdown omitir para evitar SIGABRT en CPVRManager.
