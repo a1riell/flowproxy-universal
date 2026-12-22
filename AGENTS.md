@@ -207,10 +207,29 @@ Todo vive en `~/proyectos/flowproxy-universal/service.iptv.flowproxy/`.
 ### 3.3 Artefacto certificado
 
 - `dist/service.iptv.flowproxy-2.1.11.zip`
-- **SHA-256 actual**: `709f3cd35b1423c5897c4f66f06dd6ef4a62855cfe67b76e9c00e231a4c17d97`
-- **Tamaño**: 220,015 B
+- **SHA-256 actual**: `ec3c0a7415e534c93ea12cde3a1db2145aebbbf5dfd1e6dab352f72aa5bab1f8`
+- **Tamaño**: 222,111 B
 - **Archivos**: 39
-- **Suite**: 561 passed (`24` archivos de test)
+- **Suite**: 568 passed (`25` archivos de test; verificado `2026-12-21`)
+
+### 3.4 Contrato de despliegue aislado para terceros (cuentas separadas)
+
+Aplica cuando se arma una instalación de FlowProxy para **otra persona/cuenta** (por ejemplo, un amigo en otra red) cuyas sesiones mantiene un coordinador externo del operador. El add-on **no publica** credenciales ni snapshots: solo los descarga y decodifica desde las fuentes configuradas. El operador debe garantizar el aislamiento de punta a punta.
+
+- **Por qué fallan las builds con credenciales estáticas:** incrustar `flow_credentials.json` local (por ejemplo, una credencial `cloud_client`/`WEB` sin fuente remota) funciona hasta que vence o rota el `userDeviceToken`/la sesión; el add-on no puede generar credenciales nuevas por sí solo. Una build para terceros debe usar `flow_credentials_source` remoto (`https://api.github.com/gists/<id>#flow_credentials.dat` o HTTPS) con `flow_credentials_key`, nunca un JSON de credenciales embebido como fuente principal.
+- **Aislamiento por destinatario:** cada destinatario debe tener su **propio** Gist secreto/no listado, su **propia** clave de snapshot aleatoria (no la clave fija de bootstrap ni la de otro usuario), su bóveda ClearKey auditada y su propio pipeline/estado en el coordinador (credenciales, caché de sesión, lock, health, log, config Gist y cron separados). El cliente no debe llevar `lan_mirror_url`, Gist, claves, IPs/URLs privadas, credenciales ni archivos de sesión de otro usuario.
+- **Settings esperados en una build aislada Flow-only (v2.1.11):** `flow_credentials_source` y `flow_credentials_key` apuntando solo al destinatario; `lan_mirror_url` vacío; `disney_enabled=false` y `disney_session_source`/`disney_session_key` vacíos; `enable_dgo_backup=false` y `dgo_*` vacíos; `enable_epg=false` y `epg_source` vacío (o snapshot propio posterior); `vault_source` a una bóveda auditada (embebida o fuente externa); sin `custom_m3u_*` ajenas; sin `resources/data/flow_credentials.json` propio. La bóveda embebida no debe contener datos personales ni URLs privadas.
+- **Semántica de snapshots (cliente):** `flow_credentials_source` admite Gist API con fragmento `#filename`, HTTPS directa, ruta local o mirror; `flow_cdntoken.py` importa si falta el JSON local, reintenta pull con cooldown de `300 s` salvo `force`, y vuelve a traer ante `403`/errores M11/`reload`/`maybe_keepalive`. `sync_flow_credentials_snapshot` no pisa credenciales locales más nuevas (`captured_at`) ni reescribe si el núcleo es idéntico. `decode_snapshot_payload` decodifica `.dat` como base64 de XOR con `SHA-256(dat_key)` repetido.
+- **Seguridad del `.dat`:** la ofuscación `.dat` actual con la clave fija `BOOTSTRAP_SECRET_KEY` de los scripts de sincronización es **ofuscación compartida, no cifrado fuerte ni por usuario**. Para terceros, el publicador debe usar una clave aleatoria propia (compatible con `flow_credentials_key`) y el Gist debe ser secreto/no listado y exclusivo. Aun así, Gist + clave embebida en el ZIP son material sensible: no debe incluirse en la build ningún token de GitHub ni credencial privada de escritura (`refresh_token` de Disney/DGO).
+- **Sin acceso entrante ni mirror para internet:** `lan_mirror_url` solo acepta HTTP a IP privada/loopback; el cliente en otra red debe usar HTTPS/Gist directo. No exponer el mirror LAN a internet ni abrir puertos en el coordinador; el cliente solo descarga saliendo.
+- **Responsabilidad del coordinador externo:** mantener la sesión de la cuenta del destinatario (por ejemplo Flow `stationary`: `/session`, `/register`, renovación proactiva de `userDeviceToken` vía EasyLogin y auto-sanación `4110` con JWT cacheado), publicar solo snapshots allowlisted (`flow_credentials.dat`, y en fases posteriores `disney_session.dat`/DGO públicos) y monitorear salud/alertas con etiquetas separadas. El add-on cliente no debe rotar `refresh_token` de Disney+ (`snapshot_reader` por defecto) ni publicar credenciales.
+- **Disney+ y DGO en fases separadas:** Disney+ requiere un escritor único (coordinador) que exporte snapshots sin `refresh_token`; los lectores usan `snapshot_reader` con `disney_session_source`/`disney_session_key` propios. Asumir revocaciones periódicas y re-enrolamientos manuales; no prometer desatención total. DGO usa snapshots públicos allowlisted con `dgo_session_source`/`dgo_keys_source` y claves propias; evaluar el riesgo de `device_owner` en múltiples dispositivos antes de habilitar. Xuper TV es otro add-on y no forma parte del ZIP de FlowProxy.
+- **Checklist antes de entregar una build aislada:**
+  1. Construir desde el ZIP público certificado con un builder aislado (no copiar settings/Gist/claves/vault/credenciales de una build personal).
+  2. Verificar `settings.xml` (`default` y `<default>` consistentes) y que todas las fuentes sean exclusivas del destinatario.
+  3. Auditar el ZIP completo: cero Gist/claves/IPs/URLs/EPG/credenciales/sesiones del operador, sin JWT/tokens/ClearKey, sin `flow_credentials.json` embebido.
+  4. Probar en un perfil Kodi aislado: cold start, descarga/decodificación del snapshot, `/playlist.m3u`, reproducción, recarga tras `403`/cambio de snapshot, comportamiento offline y convivencia PVR sin tocar dispositivos compartidos.
+  5. Documentar hash SHA-256, permisos `0600`, tutorial simple, monitoreo y plan de rollback/rotación/limpieza (revocar Gist/clave si termina el préstamo).
 
 ---
 
