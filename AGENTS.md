@@ -163,7 +163,7 @@ Todo vive en `~/proyectos/flowproxy-universal/service.iptv.flowproxy/`.
 - `detect_embedded_linux()` reconoce CoreELEC/LibreELEC por `/etc/os-release` o `/storage/.kodi` sin rutas fijas de usuario.
 - `_is_light_linux()` exige `platform="linux"`, RAM no falsificada, `ram_mib <= 1536` y (`ram_avail_mib >= 400` o Linux embebido).
 - Solo se aplica en modo **Auto** (`mode not in _PROFILES`); si el usuario fuerza `Light`, se mantiene el perfil restrictivo.
-- Parámetros `light_linux`: `local_logos_only=False`, Disney+ **1080p**, bitrate **8 Mbps**, **8** workers HTTP, **3** logos simultáneos, **1 MB** por logo, **2** llamadas Disney+ concurrentes, caché FHD/M3U **256/10**, pool Flow **12 hosts / 4 por host**.
+- Parámetros `light_linux`: `local_logos_only=False`, Disney+ **720p**, bitrate **8,5 Mbps**, **8** workers HTTP, **3** logos simultáneos, **1 MB** por logo, **2** llamadas Disney+ concurrentes, caché FHD/M3U **256/10**, pool Flow **12 hosts / 4 por host**.
 - Android 1 GiB conserva `light`: 720p, 4,5 Mbps, 6 workers, 2 logos, 512 KB, caché 256/6 y logos solo locales.
 
 ### 2.10 DGO Backup (`[20] DGO BACKUP`, MediaTailor SCTE-35 & Period anchor)
@@ -274,10 +274,10 @@ Aplica cuando se arma una instalación de FlowProxy para **otra persona/cuenta**
 |---|---|
 | Add-on | `service.iptv.flowproxy` v2.1.11 ("Flow IPTV Universal") |
 | ZIP | `dist/service.iptv.flowproxy-2.1.11.zip` |
-| SHA-256 | `709f3cd35b1423c5897c4f66f06dd6ef4a62855cfe67b76e9c00e231a4c17d97` |
-| Tamaño ZIP | 220,015 B |
+| SHA-256 | `ec3c0a7415e534c93ea12cde3a1db2145aebbbf5dfd1e6dab352f72aa5bab1f8` |
+| Tamaño ZIP | 222,111 B |
 | Archivos empaquetados | 39 |
-| Suite v2.1.11 | 561 passed (`24` test files) |
+| Suite v2.1.11 | 568 passed (`25` test files) |
 | PC Kodi 21.3 (base v2.0.0) | 19/19 PASS |
 | ZTE B866v2 (base v2.0.0) | 15/15 PASS |
 | Secretos filtrados | `false` |

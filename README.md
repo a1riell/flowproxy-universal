@@ -131,8 +131,8 @@ La reproducción se invoca de forma nativa con `plugin://service.iptv.flowproxy/
 - **`v2.1.7`:** coalescencia de `Period`s MediaTailor SCTE-35 contiguos en DGO para eliminar freezes en cortes publicitarios.
 - **`v2.1.6`:** búsqueda ClearKey O(1) por `key_id` para canales `direct_url`.
 - **`v2.1.5`:** Disney+ `manual-osd`, opción `720p30`, `15_MIN` y `PvrFullscreenGuard`.
-- **Suite de pruebas:** **`561 passed`** (`24` archivos de test).
-- **Artefacto certificado:** `dist/service.iptv.flowproxy-2.1.11.zip` · `220,015 B` (`39` files · `ZIP_CLEAN=OK`) · SHA-256 `709f3cd35b1423c5897c4f66f06dd6ef4a62855cfe67b76e9c00e231a4c17d97`.
+- **Suite de pruebas:** **`568 passed`** (`25` archivos de test).
+- **Artefacto certificado:** `dist/service.iptv.flowproxy-2.1.11.zip` · `222,111 B` (`39` files · `ZIP_CLEAN=OK`) · SHA-256 `ec3c0a7415e534c93ea12cde3a1db2145aebbbf5dfd1e6dab352f72aa5bab1f8`.
 
 ---
 
@@ -337,14 +337,14 @@ Acciones disponibles:
 
 ## 4. Convivencia cero-conflictos con Xuper TV
 
-Flow IPTV Universal está diseñado para ejecutarse **al mismo tiempo** que `plugin.video.xuper` v2.0.3, sin pisar puertos, instancias PVR, listas ni sesiones.
+Flow IPTV Universal está diseñado para ejecutarse **al mismo tiempo** que `plugin.video.xuper` v2.1.11, sin pisar puertos, instancias PVR, listas ni sesiones.
 
 ### 4.1 Puertos y servicios
 
 | Servicio | Add-on | Instancia PVR | Puerto preferido | Fallback | Puertos reservados |
 |---|---|---|---|---|---|
 | **Flow IPTV** | `service.iptv.flowproxy` 2.1.11 | `Flow IPTV` | `18080` | `18110` – `18130` | No usa `18082` |
-| **Xuper TV** | `plugin.video.xuper` 2.0.3 | `Xuper TV` | `18082` | Gestión propia | — |
+| **Xuper TV** | `plugin.video.xuper` 2.1.11 | `Xuper TV` | `18082` | Gestión propia | — |
 
 - Si `18080` está ocupado, FlowProxy prueba de forma secuencial **`18110` a `18130`**.
 - El add-on **nunca** toma `18082`, el puerto de Xuper TV, ni los puertos reservados `80`, `443`, `8080`, `9090`, `9777`, `18081` y `18083`–`18102`.
@@ -388,7 +388,7 @@ python3 -m pytest
 Resultado de referencia de la suite completa:
 
 ```
-345 passed
+568 passed (25 test files)
 ```
 
 La suite cubre, entre otros:
@@ -436,9 +436,9 @@ El script:
 |---|---|
 | Add-on | `service.iptv.flowproxy` v2.1.11 |
 | ZIP | `dist/service.iptv.flowproxy-2.1.11.zip` |
-| Tamaño | 220,015 B (39 files) |
-| SHA-256 | `709f3cd35b1423c5897c4f66f06dd6ef4a62855cfe67b76e9c00e231a4c17d97` |
-| Pruebas | 561 passed (`9.38 s`) |
+| Tamaño | 222,111 B (39 files) |
+| SHA-256 | `ec3c0a7415e534c93ea12cde3a1db2145aebbbf5dfd1e6dab352f72aa5bab1f8` |
+| Pruebas | 568 passed (`25` test files) |
 
 ### 5.4 Suites E2E
 
