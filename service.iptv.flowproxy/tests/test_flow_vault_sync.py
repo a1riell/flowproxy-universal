@@ -231,6 +231,39 @@ def test_flow_vault_offline_cold_start_embedded_fallback(monkeypatch, tmp_path):
     assert vault.get_key(KID_1) == KEY_1
 
 
+def test_flow_vault_cold_start_persists_embedded_to_profile_0600(monkeypatch, tmp_path):
+    profile_dir = tmp_path / "profile"
+    embedded = tmp_path / "embedded_flow_keys_vault.json"
+    embedded_payload = json.dumps(_sample_vault({KID_1: {"key": KEY_1, "name": "Day One"}}))
+    embedded.write_text(embedded_payload, encoding="utf-8")
+
+    monkeypatch.setattr(flow_keys, "get_addon_profile_dir", lambda: profile_dir)
+    monkeypatch.setattr(
+        flow_keys.FlowKeyVault,
+        "_embedded_vault_path",
+        lambda self: embedded,
+    )
+
+    # No remote source configured: embedded vault is copied atomically to profile_dir with 0o600
+    vault = flow_keys.FlowKeyVault(vault_source="", vault_key="")
+    persisted = profile_dir / "flow_keys_vault.json"
+    assert vault.key_count == 1
+    assert vault.get_key(KID_1) == KEY_1
+    assert persisted.is_file()
+    assert vault.vault_path == persisted
+    if os.name != "nt":
+        assert stat.S_IMODE(persisted.stat().st_mode) == 0o600
+    assert json.loads(persisted.read_text(encoding="utf-8"))["keys"][KID_1]["key"] == KEY_1
+
+    # Also verify existing profile vault is never overwritten by embedded copy
+    updated_payload = json.dumps(_sample_vault({KID_2: {"key": KEY_2, "name": "Newer Profile"}}))
+    persisted.write_text(updated_payload, encoding="utf-8")
+    vault2 = flow_keys.FlowKeyVault(vault_source="", vault_key="")
+    assert vault2.key_count == 1
+    assert vault2.get_key(KID_2) == KEY_2
+    assert vault2.get_key(KID_1) is None
+
+
 def test_flow_vault_sync_remote_reloads_in_memory(monkeypatch, tmp_path):
     profile_dir = tmp_path / "profile"
     profile_dir.mkdir(parents=True, exist_ok=True)

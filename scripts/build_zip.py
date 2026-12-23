@@ -54,6 +54,7 @@ EXCLUDED_FILE_PATTERNS = (
     ".DS_Store",
     "Thumbs.db",
     "active_port.json",
+    "initial_settings.json",
     "flow_keys_vault.json",
     "disney_session.json",
     "disney_bindings.json",

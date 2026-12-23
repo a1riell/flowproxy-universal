@@ -1,6 +1,6 @@
-# AGENTS.md — Flow IPTV Universal (`service.iptv.flowproxy`) v2.1.11
+# AGENTS.md — Flow IPTV Universal (`service.iptv.flowproxy`) v2.1.12
 
-> **DOCUMENTACIÓN TÉCNICA VIGENTE v2.1.11.**
+> **DOCUMENTACIÓN TÉCNICA VIGENTE v2.1.12.**
 > Manual técnico de arquitectura, contratos críticos, reglas operativas innegociables y telemetría certificada para cualquier agente de IA o desarrollador que trabaje en `~/proyectos/flowproxy-universal/`.
 
 ---
@@ -32,7 +32,7 @@ Todo vive en `~/proyectos/flowproxy-universal/service.iptv.flowproxy/`.
 
 | Archivo | Responsabilidad única |
 |---|---|
-| `addon.xml` | Metadatos del add-on: `id="service.iptv.flowproxy"`, `version="2.1.11"`, requires (`xbmc.python` 3.0.0, `inputstream.adaptive` optional, `pvr.iptvsimple` optional), extensiones `xbmc.python.pluginsource` (video) y `xbmc.service`. |
+| `addon.xml` | Metadatos del add-on: `id="service.iptv.flowproxy"`, `version="2.1.12"`, requires (`xbmc.python` 3.0.0, `inputstream.adaptive` optional, `pvr.iptvsimple` optional), extensiones `xbmc.python.pluginsource` (video) y `xbmc.service`. |
 | `default.py` | **Dual modo de entrada**: modo *script* (`RunScript(..., sync)` o GUI) y modo *video plugin* (`plugin://service.iptv.flowproxy/?action=...`, handle entero). Render del menú nativo Live TV (incl. DGO y listas M3U externas), `/api/channels`, wizard y diagnóstico. |
 | `service.py` | **Servicio Kodi** (`xbmc.service`): **bind temprano** de `FlowHTTPServer` en puerto dinámico antes del warmup, `active_port.json`, `_warmup()` en segundo plano, `auto_config_pvr`, `_repair_cold_start_pvr` (`wait_for_pvr_settle`), poll Disney catalog, pull periódico `snapshot_reader` Disney/DGO, detección de despertar/Doze (`wall - mono > 60 s`) cerrando pools e invalidando cachés, recarga PVR `0 -> N` para `custom_m3u`, reintentos de primer EPG (`30/60/120 s`), `_StopAwareMonitor`, `PvrFullscreenGuard` y apagado acotado a <100 ms. |
 
@@ -56,7 +56,7 @@ Todo vive en `~/proyectos/flowproxy-universal/service.iptv.flowproxy/`.
 | `flow_cdntoken.py` | Sesión M11 Flow + firma `cdntoken` v2, caché atómica `flow_session_cache.json` (`0o600`), compatible con credenciales `cloud_client` WEB y `stationary` SmartTV emitidas por coordinadores externos/headless. |
 | `magma_resolver.py` | `MagmaResolver`: 53 canales activos `[17] MAGMA` HLS (`63` en catálogo, `10` caídos deshabilitados), Dalvik POST->302, single-flight por `lava_id`, LRU 45 s. |
 | `flow_epg.py` | `FlowEPGProvider`: guía XMLTV oficial Flow, fuentes locales/HTTPS, rechazo de fuentes prohibidas, saneamiento `<icon>` remoto (`local_logos_only=True`), streaming en chunks, gzip nivel 4, `no-store` en EPG sintético de primer arranque + `_notify_first_epg_ready`, fallback SSL restringido estrictamente a `ssl.SSLCertVerificationError`. |
-| `flow_keys.py` | `FlowKeyVault`: bóveda ClearKey externa (archivo o HTTPS), lookup O(1) por `key_id` para `direct_url` (`v2.1.6`), índice `channel_id` CDN, inyección W3C limpia. |
+| `flow_keys.py` | `FlowKeyVault`: bóveda ClearKey externa (archivo o HTTPS/Gist `.dat` XOR-SHA256 con ETag 304), persistencia atómica `0o600` de la bóveda embebida de cold-start a `profile_dir/flow_keys_vault.json` cuando no existe aún, lookup O(1) por `key_id` para `direct_url` (`v2.1.6`), índice `channel_id` CDN, inyección W3C limpia. |
 | `dgo_resolver.py` | `DgoResolver`: `[20] DGO BACKUP` opt-in (`107` canales = `89` DASH ClearKey-first + `18` FAST HLS), coalescencia de `Period`s MediaTailor SCTE-35 (`v2.1.7`), ancla `Period` sin `@start` (`PT0.000S`) acotada a `24 h` (`v2.1.8`), `POST /dgo/license/{slug}` Widevine fallback. |
 | `snapshot_sync.py` | Descarga/descifrado de snapshots `.dat` remotos (credenciales Flow, sesión Disney+ `snapshot_reader`, sesión DGO y bóveda ClearKey DGO). |
 | `custom_m3u.py` | `CustomM3uManager`: soporte opt-in de hasta 2 listas M3U externas, descarga en background single-flight, guardas SSRF (inicial + cada redirect), límite gzip streaming `2 MiB`, escrituras atómicas FUSE-safe, offsets `tvg-chno` (`9000`/`10000`) y recarga PVR debounced en `0 -> N`. |
@@ -201,16 +201,33 @@ Todo vive en `~/proyectos/flowproxy-universal/service.iptv.flowproxy/`.
 ### 3.2 Empaquetado
 
 - Validación con `scripts/build_zip.py` (build + validate + SHA-256).
-- Exclusiones: `__pycache__`, `.pytest_cache`, `tests`, `*.pyc`, `*.bak`, `*.safe`, `*.tmp*`, `.DS_Store`, `Thumbs.db`, `active_port.json`, `flow_keys_vault.json`, `disney_session.json`, `disney_bindings.json`, `disney_session.lock`, `flow_credentials.json`, `resources/data/*.m3u`.
+- Exclusiones: `__pycache__`, `.pytest_cache`, `tests`, `*.pyc`, `*.bak`, `*.safe`, `*.tmp*`, `.DS_Store`, `Thumbs.db`, `active_port.json`, `initial_settings.json`, `flow_keys_vault.json`, `disney_session.json`, `disney_bindings.json`, `disney_session.lock`, `flow_credentials.json`, `resources/data/*.m3u`.
 - Checks de validación: integridad ZIP, root `service.iptv.flowproxy/`, exclusiones, defaults de settings, patrones de secreto/forbidden/forbidden-coupling.
 
 ### 3.3 Artefacto certificado
 
-- `dist/service.iptv.flowproxy-2.1.11.zip`
-- **SHA-256 actual**: `ec3c0a7415e534c93ea12cde3a1db2145aebbbf5dfd1e6dab352f72aa5bab1f8`
-- **Tamaño**: 222,111 B
+- `dist/service.iptv.flowproxy-2.1.12.zip`
+- **SHA-256 actual**: `7bcc09b6e41ecea3a2c8a65149eea52037cfdced7f3be19b53a457d2bcf25c27`
+- **Tamaño**: 223,809 B
 - **Archivos**: 39
-- **Suite**: 568 passed (`25` archivos de test; verificado `2026-12-21`)
+- **Repositorio auto-update**: `dist/repository.iptv.flowproxy-2.1.0.zip` · SHA-256 `23d1929e0d96e98fc691466aa77f23cbfdfb87af04a943ae318a9e0b496cfc9b`
+- **Suite**: 584 passed (`26` archivos de test)
+
+### 3.3.1 Checklist OBLIGATORIO de Release & Auto-Update Repo (`repo/`)
+
+> [!IMPORTANT]
+> **Flujo innegociable en cada release.** Si alguien olvida regenerar `repo/`, el job `package` de GitHub Actions falla cerrado en `python scripts/build_repo.py --verify`.
+
+1. `PYTHONPATH=service.iptv.flowproxy python3 -m pytest -q service.iptv.flowproxy/tests/` (todos los tests deben pasar).
+2. `python3 scripts/build_zip.py` (genera y valida `dist/service.iptv.flowproxy-<ver>.zip`; excluye `initial_settings.json` y secretos).
+3. `python3 scripts/build_repo.py` (regenera `repo/`, `dist/repository.iptv.flowproxy-2.1.0.zip`, `addons.xml`, `addons.xml.sha256`, `addons.xml.md5`, sidecars `.sha256` por ZIP e `index.html`).
+4. `python3 scripts/build_repo.py --verify` (verificación *fail-closed* de versiones y hashes SHA-256/MD5 entre `addon.xml`, `dist/` y `repo/`).
+5. `git push origin main` (publica `repo/` para los clientes Kodi 19–21 suscriptos a `repository.iptv.flowproxy`).
+
+**Trampas conocidas de Kodi 21 en auto-actualización:**
+
+- **Trampa `default="true"` en `settings.xml` (borrado de ajustes):** en Kodi 21, un setting cuyo valor guardado coincide con el default o un cambio de esquema/default puede reinicializarse al actualizar. Nunca hardcodear secretos ni seeds (`initial_settings.json` excluido por `build_zip.py`). Para la bóveda ClearKey de cold-start, `flow_keys.py` copia la bóveda embebida a `profile_dir/flow_keys_vault.json` (`0o600`) el día 1 para que sobreviva a futuras actualizaciones del repo.
+- **Trampa `origin=""` en `addons.db`:** un add-on instalado originalmente desde ZIP suelto queda con `origin=""` en la base de datos de Kodi y **no** se auto-actualiza aunque exista un repositorio instalado. Los usuarios deben instalar (o reinstalar una vez) `service.iptv.flowproxy` desde **`repository.iptv.flowproxy`** para fijar `origin="repository.iptv.flowproxy"` y recibir actualizaciones automáticas con verificación SHA-256.
 
 ### 3.4 Contrato de despliegue aislado para terceros (cuentas separadas)
 
@@ -272,16 +289,17 @@ Aplica cuando se arma una instalación de FlowProxy para **otra persona/cuenta**
 
 | Campo | Valor |
 |---|---|
-| Add-on | `service.iptv.flowproxy` v2.1.11 ("Flow IPTV Universal") |
-| ZIP | `dist/service.iptv.flowproxy-2.1.11.zip` |
-| SHA-256 | `ec3c0a7415e534c93ea12cde3a1db2145aebbbf5dfd1e6dab352f72aa5bab1f8` |
-| Tamaño ZIP | 222,111 B |
+| Add-on | `service.iptv.flowproxy` v2.1.12 ("Flow IPTV Universal") |
+| ZIP | `dist/service.iptv.flowproxy-2.1.12.zip` |
+| SHA-256 | `7bcc09b6e41ecea3a2c8a65149eea52037cfdced7f3be19b53a457d2bcf25c27` |
+| Repo ZIP | `dist/repository.iptv.flowproxy-2.1.0.zip` (`23d1929e0d96e98fc691466aa77f23cbfdfb87af04a943ae318a9e0b496cfc9b`) |
+| Tamaño ZIP | 223,809 B |
 | Archivos empaquetados | 39 |
-| Suite v2.1.11 | 568 passed (`25` test files) |
+| Suite v2.1.12 | 584 passed (`26` test files) |
 | PC Kodi 21.3 (base v2.0.0) | 19/19 PASS |
 | ZTE B866v2 (base v2.0.0) | 15/15 PASS |
 | Secretos filtrados | `false` |
 
 ---
 
-*Fin de la documentación técnica (`v2.1.11`).*
+*Fin de la documentación técnica (`v2.1.12`).*

@@ -136,8 +136,9 @@ La reproducción se invoca de forma nativa con `plugin://service.iptv.flowproxy/
 - **`v2.1.7`:** coalescencia de `Period`s MediaTailor SCTE-35 contiguos en DGO para eliminar freezes en cortes publicitarios.
 - **`v2.1.6`:** búsqueda ClearKey O(1) por `key_id` para canales `direct_url`.
 - **`v2.1.5`:** Disney+ `manual-osd`, opción `720p30`, `15_MIN` y `PvrFullscreenGuard`.
-- **Suite de pruebas:** **`568 passed`** (`25` archivos de test).
-- **Artefacto certificado:** `dist/service.iptv.flowproxy-2.1.11.zip` · `222,111 B` (`39` files · `ZIP_CLEAN=OK`) · SHA-256 `ec3c0a7415e534c93ea12cde3a1db2145aebbbf5dfd1e6dab352f72aa5bab1f8`.
+- **Suite de pruebas:** **`584 passed`** (`26` archivos de test).
+- **Artefacto certificado:** `dist/service.iptv.flowproxy-2.1.12.zip` · `223,809 B` (`39` files · `ZIP_CLEAN=OK`) · SHA-256 `7bcc09b6e41ecea3a2c8a65149eea52037cfdced7f3be19b53a457d2bcf25c27`.
+- **Repositorio auto-update:** `dist/repository.iptv.flowproxy-2.1.0.zip` · SHA-256 `23d1929e0d96e98fc691466aa77f23cbfdfb87af04a943ae318a9e0b496cfc9b`.
 
 ---
 
@@ -417,33 +418,47 @@ También se puede ejecutar desde la raíz del repositorio:
 PYTHONPATH=service.iptv.flowproxy python3 -m pytest -q service.iptv.flowproxy/tests/
 ```
 
-### 5.2 Empaquetar el ZIP distribuible
+### 5.2 Empaquetar el ZIP distribuible y el repositorio auto-actualizable (`repository.iptv.flowproxy`)
 
 Desde la raíz del repositorio:
 
 ```bash
 python3 scripts/build_zip.py
+python3 scripts/build_repo.py
+python3 scripts/build_repo.py --verify
 ```
 
-El script:
+**`scripts/build_zip.py`:**
 
-- Lee `id` y `version` desde `addon.xml` y genera `dist/service.iptv.flowproxy-2.1.11.zip`.
+- Lee `id` y `version` desde `addon.xml` y genera `dist/service.iptv.flowproxy-2.1.12.zip`.
 - Incluye todo bajo la raíz `service.iptv.flowproxy/`.
 - Excluye `tests/`, `__pycache__/`, `.pytest_cache/`, `*.pyc`, `*.pyo`, `*.bak`, `*.safe`, `*.tmp*`, `.DS_Store`, `Thumbs.db` y listas M3U estáticas.
-- Excluye archivos sensibles: `flow_keys_vault.json`, `disney_session.json`, `disney_bindings.json`, `disney_session.lock`, `flow_credentials.json` y `active_port.json`.
+- Excluye archivos sensibles: `initial_settings.json`, `flow_keys_vault.json`, `disney_session.json`, `disney_bindings.json`, `disney_session.lock`, `flow_credentials.json` y `active_port.json`.
 - Verifica integridad con `zf.testzip()`.
 - Valida que no haya patrones de secretos (claves ClearKey, JWT, rutas fijas de dispositivo) ni acoplamientos prohibidos.
 - Imprime cantidad de archivos, tamaño, **SHA-256** y `STATUS: OK`.
+
+**Instalación y auto-actualización vía `repository.iptv.flowproxy` (v2.1.0):**
+
+- `scripts/build_repo.py` genera el repositorio estático en `repo/` y `dist/repository.iptv.flowproxy-2.1.0.zip` leyendo dinámicamente la versión de `service.iptv.flowproxy/addon.xml`.
+- Incluye integridad criptográfica Kodi 21 (`addons.xml.sha256` con `<checksum verify="sha256">`, `<hashes>sha256</hashes>` y sidecars `.sha256` por cada ZIP) manteniendo `addons.xml.md5` por compatibilidad hacia atrás.
+- Acepta `--base-url` para mirrors/forks propios y `--verify` para validación *fail-closed* (también ejecutada en GitHub Actions CI).
+- **Cómo instalar para recibir auto-updates:**
+  1. Instalar `dist/repository.iptv.flowproxy-2.1.0.zip` (o navegar la fuente HTTPS `repo/index.html`).
+  2. Instalar **Flow IPTV Universal** *desde el repositorio `Flow IPTV Universal Repository`* (si se instaló antes desde ZIP suelto, Kodi guarda `origin=""` y no auto-actualiza hasta reinstalar desde el repo).
+  3. En arranques offline día-1 con bóveda embebida, `flow_keys.py` persiste automáticamente `flow_keys_vault.json` (`0600`) en el perfil del usuario para conservarla en futuras actualizaciones.
 
 ### 5.3 Artefacto certificado
 
 | Campo | Valor |
 |---|---|
-| Add-on | `service.iptv.flowproxy` v2.1.11 |
-| ZIP | `dist/service.iptv.flowproxy-2.1.11.zip` |
-| Tamaño | 222,111 B (39 files) |
-| SHA-256 | `ec3c0a7415e534c93ea12cde3a1db2145aebbbf5dfd1e6dab352f72aa5bab1f8` |
-| Pruebas | 568 passed (`25` test files) |
+| Add-on | `service.iptv.flowproxy` v2.1.12 |
+| ZIP | `dist/service.iptv.flowproxy-2.1.12.zip` |
+| Tamaño | 223,809 B (39 files) |
+| SHA-256 | `7bcc09b6e41ecea3a2c8a65149eea52037cfdced7f3be19b53a457d2bcf25c27` |
+| Repo ZIP | `dist/repository.iptv.flowproxy-2.1.0.zip` |
+| Repo SHA-256 | `23d1929e0d96e98fc691466aa77f23cbfdfb87af04a943ae318a9e0b496cfc9b` |
+| Pruebas | 584 passed (`26` test files) |
 
 ### 5.4 Suites E2E
 

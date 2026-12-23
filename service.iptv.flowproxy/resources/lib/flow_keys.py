@@ -82,6 +82,17 @@ class FlowKeyVault:
         candidate = Path(__file__).resolve().parent.parent / "data" / "flow_keys_vault.json"
         return candidate if candidate.is_file() else None
 
+    def _persist_embedded_if_missing(self, embedded: Path, target: Path) -> bool:
+        if target.is_file() or not embedded.is_file():
+            return False
+        try:
+            atomic_write_bytes(target, embedded.read_bytes(), mode=0o600)
+            log_info(f"Bóveda ClearKey Flow embebida persistida en perfil: {target.name}")
+            return True
+        except Exception as exc:
+            log_warn(f"Aviso persistiendo bóveda ClearKey Flow embebida: {exc}")
+            return False
+
     def _effective_source_and_key(self) -> Tuple[str, str]:
         source = (self._vault_source or get_addon_setting("vault_source", "")).strip()
         vault_key = (self._vault_key or get_addon_setting("vault_key", "")).strip()
@@ -212,10 +223,12 @@ class FlowKeyVault:
                 if sync_remote:
                     self._sync_remote_unlocked(source, vault_key, force=False)
                 synced_path = get_addon_profile_dir() / "flow_keys_vault.json"
+                embedded = self._embedded_vault_path()
+                if not synced_path.is_file() and embedded is not None:
+                    self._persist_embedded_if_missing(embedded, synced_path)
                 candidates: List[Path] = []
                 if synced_path.is_file():
                     candidates.append(synced_path)
-                embedded = self._embedded_vault_path()
                 if embedded is not None and embedded not in candidates:
                     candidates.append(embedded)
                 for candidate in candidates:
@@ -229,6 +242,12 @@ class FlowKeyVault:
                         log_warn(f"Error cargando bóveda ClearKey Flow desde {candidate.name}: {exc}")
                 log_warn("No se encontró bóveda ClearKey Flow válida tras sincronización remota")
                 return 0
+
+            if not source and not self._custom_path:
+                profile_vault = get_addon_profile_dir() / "flow_keys_vault.json"
+                embedded = self._embedded_vault_path()
+                if not profile_vault.is_file() and embedded is not None:
+                    self._persist_embedded_if_missing(embedded, profile_vault)
 
             vault_path = self._find_vault_file() if not source else None
             if not vault_path and not source:

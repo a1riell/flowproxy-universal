@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addons>
-<addon id="repository.iptv.flowproxy" name="Flow IPTV Universal Repository" version="2.0.0" provider-name="TVStack Universal">
+<addon id="repository.iptv.flowproxy" name="Flow IPTV Universal Repository" version="2.1.0" provider-name="TVStack Universal">
+    <requires>
+        <import addon="xbmc.addon" version="12.0.0"/>
+    </requires>
     <extension point="xbmc.addon.repository" name="Flow IPTV Universal Repository">
         <dir>
             <info compressed="false">https://raw.githubusercontent.com/a1riell/flowproxy-universal/main/repo/addons.xml</info>
-            <checksum>https://raw.githubusercontent.com/a1riell/flowproxy-universal/main/repo/addons.xml.md5</checksum>
+            <checksum verify="sha256">https://raw.githubusercontent.com/a1riell/flowproxy-universal/main/repo/addons.xml.sha256</checksum>
             <datadir zip="true">https://raw.githubusercontent.com/a1riell/flowproxy-universal/main/repo/</datadir>
+            <hashes>sha256</hashes>
         </dir>
     </extension>
     <extension point="xbmc.addon.metadata">
@@ -15,7 +19,7 @@
         <platform>all</platform>
     </extension>
 </addon>
-<addon id="service.iptv.flowproxy" name="Flow IPTV Universal" version="2.0.0" provider-name="TVStack Universal">
+<addon id="service.iptv.flowproxy" name="Flow IPTV Universal" version="2.1.12" provider-name="TVStack Universal">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
         <import addon="inputstream.adaptive" optional="true"/>
@@ -34,8 +38,8 @@
         <assets>
             <icon>icon.png</icon>
         </assets>
-        <news lang="en">v2.0.0 Universal: Adaptive hardware profiles, conflict-free PVR multi-instance ("Flow IPTV"), dynamic port fallback, multi-OS atomic I/O (Python 3.8-3.14, Kodi 19-21), external vault/session wizard with Single-Writer vs Snapshot-Reader mode, native 1-click Live TV UI and diagnostics.</news>
-        <news lang="es">v2.0.0 Universal: Perfiles adaptativos de hardware, multi-instancia PVR sin conflictos ("Flow IPTV"), puerto dinámico con fallback, E/S atómica multi-SO (Python 3.8-3.14, Kodi 19-21), asistente de bóveda/sesión externa con modo Escritor Único vs Lector de Snapshot, TV en Vivo nativa a 1 clic y diagnóstico.</news>
+        <news lang="en">v2.1.12 Universal: Auto-updating remote Flow ClearKey vault via Gist/HTTPS (.dat XOR-SHA256 with vault_key or plain JSON), ETag 304, fail-closed session-token guard, anti-downgrade protection, offline cold-start fallback, periodic 6h sync and /sync integration.</news>
+        <news lang="es">v2.1.12 Universal: Bóveda ClearKey de Flow con auto-actualización remota vía Gist/HTTPS (.dat XOR-SHA256 con vault_key o JSON plano), ETag 304, rechazo fail-closed de tokens de sesión, protección anti-downgrade, fallback offline de arranque en frío, sincronización periódica cada 6 h e integración en /sync.</news>
     </extension>
 </addon>
 </addons>
