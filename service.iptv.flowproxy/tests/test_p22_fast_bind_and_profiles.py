@@ -56,8 +56,8 @@ DISNEY_SESSION_PY = (
 def test_addon_xml_declares_version_2_0_4():
     root = ET.parse(ADDON_XML).getroot()
     assert root.get("id") == "service.iptv.flowproxy"
-    assert root.get("version") == "2.1.11"
-    assert service.ADDON_VERSION == "2.1.11"
+    assert root.get("version") == "2.1.12"
+    assert service.ADDON_VERSION == "2.1.12"
 
 
 # ------------------------------------------------- 2. prewarm_store: atomic I/O

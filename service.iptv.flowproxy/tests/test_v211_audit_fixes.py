@@ -437,7 +437,9 @@ def test_fp0_5_vault_limits_raised_to_8mib(monkeypatch, tmp_path):
         seen_limits.append(max_bytes)
         return payload
 
+    monkeypatch.setattr(flow_keys, "get_addon_profile_dir", lambda: tmp_path / "profile")
     monkeypatch.setattr(flow_keys, "fetch_external_asset", _fake_fetch)
+    monkeypatch.setattr(snapshot_sync, "fetch_external_asset", _fake_fetch)
     v = flow_keys.FlowKeyVault(vault_source="https://example.invalid/vault.json")
     assert v.key_count == 1
     assert seen_limits[-1] == 8 * 1024 * 1024

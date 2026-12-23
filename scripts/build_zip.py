@@ -116,6 +116,7 @@ ALLOWED_OPTIONAL = {"wait_for_selector", "tvstack.selected_mode"}
 # Settings IDs that must have empty defaults
 SECRET_SETTING_IDS = (
     "vault_source",
+    "vault_key",
     "flow_credentials_source",
     "flow_credentials_key",
     "epg_source",

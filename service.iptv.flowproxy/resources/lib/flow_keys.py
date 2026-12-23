@@ -58,9 +58,15 @@ def _entry_rank(entry: dict) -> Tuple[int, str, str]:
 class FlowKeyVault:
     """Administrador en memoria y disco de claves ClearKey para Telecom Flow."""
 
-    def __init__(self, custom_vault_path: Optional[Path] = None, vault_source: str = ""):
+    def __init__(
+        self,
+        custom_vault_path: Optional[Path] = None,
+        vault_source: str = "",
+        vault_key: str = "",
+    ):
         self._custom_path = custom_vault_path
         self._vault_source = vault_source
+        self._vault_key = vault_key
         # kid (hex 32) -> key (hex 32)
         self._keys: Dict[str, str] = {}
         # slug / channel_id -> kid
@@ -71,6 +77,45 @@ class FlowKeyVault:
         self._version = 0
         self._vault_path: Optional[Path] = None
         self.load()
+
+    def _embedded_vault_path(self) -> Optional[Path]:
+        candidate = Path(__file__).resolve().parent.parent / "data" / "flow_keys_vault.json"
+        return candidate if candidate.is_file() else None
+
+    def _effective_source_and_key(self) -> Tuple[str, str]:
+        source = (self._vault_source or get_addon_setting("vault_source", "")).strip()
+        vault_key = (self._vault_key or get_addon_setting("vault_key", "")).strip()
+        return source, vault_key
+
+    def _sync_remote_unlocked(self, source: str, vault_key: str, *, force: bool = False) -> bool:
+        if not source.lower().startswith("https://"):
+            return False
+        target = get_addon_profile_dir() / "flow_keys_vault.json"
+        try:
+            from .snapshot_sync import sync_flow_keys_vault
+
+            return bool(
+                sync_flow_keys_vault(
+                    source,
+                    target,
+                    dat_key=vault_key,
+                    use_etag=not force,
+                    max_bytes=VAULT_MAX_BYTES,
+                )
+            )
+        except Exception as exc:
+            log_warn(f"Aviso sincronizando bóveda ClearKey Flow remota: {exc}")
+            return False
+
+    def sync_remote(self, force: bool = False) -> bool:
+        """Fetch remote HTTPS Flow ClearKey vault and reload in-memory keys if updated."""
+        source, vault_key = self._effective_source_and_key()
+        if not source.lower().startswith("https://"):
+            return False
+        updated = self._sync_remote_unlocked(source, vault_key, force=force)
+        if updated:
+            self.load(force=True, sync_remote=False)
+        return updated
 
     def _find_vault_file(self) -> Optional[Path]:
         if self._custom_path and self._custom_path.is_file():
@@ -86,12 +131,105 @@ class FlowKeyVault:
                 return p
         return None
 
-    def load(self, force: bool = False) -> int:
+    def _parse_and_publish(self, data: Any, vault_path: Optional[Path]) -> int:
+        raw_keys = data.get("keys", {}) if isinstance(data, dict) else {}
+        if not isinstance(raw_keys, dict):
+            return 0
+        new_keys: Dict[str, str] = {}
+        new_slug_to_kid: Dict[str, str] = {}
+        new_chid_to_kid: Dict[str, str] = {}
+        best_slug_rank: Dict[str, Tuple[int, str, str]] = {}
+        best_chid_rank: Dict[str, Tuple[int, str, str]] = {}
+        count = 0
+
+        def _register(
+            target_map: Dict[str, str],
+            rank_map: Dict[str, Tuple[int, str, str]],
+            key_id: str,
+            kid: str,
+            rank: Tuple[int, str, str],
+        ) -> None:
+            prev = rank_map.get(key_id)
+            if prev is None or rank > prev or (rank == prev and not rank[1] and not rank[2]):
+                target_map[key_id] = kid
+                rank_map[key_id] = rank
+
+        for kid_raw, entry in raw_keys.items():
+            kid = str(kid_raw).replace("-", "").strip().lower()
+            if not re.fullmatch(r"[0-9a-f]{32}", kid):
+                continue
+            if isinstance(entry, dict):
+                key = (entry.get("key") or "").strip().lower()
+                if not re.fullmatch(r"[0-9a-f]{32}", key):
+                    continue
+                new_keys[kid] = key
+                count += 1
+                rank = _entry_rank(entry)
+                ch_id = entry.get("channel_id")
+                if isinstance(ch_id, str) and ch_id.strip():
+                    for v in _identifier_variants(ch_id):
+                        _register(new_chid_to_kid, best_chid_rank, v, kid, rank)
+                        _register(new_slug_to_kid, best_slug_rank, v, kid, rank)
+                name = entry.get("name")
+                if isinstance(name, str) and name.strip():
+                    for v in _identifier_variants(name):
+                        _register(new_slug_to_kid, best_slug_rank, v, kid, rank)
+                aliases = entry.get("aliases")
+                if isinstance(aliases, list):
+                    for alias in aliases:
+                        for v in _identifier_variants(str(alias)):
+                            _register(new_slug_to_kid, best_slug_rank, v, kid, rank)
+            elif isinstance(entry, str):
+                key = entry.strip().lower()
+                if re.fullmatch(r"[0-9a-f]{32}", key):
+                    new_keys[kid] = key
+                    count += 1
+
+        if count == 0 and self._keys:
+            return 0
+
+        # Publicación atómica para lecturas lock-free concurrentes.
+        self._keys = new_keys
+        self._slug_to_kid = new_slug_to_kid
+        self._chid_to_kid = new_chid_to_kid
+        self._vault_path = vault_path
+        self._loaded = True
+        self._version += 1
+        del data, raw_keys
+        gc.collect()
+        log_info(f"Bóveda ClearKey Flow cargada: {count} claves")
+        return count
+
+    def load(self, force: bool = False, *, sync_remote: bool = True) -> int:
         with self._lock:
             if self._loaded and not force:
                 return len(self._keys)
 
-            source = (self._vault_source or get_addon_setting("vault_source", "")).strip()
+            source, vault_key = self._effective_source_and_key()
+            is_https = source.lower().startswith("https://")
+
+            if is_https:
+                if sync_remote:
+                    self._sync_remote_unlocked(source, vault_key, force=False)
+                synced_path = get_addon_profile_dir() / "flow_keys_vault.json"
+                candidates: List[Path] = []
+                if synced_path.is_file():
+                    candidates.append(synced_path)
+                embedded = self._embedded_vault_path()
+                if embedded is not None and embedded not in candidates:
+                    candidates.append(embedded)
+                for candidate in candidates:
+                    try:
+                        with open(candidate, "r", encoding="utf-8") as f:
+                            data = json.load(f)
+                        count = self._parse_and_publish(data, candidate)
+                        if count > 0:
+                            return count
+                    except Exception as exc:
+                        log_warn(f"Error cargando bóveda ClearKey Flow desde {candidate.name}: {exc}")
+                log_warn("No se encontró bóveda ClearKey Flow válida tras sincronización remota")
+                return 0
+
             vault_path = self._find_vault_file() if not source else None
             if not vault_path and not source:
                 log_warn("No se encontró archivo de bóveda ClearKey Flow")
@@ -104,68 +242,7 @@ class FlowKeyVault:
                     with open(vault_path, "r", encoding="utf-8") as f:
                         data = json.load(f)
 
-                raw_keys = data.get("keys", {}) if isinstance(data, dict) else {}
-                new_keys: Dict[str, str] = {}
-                new_slug_to_kid: Dict[str, str] = {}
-                new_chid_to_kid: Dict[str, str] = {}
-                best_slug_rank: Dict[str, Tuple[int, str, str]] = {}
-                best_chid_rank: Dict[str, Tuple[int, str, str]] = {}
-                count = 0
-
-                def _register(
-                    target_map: Dict[str, str],
-                    rank_map: Dict[str, Tuple[int, str, str]],
-                    key_id: str,
-                    kid: str,
-                    rank: Tuple[int, str, str],
-                ) -> None:
-                    prev = rank_map.get(key_id)
-                    if prev is None or rank > prev or (rank == prev and not rank[1] and not rank[2]):
-                        target_map[key_id] = kid
-                        rank_map[key_id] = rank
-
-                for kid_raw, entry in raw_keys.items():
-                    kid = str(kid_raw).replace("-", "").strip().lower()
-                    if not re.fullmatch(r"[0-9a-f]{32}", kid):
-                        continue
-                    if isinstance(entry, dict):
-                        key = (entry.get("key") or "").strip().lower()
-                        if not re.fullmatch(r"[0-9a-f]{32}", key):
-                            continue
-                        new_keys[kid] = key
-                        count += 1
-                        rank = _entry_rank(entry)
-                        ch_id = entry.get("channel_id")
-                        if isinstance(ch_id, str) and ch_id.strip():
-                            for v in _identifier_variants(ch_id):
-                                _register(new_chid_to_kid, best_chid_rank, v, kid, rank)
-                                _register(new_slug_to_kid, best_slug_rank, v, kid, rank)
-                        name = entry.get("name")
-                        if isinstance(name, str) and name.strip():
-                            for v in _identifier_variants(name):
-                                _register(new_slug_to_kid, best_slug_rank, v, kid, rank)
-                        aliases = entry.get("aliases")
-                        if isinstance(aliases, list):
-                            for alias in aliases:
-                                for v in _identifier_variants(str(alias)):
-                                    _register(new_slug_to_kid, best_slug_rank, v, kid, rank)
-                    elif isinstance(entry, str):
-                        key = entry.strip().lower()
-                        if re.fullmatch(r"[0-9a-f]{32}", key):
-                            new_keys[kid] = key
-                            count += 1
-
-                # Publicación atómica para lecturas lock-free concurrentes.
-                self._keys = new_keys
-                self._slug_to_kid = new_slug_to_kid
-                self._chid_to_kid = new_chid_to_kid
-                self._vault_path = vault_path
-                self._loaded = True
-                self._version += 1
-                del data, raw_keys
-                gc.collect()
-                log_info(f"Bóveda ClearKey Flow cargada: {count} claves")
-                return count
+                return self._parse_and_publish(data, vault_path)
             except Exception as exc:
                 log_warn(f"Error cargando bóveda ClearKey Flow: {exc}")
                 return 0

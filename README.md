@@ -1,9 +1,9 @@
-# Flow IPTV Universal v2.1.11 (`service.iptv.flowproxy`)
+# Flow IPTV Universal v2.1.12 (`service.iptv.flowproxy`)
 
 **Proxy IPTV local, autónomo y multi-dispositivo para Kodi 19, 20 y 21.**
 Resuelve **Flow Telecom Argentina**, la categoría **\[17\] MAGMA**, **\[18\]/\[19\] Disney+ / ESPN en Vivo**, la categoría opt-in **\[20\] DGO BACKUP** y hasta **2 listas M3U externas opt-in**, sirve la **guía EPG oficial de Flow** y ofrece **TV en Vivo directa a 1 clic** sin exigir PVR. Funciona en Windows, Linux, macOS, Android/Android TV (incluido Android TV 14+), CoreELEC/LibreELEC y Raspberry Pi, y convive sin conflictos con **Xuper TV**.
 
-> **Versión:** 2.1.11 · **ID:** `service.iptv.flowproxy` · **Nombre visible:** Flow IPTV Universal
+> **Versión:** 2.1.12 · **ID:** `service.iptv.flowproxy` · **Nombre visible:** Flow IPTV Universal
 > **Compatibilidad:** Kodi 19 (Matrix), Kodi 20 (Nexus), Kodi 21 (Omega) · Python 3.8 – 3.14
 
 ---
@@ -45,7 +45,7 @@ Flow IPTV Universal es un **servicio + add-on de video** que se ejecuta dentro d
 - La ruta **`/kodi/clear/<slug>.mpd`** entrega un manifiesto MPD reescrito, **sin `ContentProtection`**, para que Kodi reciba el contenido ya descifrable con la clave correspondiente.
 - La ruta **`/kodi/live/<slug>.mpd`** responde con redirección `302` al manifiesto DASH original cuando se requiere el flujo directo.
 
-> **Bóveda ClearKey externa:** las claves **no viven en el repositorio ni dentro del ZIP**. Se importan en tiempo de ejecución desde un archivo local o una URL HTTPS y se guardan en el perfil privado del add-on. El paquete distribuible excluye explícitamente `flow_keys_vault.json` y cualquier material sensible.
+> **Bóveda ClearKey externa y auto-actualizable (`vault_source` + `vault_key`):** las claves **no viven en el repositorio ni dentro del ZIP**. Se importan en tiempo de ejecución desde un archivo local o una URL HTTPS/Gist API (JSON plano o `.dat` XOR-SHA256 con la clave opcional `vault_key`), se guardan de forma atómica (`0600`) en el perfil privado del add-on con ETag `304` y sincronización periódica cada 6 h (además de `POST /sync`), y caen al fallback embebido local (`resources/data/flow_keys_vault.json`) si está presente en un arranque en frío offline. El paquete distribuible excluye explícitamente `flow_keys_vault.json` y cualquier material sensible.
 
 #### \[17\] MAGMA — 53 canales activos HLS sin DRM
 
@@ -87,7 +87,8 @@ Con el servicio activo en el puerto configurado (por defecto `18080`):
 | `/kodi/clear/<slug>.mpd` | GET | `200` con MPD sin `ContentProtection` |
 | `/kodi/magma/<slug>.m3u8` | GET | `302` al manifiesto HLS de MAGMA |
 | `/disney/status` | GET | Estado Disney+ **sanitizado**, sin tokens ni secretos |
-| `/sync` | POST | Sincroniza catálogo, bóveda y EPG |
+| `/dgo/*` | GET/POST | Endpoints opt-in DGO Backup (`/dgo/status`, `/dgo/manifest/<slug>.mpd`, `/dgo/hls/<slug>.m3u8`, `/dgo/license/<slug>`) |
+| `/sync` | POST | Sincroniza catálogo, bóveda Flow remota (`flow_vault_synced`), DGO y EPG |
 | `/logo/<slug>` | GET | Logo local en caché |
 
 Verificación rápida desde otro equipo o desde el propio dispositivo:
@@ -114,7 +115,11 @@ El menú principal del add-on ofrece:
 
 La reproducción se invoca de forma nativa con `plugin://service.iptv.flowproxy/?action=play&source=flow|magma|disney&id=<slug>`. **No se necesita PVR para ver TV en Vivo**: el menú del add-on lista y reproduce los canales directamente.
 
-### 1.4 Novedades destacadas (v2.1.5 – v2.1.11)
+### 1.4 Novedades destacadas (v2.1.5 – v2.1.12)
+
+- **`v2.1.12` (Bóveda ClearKey Flow auto-actualizable):**
+  - Nuevo ajuste opcional oculto `vault_key` y función `sync_flow_keys_vault()` (Gist API `#flow_keys_vault.dat` XOR-SHA256 o JSON HTTPS plano, ETag `304`, rechazo fail-closed de tokens de sesión, protección anti-downgrade y escritura atómica `0600`).
+  - Prioridad de carga con `vault_source` HTTPS: caché sincronizada en el perfil y fallback offline a `resources/data/flow_keys_vault.json` si existe; tick periódico no bloqueante cada `6 h` y `"flow_vault_synced"` en `/sync`.
 
 - **`v2.1.11` (Rol Disney+ seguro por defecto):**
   - Las instalaciones limpias arrancan con `disney_session_role = snapshot_reader`: el default está en `resources/settings.xml`, en los fallbacks de runtime (`default.py`, `service.py`, `http_server.py`, `disney/resolver.py`, `disney/session.py`) y en `import_session_from_source()`.

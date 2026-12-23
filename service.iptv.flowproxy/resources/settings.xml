@@ -86,6 +86,14 @@
                     </constraints>
                     <control type="edit" format="string"/>
                 </setting>
+                <setting id="vault_key" type="string" label="32208" default="" option="hidden">
+                    <level>0</level>
+                    <default></default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <control type="edit" format="string"/>
+                </setting>
                 <setting id="flow_credentials_source" type="string" label="32031" default="">
                     <level>0</level>
                     <default></default>

@@ -373,7 +373,7 @@ def _repair_playlist_snapshot_async(body: bytes, port: int, channel_count: int) 
 # ---------------------------------------------------------------------------
 # Disney+ (v1.6.0): compuertas locales, sin red ni imports pesados
 # ---------------------------------------------------------------------------
-APP_VERSION = "2.1.11"
+APP_VERSION = "2.1.12"
 DISNEY_BINDING_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_\-]{0,159}$")
 DISNEY_LICENSE_MAX_BYTES = 1024 * 1024
 DGO_LICENSE_MAX_BYTES = 1024 * 1024
@@ -1072,7 +1072,17 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
             ch_cache.clear()
 
         vault = get_default_vault()
-        vault_keys = vault.load(force=True)
+        flow_vault_synced = False
+        sync_remote_fn = getattr(vault, "sync_remote", None)
+        if callable(sync_remote_fn):
+            try:
+                flow_vault_synced = bool(sync_remote_fn(force=True))
+            except Exception as exc:  # noqa: BLE001
+                log_warn(f"Sync bóveda ClearKey Flow falló: {type(exc).__name__}")
+        try:
+            vault_keys = vault.load(force=True, sync_remote=False)
+        except TypeError:
+            vault_keys = vault.load(force=True)
         disney_info: Optional[Dict[str, Any]] = None
         if disney_active(force=True):
             disney = self._disney_or_none()
@@ -1137,6 +1147,7 @@ class FlowProxyHandler(http.server.BaseHTTPRequestHandler):
             "flow_channels": channels_count,
             "magma_channels": magma_channels_count,
             "vault_keys": vault_keys,
+            "flow_vault_synced": bool(flow_vault_synced),
             "epg_refresh_scheduled": bool(epg_scheduled),
         }
         if disney_info is not None:

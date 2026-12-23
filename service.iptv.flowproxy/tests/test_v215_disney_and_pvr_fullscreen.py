@@ -345,7 +345,7 @@ def test_disney_m3u_and_configure_live_inputstream_emit_manual_osd_uniformly(mon
 # ---------------------------------------------------------------------------
 
 def test_http_server_disney_routes_enforce_connection_close(monkeypatch):
-    assert http_server.APP_VERSION == "2.1.11"
+    assert http_server.APP_VERSION == "2.1.12"
     assert http_server.FlowProxyHandler.server_version == f"FlowProxy/{http_server.APP_VERSION}"
 
     fake_disney = SimpleNamespace(
@@ -830,7 +830,7 @@ def test_prewarm_store_rejects_stale_app_version(tmp_path):
 def test_service_main_integrates_pvr_fullscreen_guard(monkeypatch):
     import service as service_mod
 
-    assert service_mod.ADDON_VERSION == "2.1.11"
+    assert service_mod.ADDON_VERSION == "2.1.12"
 
     wait_args = []
     ticks = []

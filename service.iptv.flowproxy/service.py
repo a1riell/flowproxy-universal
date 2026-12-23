@@ -1,4 +1,4 @@
-"""Background service entrypoint for Kodi: service.iptv.flowproxy v2.1.11 Universal."""
+"""Background service entrypoint for Kodi: service.iptv.flowproxy v2.1.12 Universal."""
 
 from __future__ import annotations
 
@@ -53,11 +53,12 @@ from resources.lib.utils import (
 )
 
 ADDON_ID = "service.iptv.flowproxy"
-ADDON_VERSION = "2.1.11"
+ADDON_VERSION = "2.1.12"
 DEFAULT_PORT = 18080
 DISNEY_CATALOG_POLL_INTERVAL = 60.0
 DISNEY_SNAPSHOT_PULL_INTERVAL = 600.0
 FLOW_KEEPALIVE_POLL_INTERVAL = 300.0
+FLOW_VAULT_MAINTENANCE_POLL_INTERVAL = 6 * 3600.0
 DGO_MAINTENANCE_POLL_INTERVAL = 1800.0
 
 _current_httpd: Optional[ThreadedHTTPServer] = None
@@ -67,6 +68,7 @@ _stop_event = threading.Event()
 _server_thread: Optional[threading.Thread] = None
 _disney_pull_inflight = threading.Lock()
 _flow_keepalive_inflight = threading.Lock()
+_flow_vault_sync_inflight = threading.Lock()
 _dgo_maint_inflight = threading.Lock()
 _dgo_was_enabled: bool = False
 _is_playing_state: bool = False
@@ -378,6 +380,53 @@ def _tick_flow_keepalive(
         threading.Thread(
             target=_run_flow_keepalive,
             name="flowproxy-flow-keepalive",
+            daemon=True,
+        ).start()
+    return updated
+
+
+def _run_flow_vault_maintenance() -> None:
+    try:
+        source = get_addon_setting("vault_source", "").strip()
+        if not source.lower().startswith("https://"):
+            return
+        from resources.lib.flow_keys import get_default_vault
+
+        vault = get_default_vault()
+        updated = bool(vault.sync_remote(force=False))
+        if updated and not _aborted():
+            try:
+                invalidate_playlist_snapshot(str(get_addon_profile_dir(ADDON_ID)))
+            except OSError:
+                pass
+            _clear_m3u_cache()
+    except Exception as exc:  # noqa: BLE001
+        log_warn(f"Aviso en mantenimiento de bóveda ClearKey Flow: {type(exc).__name__}")
+    finally:
+        try:
+            _flow_vault_sync_inflight.release()
+        except RuntimeError:
+            pass
+
+
+def _tick_flow_vault_maintenance(
+    now: float,
+    next_check: float,
+    poll_interval: float = FLOW_VAULT_MAINTENANCE_POLL_INTERVAL,
+) -> float:
+    """Periodic Flow ClearKey vault sync tick (every 6h, ETag 304, non-blocking)."""
+    if now < next_check:
+        return next_check
+    updated = now + max(60.0, float(poll_interval))
+    if should_wait_for_selector() and _active_tvstack_mode() in ("xuper", "gateway"):
+        return updated
+    source = get_addon_setting("vault_source", "").strip()
+    if not source.lower().startswith("https://"):
+        return updated
+    if _flow_vault_sync_inflight.acquire(blocking=False):
+        threading.Thread(
+            target=_run_flow_vault_maintenance,
+            name="flowproxy-flow-vault-sync",
             daemon=True,
         ).start()
     return updated
@@ -1074,6 +1123,7 @@ def main() -> None:
         next_disney_check = last_mono + DISNEY_CATALOG_POLL_INTERVAL
         next_disney_pull = last_mono + 5.0
         next_flow_keepalive = last_mono + 30.0
+        next_flow_vault_sync = last_mono + FLOW_VAULT_MAINTENANCE_POLL_INTERVAL
         next_dgo_maint = last_mono + 15.0
         try:
             while not _aborted(monitor):
@@ -1090,6 +1140,7 @@ def main() -> None:
                     next_disney_check = now_mono
                     next_disney_pull = now_mono
                     next_flow_keepalive = now_mono
+                    next_flow_vault_sync = now_mono
                     next_dgo_maint = now_mono
                 last_wall = now_wall
                 last_mono = now_mono
@@ -1103,6 +1154,9 @@ def main() -> None:
                 )
                 next_flow_keepalive = _tick_flow_keepalive(
                     now_mono, next_flow_keepalive
+                )
+                next_flow_vault_sync = _tick_flow_vault_maintenance(
+                    now_mono, next_flow_vault_sync
                 )
                 next_dgo_maint = _tick_dgo_maintenance(
                     now_mono, next_dgo_maint

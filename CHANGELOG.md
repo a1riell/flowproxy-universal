@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.1.12] - 2026-12-23
+
+Bóveda ClearKey de Flow con auto-actualización remota cifrada (`.dat` XOR-SHA256 vía `vault_key` o JSON plano), replicando el patrón probado de `snapshot_sync.py` para DGO, con ETag `304`, rechazo fail-closed de material de sesión, protección anti-downgrade, fallback offline de arranque en frío, sincronización periódica cada 6 h e integración en `/sync`.
+
+### Added
+
+- **Ajuste opcional `vault_key` (`resources/settings.xml`, `resources/language/resource.language.{es_es,en_gb}/strings.po`, `scripts/build_zip.py`):**
+  - Nuevo `<setting id="vault_key" ... default="" option="hidden"/>` inmediatamente debajo de `vault_source` con etiqueta i18n `#32208` en paridad `es_es`/`en_gb` y validado con default vacío en `SECRET_SETTING_IDS`.
+- **`sync_flow_keys_vault()` (`resources/lib/snapshot_sync.py`):**
+  - Soporta Gist API (`https://api.github.com/gists/<gid>#flow_keys_vault.dat`) con decodificación XOR-SHA256 `.dat` cuando `dat_key` está definido y JSON HTTPS plano cuando está vacío.
+  - ETag `304`, rechazo fail-closed de material de sesión (`refresh_token`, `id_token`, `access_token`, `userDeviceToken`, `profile_token`, `oauth_basic_auth`, `oauth_api_key`), validación estricta de `keys` no vacío (cada entrada un dict con `key` hex de 32 chars), guarda anti-downgrade por `updated_at` (ISO/epoch) o cantidad de claves y escritura atómica `0o600`.
+- **Sincronización y fallback offline (`resources/lib/flow_keys.py`):**
+  - Cuando `vault_source` inicia con `https://`, `FlowKeyVault` ejecuta `sync_flow_keys_vault()` en modo best-effort hacia `profile_dir/flow_keys_vault.json`, prioriza la caché sincronizada válida y cae al fallback embebido `resources/data/flow_keys_vault.json` en arranque en frío offline.
+  - Mantiene compatibilidad total con rutas locales/`special://` y JSON HTTPS plano sin `vault_key`.
+  - Nuevo método `FlowKeyVault.sync_remote(force=False) -> bool` para descargar actualizaciones y recargar claves en memoria.
+- **Mantenimiento periódico e integración `/sync` (`service.py`, `resources/lib/http_server.py`):**
+  - `_tick_flow_vault_maintenance()` cada `6 * 3600` s (no bloqueante, ETag `304`, no-op si `vault_source` no es `https://`).
+  - `_handle_sync()` invoca `vault.sync_remote(force=True)` antes de recargar e incluye `"flow_vault_synced": <bool>` en la respuesta JSON.
+- **Cobertura nueva (`tests/test_flow_vault_sync.py`):** sync cifrado `.dat` + Gist `#fragment` + ETag `304` + `0600`, JSON plano sin `vault_key`, rechazo de tokens de sesión, anti-downgrade, fallback offline embebido, `sync_remote(force=True)` y `_handle_sync()`.
+
 ## [2.1.11] - 2026-12-20
 
 Rol Disney+ seguro por defecto: las instalaciones limpias arrancan como lector de snapshot (`snapshot_reader`) para evitar que un equipo secundario rote `refresh_token` o compita con el escritor único. Coordinación PVR fail-closed con stamp compartido para evitar toggles en paralelo con Xuper TV durante el arranque.

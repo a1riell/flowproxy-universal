@@ -387,3 +387,7 @@ msgstr "Grupo de lista M3U externa 2"
 msgctxt "#32207"
 msgid "LAN mirror URL (optional)"
 msgstr "URL de mirror LAN (opcional)"
+
+msgctxt "#32208"
+msgid "ClearKey vault decode key (optional)"
+msgstr "Clave de decodificación bóveda ClearKey (opcional)"

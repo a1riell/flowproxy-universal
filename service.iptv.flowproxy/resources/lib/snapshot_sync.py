@@ -12,6 +12,7 @@ import base64
 import hashlib
 import json
 from pathlib import Path
+import re
 import threading
 from typing import Any, Dict, Optional, Tuple
 import urllib.error
@@ -527,5 +528,101 @@ def sync_dgo_keys_vault(
     payload = json.dumps(out_doc, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     atomic_write_bytes(target, payload, mode=0o600)
     log_info("Bóveda ClearKey DGO actualizada desde fuente remota")
+    return True
+
+
+FLOW_VAULT_FORBIDDEN_KEYS = frozenset({
+    "refresh_token",
+    "id_token",
+    "access_token",
+    "userdevicetoken",
+    "profile_token",
+    "oauth_basic_auth",
+    "oauth_api_key",
+})
+_HEX32_RE = re.compile(r"^[0-9a-f]{32}$")
+
+
+def _validate_flow_vault_keys(keys: Any) -> bool:
+    """Validate that ``keys`` is a non-empty dict where every entry is a dict with valid 32-hex ``key``."""
+    if not isinstance(keys, dict) or not keys:
+        return False
+    for kid_raw, entry in keys.items():
+        kid = str(kid_raw).replace("-", "").strip().lower()
+        if not _HEX32_RE.match(kid):
+            return False
+        if not isinstance(entry, dict):
+            return False
+        key_val = str(entry.get("key") or "").strip().lower()
+        if not _HEX32_RE.match(key_val):
+            return False
+    return True
+
+
+def sync_flow_keys_vault(
+    source: str,
+    target_path: Path,
+    dat_key: str = "",
+    *,
+    use_etag: bool = True,
+    timeout: float = 12.0,
+    max_bytes: int = _MAX_VAULT_BYTES,
+) -> bool:
+    """Descarga bóveda ClearKey Flow remota (JSON plano o XOR-SHA256 .dat).
+
+    Rechaza fail-closed si contiene material de sesión (``refresh_token``,
+    ``id_token``, ``access_token``, ``userDeviceToken``, ``profile_token``,
+    ``oauth_basic_auth``, ``oauth_api_key``). Exige dict ``keys`` no vacío
+    donde cada entrada sea un dict con ``key`` hex de 32 caracteres.
+    Aplica guarda anti-downgrade por ``updated_at`` (ISO/epoch) o cantidad
+    de claves cuando ``updated_at`` falta o coincide.
+    Escribe atómicamente con modo ``0o600`` en ``target_path``.
+    """
+    target = Path(target_path)
+    data = fetch_remote_snapshot(
+        source,
+        dat_key=dat_key,
+        max_bytes=max_bytes,
+        timeout=timeout,
+        use_etag=bool(use_etag and target.is_file()),
+    )
+    if data is None:
+        return False
+
+    for key in data:
+        if str(key).lower() in FLOW_VAULT_FORBIDDEN_KEYS:
+            log_warn("Bóveda ClearKey Flow rechazada por incluir credenciales de sesión")
+            return False
+
+    keys = data.get("keys")
+    if not _validate_flow_vault_keys(keys):
+        log_warn("Bóveda ClearKey Flow rechazada por estructura de claves inválida")
+        return False
+
+    existing = _read_existing_json_dict(target)
+    out_doc = dict(data)
+    out_doc["coordinator_managed"] = True
+    if existing is not None:
+        existing_keys = existing.get("keys") if isinstance(existing.get("keys"), dict) else {}
+        r_raw_upd = str(data.get("updated_at") or "").strip()
+        l_raw_upd = str(existing.get("updated_at") or "").strip()
+        r_ts = _parse_captured_ts(data.get("updated_at"))
+        l_ts = _parse_captured_ts(existing.get("updated_at"))
+        if r_ts and l_ts:
+            if r_ts < l_ts:
+                return False
+            if r_ts == l_ts and len(keys) < len(existing_keys):
+                return False
+        elif r_raw_upd and l_raw_upd and r_raw_upd < l_raw_upd:
+            return False
+        elif (not r_raw_upd or not l_raw_upd or r_raw_upd == l_raw_upd) and len(keys) < len(existing_keys):
+            return False
+        if data == existing or out_doc == existing:
+            return False
+
+    target.parent.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps(out_doc, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    atomic_write_bytes(target, payload, mode=0o600)
+    log_info("Bóveda ClearKey Flow actualizada desde fuente remota")
     return True
 

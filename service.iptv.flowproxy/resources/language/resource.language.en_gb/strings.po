@@ -387,3 +387,7 @@ msgstr ""
 msgctxt "#32207"
 msgid "LAN mirror URL (optional)"
 msgstr ""
+
+msgctxt "#32208"
+msgid "ClearKey vault decode key (optional)"
+msgstr ""
