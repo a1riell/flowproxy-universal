@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import struct
@@ -169,7 +170,8 @@ def test_sync_dgo_session_snapshot_plain_xor_rejects_refresh_token_and_downgrade
     src_v1.write_text(json.dumps(good_v1), encoding="utf-8")
     assert snapshot_sync.sync_dgo_session_snapshot(tmp_path, str(src_v1)) is False
     assert json.loads((tmp_path / "dgo_session.json").read_text(encoding="utf-8"))["token_generation"] == 2
-    assert (tmp_path / "dgo_session.json").stat().st_mode & 0o777 == 0o600
+    if os.name != "nt":
+        assert (tmp_path / "dgo_session.json").stat().st_mode & 0o777 == 0o600
 
     # 6) Re-enroll: gen resets (r_gen=1 < l_gen=2) but r_exp > l_exp + 300 -> MUST accept
     id_tok_reenroll = _make_fake_jwt({"iss": "https://dtv-oidc.tbxapis.com", "exp": now + 80000})
@@ -222,7 +224,8 @@ def test_sync_dgo_keys_vault_plain_xor_and_rejects_tokens(tmp_path):
     plain_file = tmp_path / "vault_plain.json"
     plain_file.write_text(json.dumps(plain_vault), encoding="utf-8")
     assert snapshot_sync.sync_dgo_keys_vault(tmp_path, str(plain_file)) is True
-    assert (tmp_path / "dgo_keys_vault.json").stat().st_mode & 0o777 == 0o600
+    if os.name != "nt":
+        assert (tmp_path / "dgo_keys_vault.json").stat().st_mode & 0o777 == 0o600
 
     # XOR-SHA256 .dat vault with newer updated_at upgrades the plain snapshot
     vault_doc = {
@@ -389,7 +392,8 @@ def test_dgo_resolver_device_owner_renews_and_trips_circuit_on_401(tmp_path):
     updated = json.loads(creds_path.read_text(encoding="utf-8"))
     assert updated["refresh_token"] == "rt-new"
     # Rotación atómica reescribe credenciales locales con permisos 0600
-    assert creds_path.stat().st_mode & 0o777 == 0o600
+    if os.name != "nt":
+        assert creds_path.stat().st_mode & 0o777 == 0o600
 
     # Now simulate HTTP 401 -> trips reauth_required circuit!
     mode["code"] = 401

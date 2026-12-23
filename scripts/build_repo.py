@@ -192,8 +192,6 @@ def verify_repo(
     repo_meta_xml = repo_meta_dir / "addon.xml"
 
     required_paths = (
-        dist_addon_zip,
-        dist_repo_zip,
         repo_addons_xml,
         repo_addons_sha,
         repo_addons_md5,
@@ -284,22 +282,41 @@ def verify_repo(
     except Exception as exc:
         errors.append(f"Invalid repo/{REPO_ADDON_ID}/addon.xml: {exc}")
 
-    # Verify ZIP hashes between dist/, repo/, and .sha256 sidecars
-    for label, dist_zip, repo_zip, sidecar in (
-        (addon_zip_name, dist_addon_zip, repo_addon_zip, repo_addon_zip_sha),
-        (repo_zip_name, dist_repo_zip, repo_meta_zip, repo_meta_zip_sha),
+    # Verify ZIP integrity, internal addon.xml metadata, sidecars, and dist/ (if present)
+    for label, expected_id, expected_ver, dist_zip, repo_zip, sidecar in (
+        (addon_zip_name, addon_id, addon_ver, dist_addon_zip, repo_addon_zip, repo_addon_zip_sha),
+        (repo_zip_name, REPO_ADDON_ID, REPO_ADDON_VERSION, dist_repo_zip, repo_meta_zip, repo_meta_zip_sha),
     ):
-        dist_sha = _sha256_file(dist_zip)
         repo_sha = _sha256_file(repo_zip)
         sidecar_sha = sidecar.read_text(encoding="utf-8").strip().lower()
-        if dist_sha != repo_sha:
-            errors.append(
-                f"{label} hash mismatch between dist/ ({dist_sha}) and repo/ ({repo_sha})"
-            )
         if repo_sha != sidecar_sha:
             errors.append(
                 f"{label}.sha256 mismatch: sidecar {sidecar_sha}, actual {repo_sha}"
             )
+        try:
+            with zipfile.ZipFile(repo_zip, "r") as zf:
+                bad_member = zf.testzip()
+                if bad_member is not None:
+                    errors.append(f"{label} corrupted ZIP member: {bad_member}")
+                inner_xml_name = f"{expected_id}/addon.xml"
+                if inner_xml_name not in zf.namelist():
+                    errors.append(f"{label} missing {inner_xml_name}")
+                else:
+                    inner_root = ET.fromstring(zf.read(inner_xml_name).decode("utf-8"))
+                    inner_id = str(inner_root.attrib.get("id", "")).strip()
+                    inner_ver = str(inner_root.attrib.get("version", "")).strip()
+                    if (inner_id, inner_ver) != (expected_id, expected_ver):
+                        errors.append(
+                            f"{label} internal addon.xml mismatch: expected {expected_id} {expected_ver}, found {inner_id} {inner_ver}"
+                        )
+        except Exception as exc:
+            errors.append(f"Invalid ZIP {label}: {exc}")
+        if dist_zip.is_file():
+            dist_sha = _sha256_file(dist_zip)
+            if dist_sha != repo_sha:
+                errors.append(
+                    f"{label} hash mismatch between dist/ ({dist_sha}) and repo/ ({repo_sha})"
+                )
 
     # Verify index.html references both ZIPs
     index_text = repo_index_html.read_text(encoding="utf-8")

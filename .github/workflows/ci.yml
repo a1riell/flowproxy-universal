@@ -51,11 +51,11 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Verify Kodi auto-update repo matches addon.xml
+        run: python scripts/build_repo.py --verify
+
       - name: Build distributable ZIP
         run: python scripts/build_zip.py
-
-      - name: Verify Kodi auto-update repo matches addon.xml and dist/
-        run: python scripts/build_repo.py --verify
 
       - name: Resolve dynamic addon version
         id: meta

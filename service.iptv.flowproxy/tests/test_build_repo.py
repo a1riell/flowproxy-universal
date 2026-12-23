@@ -120,3 +120,28 @@ def test_verify_repo_catches_stale_version_and_corrupted_hashes(tmp_path):
     addon_xml.write_text(bumped_xml, encoding="utf-8")
     errs = mod.verify_repo(addon_xml_path=addon_xml, dist_dir=dist_dir, kodi_repo_dir=kodi_repo_dir)
     assert any("service.iptv.flowproxy-2.1.13.zip" in e for e in errs)
+
+
+def test_verify_repo_clean_checkout_without_dist_zips(tmp_path):
+    """verify_repo() must pass on a clean CI checkout where gitignored dist/*.zip is absent."""
+    mod = _load_build_repo()
+    addon_xml, dist_dir, kodi_repo_dir, _ = _prepare_fixture(tmp_path, version="2.1.12")
+    mod.build_repo(
+        addon_xml_path=addon_xml,
+        dist_dir=dist_dir,
+        kodi_repo_dir=kodi_repo_dir,
+    )
+    empty_dist = tmp_path / "empty_dist"
+    empty_dist.mkdir()
+    assert (
+        mod.verify_repo(
+            addon_xml_path=addon_xml,
+            dist_dir=empty_dist,
+            kodi_repo_dir=kodi_repo_dir,
+        )
+        == []
+    )
+    sidecar = kodi_repo_dir / "service.iptv.flowproxy" / "service.iptv.flowproxy-2.1.12.zip.sha256"
+    sidecar.write_text("0" * 64, encoding="utf-8")
+    errs = mod.verify_repo(addon_xml_path=addon_xml, dist_dir=empty_dist, kodi_repo_dir=kodi_repo_dir)
+    assert any("service.iptv.flowproxy-2.1.12.zip.sha256 mismatch" in e for e in errs)
