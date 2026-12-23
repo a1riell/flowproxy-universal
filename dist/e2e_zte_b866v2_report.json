@@ -1,6 +1,6 @@
 {
   "device": {
-    "serial": "192.168.1.28:5555",
+    "serial": "<ADB_LAN_TARGET>",
     "manufacturer": "ZTE",
     "model": "B866V2",
     "platform": "Amlogic S905X2 (franklin)",

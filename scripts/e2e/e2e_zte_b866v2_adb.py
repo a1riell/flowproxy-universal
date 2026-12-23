@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live ADB E2E certification on TV Box ZTE B866v2 (192.168.1.28:5555).
+"""Live ADB E2E certification on TV Box ZTE B866v2 (ADB LAN via FLOWPROXY_ADB_SERIAL).
 
 Verifies service.iptv.flowproxy v2.0.0 coexisting with plugin.video.xuper v2.0.1,
 hardware profile auto-detection, PVR dual instances, Flow ClearKey, [17] MAGMA,
@@ -27,8 +27,8 @@ from typing import Any, Dict, List, Optional, Tuple
 import os
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-ADB_SERIAL = os.environ.get("FLOWPROXY_ADB_SERIAL", "192.168.1.28:5555")
-FORBIDDEN_SERIAL = "192.168.1.61:5555"
+ADB_SERIAL = os.environ.get("FLOWPROXY_ADB_SERIAL", "")
+FORBIDDEN_SERIAL = os.environ.get("FLOWPROXY_FORBIDDEN_SERIAL", "")
 KODI_DIR = "/sdcard/Android/data/org.xbmc.kodi/files/.kodi"
 LOCAL_RPC_PORT = 19090
 LOCAL_FLOW_PORT = 28080
@@ -46,7 +46,9 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def _adb(*args: str, timeout: float = 30.0) -> str:
-    assert ADB_SERIAL != FORBIDDEN_SERIAL, "PROHIBIDO tocar i96d11!"
+    assert ADB_SERIAL, "Definir FLOWPROXY_ADB_SERIAL antes de ejecutar."
+    if FORBIDDEN_SERIAL:
+        assert ADB_SERIAL != FORBIDDEN_SERIAL, "PROHIBIDO tocar dispositivo protegido!"
     cmd = ["adb", "-s", ADB_SERIAL, *args]
     res = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
     if res.returncode != 0:

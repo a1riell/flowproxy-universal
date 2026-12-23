@@ -267,8 +267,13 @@ def test_dgo_no_hardcoded_secrets_or_nonempty_defaults():
 
     package_dir = Path(__file__).resolve().parent.parent
     dgo_resolver_py = (package_dir / "resources" / "lib" / "dgo_resolver.py").read_text(encoding="utf-8")
-    for forbidden_symbol in ("BOOTSTRAP_SECRET_KEY", "TBX_BASIC_AUTH", "TBX_API_KEY", "9c1db121"):
+    for forbidden_symbol in ("BOOTSTRAP_SECRET_KEY", "TBX_BASIC_AUTH", "TBX_API_KEY"):
         assert forbidden_symbol not in dgo_resolver_py, f"Hardcoded symbol {forbidden_symbol} in dgo_resolver.py"
+    assert not re.search(
+        r"gist\.githubusercontent\.com|api\.github\.com/gists/[0-9a-f]{20,40}",
+        dgo_resolver_py,
+        re.IGNORECASE,
+    ), "Hardcoded Gist URL/ID in dgo_resolver.py"
     assert not re.search(r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.", dgo_resolver_py)
     assert not re.search(r"\b[0-9a-fA-F]{32}:[0-9a-fA-F]{32}\b", dgo_resolver_py)
 
@@ -307,10 +312,10 @@ def test_no_personal_gist_urls_or_ids_and_empty_epg_fallback():
     assert flow_epg.REMOTE_EPG_FALLBACK_URL == ""
 
     forbidden_patterns = (
-        "9c1db121",
         "gist.githubusercontent.com",
         "api.github.com/gists/",
     )
+    gist_id_re = re.compile(r"gists/[0-9a-f]{20,40}")
     hits = []
     for filepath in sorted(package_dir.rglob("*")):
         if not filepath.is_file():
@@ -322,4 +327,6 @@ def test_no_personal_gist_urls_or_ids_and_empty_epg_fallback():
         for pat in forbidden_patterns:
             if pat in text:
                 hits.append((filepath.relative_to(package_dir).as_posix(), pat))
+        if gist_id_re.search(text):
+            hits.append((filepath.relative_to(package_dir).as_posix(), "hardcoded_gist_id"))
     assert not hits, f"Forbidden Gist IDs/URLs found in source files: {hits}"

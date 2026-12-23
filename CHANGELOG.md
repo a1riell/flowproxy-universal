@@ -226,7 +226,7 @@ Hotfix en vivo para cambio de política de validación JWT en Flow CDN (`SA_Live
 
 ### Deploy status
 
-- **Desplegado y verificado en vivo en Stick #2 (`192.168.1.62`)** (`espn-premium`, `tnt-sports`, `tyc-sports` `MPD=200/init=206`; reproducción continua de `ESPN Premium` `720p` `speed=1` sin cortes) y validado en builds privados plug-and-play (Moto G23 limpio + TV Box Android aislado). Pendiente de propagación a PC `~/.kodi` y ZTE B866v2 (`.28`) hasta autorización del usuario.
+- **Desplegado y verificado en vivo en Stick #2 (LAN)** (`espn-premium`, `tnt-sports`, `tyc-sports` `MPD=200/init=206`; reproducción continua de `ESPN Premium` `720p` `speed=1` sin cortes) y validado en builds privados plug-and-play (Moto G23 limpio + TV Box Android aislado). Pendiente de propagación a PC `~/.kodi` y ZTE B866v2 hasta autorización del usuario.
 
 ## [2.1.1] - 2026-12-06
 
@@ -269,7 +269,7 @@ Bloque R9.2: auditoría forense post-mortem y endurecimiento profundo de estabil
 
 ### Deploy status
 
-- **Stick #2 (`192.168.1.62`) certificado en vivo (Bloque R9.2):** backup `/storage/backups/pre-r9-2-stability-20261206/`, `[20] DGO BACKUP` habilitado en rol `snapshot_reader` (`107` ch, `128` claves auto-hidratadas en arranque en frío, `has_rt=False`), `6/6 PASS` multi-fuente (Flow, Disney+ ESPN `720p`, DGO HBO ClearKey `720p`, DGO Tastemade FAST HLS `1080p`, Magma, Xuper Live FFmpeg nativo), soak continuo Flow `1080p` `TyC Sports` (`7 min`, `6` calidades OSD, `84–89 °C`, `MemAvailable 557–561 MiB`, `0` `ActiveAE`/`Traceback`/`403`, `Player.Stop 3.10 ms`) y `7/7` DBs SQLite `ok`. **PC `~/.kodi`**, **Stick #1 (`.61`)** y **ZTE (`.28`)** intactos.
+- **Stick #2 (LAN) certificado en vivo (Bloque R9.2):** backup `/storage/backups/pre-r9-2-stability-20261206/`, `[20] DGO BACKUP` habilitado en rol `snapshot_reader` (`107` ch, `128` claves auto-hidratadas en arranque en frío, `has_rt=False`), `6/6 PASS` multi-fuente (Flow, Disney+ ESPN `720p`, DGO HBO ClearKey `720p`, DGO Tastemade FAST HLS `1080p`, Magma, Xuper Live FFmpeg nativo), soak continuo Flow `1080p` `TyC Sports` (`7 min`, `6` calidades OSD, `84–89 °C`, `MemAvailable 557–561 MiB`, `0` `ActiveAE`/`Traceback`/`403`, `Player.Stop 3.10 ms`) y `7/7` DBs SQLite `ok`. **PC `~/.kodi`**, **Stick #1** y **ZTE B866v2** intactos.
 
 ## [2.1.0] - 2026-12-05
 
@@ -300,7 +300,7 @@ Bloque R9.0: reactivación opt-in de **`[20] DGO BACKUP`** (`107` canales live: 
 ### Deploy status
 
 - **PC Kodi 21.3 (`~/.kodi`, reinstalación limpia solo `flowproxy v2.1.0` + `xuper v2.0.7`) certificado en vivo (`6/6 PASS`, `0` Tracebacks, `0` `ActiveAE`):** bóveda sincronizada a `128` claves (`89/89` DASH live, `0` KIDs faltantes), `manual-osd` verificado en OSD para Flow + DGO (`Cartoon Network` 5 opciones, `El Trece` 6 opciones, `TyC Sports` 6 opciones hasta `1080p`, `HBO` 5 opciones, `Tastemade` FAST HLS 5 opciones hasta `1080p`, `ESPN Premium` Flow 5 opciones) y lanzador `~/.local/share/applications/kodi.desktop` con `--audio-backend=pulseaudio` (fix bug `AESinkPipewire` + Bluetooth A2DP `-89,6 s`); `disney_session.json` intacto.
-- **Stick #2 (`.62`), Stick #1 (`.61`) y ZTE (`.28`):** intactos (despliegue diferido hasta aprobación explícita).
+- **Stick #2, Stick #1 y ZTE B866v2:** intactos (despliegue diferido hasta aprobación explícita).
 
 ## [2.0.9] - 2026-12-03
 
@@ -328,7 +328,7 @@ Bloque R8.8: sesión Flow M11 auto-renovable (keepalive `4 h` + auto-pull en `40
 
 ### Deploy status
 
-- **Stick #2 (`192.168.1.62`) y ZTE B866v2 (`192.168.1.28:5555`) certificados en vivo:** `ESPN (DISNEY+)` `720p` (`h264`, `speed=1`, `59.94 fps` en Stick #2), `24` eventos Disney+ en Stick #2 y `21` en ZTE (`auto-pull` gen `156`, sin `refresh_token`), `TyC Sports 1080p`, `flow_auth` activo.
+- **Stick #2 (LAN) y ZTE B866v2 (LAN) certificados en vivo:** `ESPN (DISNEY+)` `720p` (`h264`, `speed=1`, `59.94 fps` en Stick #2), `24` eventos Disney+ en Stick #2 y `21` en ZTE (`auto-pull` gen `156`, sin `refresh_token`), `TyC Sports 1080p`, `flow_auth` activo.
 
 ## [2.0.8] - 2026-12-03
 
@@ -353,11 +353,11 @@ Bloque R8.6 Track 1B: saneamiento en streaming de `<icon>` remotos en EPG y sopo
 
 ### Deploy status
 
-- **Certificación en vivo Stick #2 (`192.168.1.62`, R8.6):** `246` logos locales `.img` + `0` iconos remotos en EPG, seguido de reinicio limpio y verificación VPU de 2 minutos en `TyC Sports 1080p` (`3779 frames / 0 drops / 79–83 °C` y `70,0 °C` en reposo).
+- **Certificación en vivo Stick #2 (LAN, R8.6):** `246` logos locales `.img` + `0` iconos remotos en EPG, seguido de reinicio limpio y verificación VPU de 2 minutos en `TyC Sports 1080p` (`3779 frames / 0 drops / 79–83 °C` y `70,0 °C` en reposo).
 
 ## [2.0.7] - 2026-12-03
 
-Hotfix R8.1 tras el Test 2 extendido en vivo sobre Stick #2 (`192.168.1.62`), que confirmó `0` errores HTTP `403/404/503` con `cdntoken v2`, pero expuso 3 bugs de ClearKey/perfil/prewarm además de la revocación del device-token M11 (`code=4110`).
+Hotfix R8.1 tras el Test 2 extendido en vivo sobre Stick #2 (LAN), que confirmó `0` errores HTTP `403/404/503` con `cdntoken v2`, pero expuso 3 bugs de ClearKey/perfil/prewarm además de la revocación del device-token M11 (`code=4110`).
 
 ### Fixed
 
@@ -381,7 +381,7 @@ Hotfix R8.1 tras el Test 2 extendido en vivo sobre Stick #2 (`192.168.1.62`), qu
 ### Deploy status
 
 - Empaquetado y verificado en host; deploy + suite exhaustiva completa de 6 partes en Stick #2 pausados intencionalmente hasta renovar `userDeviceToken` M11 (`code=4110`) vía Chrome para que Stick #2 preserve su `session_jwt` activo de 26h en RAM.
-- **Certificación en vivo Stick #2 (`192.168.1.62`, `2026-12-03`):** M11 `HTTP 200`, deploy `v2.0.7` con backup `/storage/backups/pre-r8-1-20261203/`, `6/6` pruebas + soak 5 min (`1,515` PVR, `8/8` insignia Flow + PVR directo `0` errores, MAGMA/Disney+/Xuper `:18082` OK, pico `68.0 °C`, `14/14` acciones `default.py`, apagado `9s`, `7/7` SQLite `ok`, arranque en frío con `flow_session_cache.json` `0o600`).
+- **Certificación en vivo Stick #2 (LAN, `2026-12-03`):** M11 `HTTP 200`, deploy `v2.0.7` con backup `/storage/backups/pre-r8-1-20261203/`, `6/6` pruebas + soak 5 min (`1,515` PVR, `8/8` insignia Flow + PVR directo `0` errores, MAGMA/Disney+/Xuper `:18082` OK, pico `68.0 °C`, `14/14` acciones `default.py`, apagado `9s`, `7/7` SQLite `ok`, arranque en frío con `flow_session_cache.json` `0o600`).
 
 ## [2.0.6] - 2026-12-02
 

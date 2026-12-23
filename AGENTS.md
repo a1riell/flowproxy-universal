@@ -261,7 +261,7 @@ Aplica cuando se arma una instalación de FlowProxy para **otra persona/cuenta**
 
 ### 4.2 TV Box ZTE B866v2 — **15/15 PASS** · certificación base v2.0.0
 
-- Dispositivo: `192.168.1.28:5555` · ZTE B866v2 · Amlogic S905X2 (franklin) · ABI `armeabi-v7a` (32-bit userland sobre armv8l) · Android 9 (SDK 28) · Kodi 21.3 · Widevine **L1 (oemcrypto_tz TrustZone)**.
+- Dispositivo: ZTE B866v2 (ADB LAN) · Amlogic S905X2 (franklin) · ABI `armeabi-v7a` (32-bit userland sobre armv8l) · Android 9 (SDK 28) · Kodi 21.3 · Widevine **L1 (oemcrypto_tz TrustZone)**.
 - Hardware: RAM ~1.988 MiB (`MemTotal 2036504 KB`), CMA 656 MiB (`CmaTotal 671744 KB`), `MemAvailable` ~780 MB, SwapFree ~240024 KB.
 - FlowProxy v2.0.0 en `:18080` con perfil `auto = balanced`, bóveda ClearKey con 248 claves, rol `snapshot_reader`.
 - Xuper Universal v2.0.1 en `:18082` (`status=online`).
